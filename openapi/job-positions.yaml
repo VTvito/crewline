@@ -1,0 +1,1097 @@
+openapi: 3.0.3
+info:
+  title: Job Positions API
+  description: |
+    API per la gestione delle posizioni lavorative aperte e candidature.
+    
+    Questa API permette di:
+    - Creare nuove posizioni lavorative con requisiti dettagliati
+    - Consultare le posizioni aperte con filtri
+    - Gestire le candidature interne ed esterne
+    - Analizzare il match tra candidati e requisiti
+    
+    ## Scenari Disponibili
+    
+    Usa l'header `X-Scenario` per testare diversi comportamenti:
+    - `success`: Operazione completata con successo (default)
+    - `notfound`: Risorsa non trovata
+    - `empty`: Nessun risultato trovato
+    - `error`: Errore interno del server
+    
+    ## Esempi di utilizzo
+    
+    ```bash
+    curl -H "X-Scenario: success" "http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions?urgenza=alta"
+    ```
+  version: "1.0.0"
+  contact:
+    name: Crewline maintainers
+    email: maintainers@crewline.example
+
+tags:
+  - name: Job Positions
+    description: Gestione posizioni lavorative aperte
+  - name: Candidature
+    description: Gestione candidature e matching
+
+servers:
+  - url: http://localhost:8080/rest/Job+Positions+API/1.0.0
+    description: Microcks Mock Server
+
+paths:
+  /job-positions:
+    post:
+      summary: Crea nuova posizione lavorativa
+      tags:
+        - Job Positions
+      description: |
+        Crea una nuova job position con tutti i requisiti di competenze, certificazioni
+        e condizioni contrattuali. La posizione viene automaticamente pubblicata sui canali configurati.
+      operationId: creaJobPosition
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, error]
+            default: success
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobPositionRequest'
+            examples:
+              job_alta_urgenza:
+                summary: Job position alta urgenza
+                value:
+                  ruolo: "Azure Solutions Architect"
+                  required_skills:
+                    - nome: "Azure"
+                      livello: "esperto"
+                      obbligatoria: true
+                    - nome: "Kubernetes"
+                      livello: "intermedio"
+                      obbligatoria: true
+                    - nome: "DevOps"
+                      livello: "intermedio"
+                      obbligatoria: false
+                  certificazioni_richieste: ["AZ-305"]
+                  titolo_studio_minimo: "Laurea Magistrale"
+                  anni_esperienza_min: 5
+                  contratto: "tempo_indeterminato"
+                  ral_min: 50000
+                  ral_max: 65000
+                  sede: "Roma"
+                  remote: "ibrido"
+                  urgenza: "alta"
+                  tender_reference: "TENDER-2025-001"
+                  descrizione: "Cerchiamo Azure Solutions Architect per supporto gara strategica di trasformazione digitale"
+              job_media_priorita:
+                summary: Job position media priorità
+                value:
+                  ruolo: "Full Stack Developer"
+                  required_skills:
+                    - nome: "React"
+                      livello: "esperto"
+                      obbligatoria: true
+                    - nome: "Node.js"
+                      livello: "intermedio"
+                      obbligatoria: true
+                    - nome: "TypeScript"
+                      livello: "intermedio"
+                      obbligatoria: false
+                  certificazioni_richieste: []
+                  titolo_studio_minimo: "Laurea Triennale"
+                  anni_esperienza_min: 3
+                  contratto: "tempo_determinato"
+                  ral_min: 35000
+                  ral_max: 45000
+                  sede: "Milano"
+                  remote: "full_remote"
+                  urgenza: "media"
+                  tender_reference: null
+                  descrizione: "Developer per team sviluppo applicazioni web enterprise"
+      responses:
+        '201':
+          description: Job position creata con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPositionCreateResponse'
+              examples:
+                success:
+                  summary: Job position alta urgenza creata
+                  value:
+                    id_job_position: "JP-2025-042"
+                    ruolo: "Azure Solutions Architect"
+                    stato: "aperta"
+                    data_pubblicazione: "2025-10-30T14:35:40Z"
+                    pubblicata_su: ["LinkedIn", "Indeed", "Company Careers"]
+                    candidature_ricevute: 0
+                    data_chiusura_prevista: "2025-11-30"
+                    created_by: "hr.team"
+                success_alt:
+                  summary: Job position media priorità creata
+                  value:
+                    id_job_position: "JP-2025-043"
+                    ruolo: "Full Stack Developer"
+                    stato: "aperta"
+                    data_pubblicazione: "2025-10-30T14:36:20Z"
+                    pubblicata_su: ["LinkedIn", "Company Careers"]
+                    candidature_ricevute: 0
+                    data_chiusura_prevista: "2025-12-15"
+                    created_by: "hr.team"
+        '400':
+          description: Dati della richiesta non validi
+          content:
+            application/json:
+              examples:
+                invalid_salary_range:
+                  summary: RAL min maggiore di RAL max
+                  value:
+                    error: "ral_min deve essere minore di ral_max"
+                    code: "INVALID_SALARY_RANGE"
+                    ral_min: 50000
+                    ral_max: 40000
+                invalid_experience:
+                  summary: Anni esperienza negativi
+                  value:
+                    error: "anni_esperienza_min deve essere >= 0"
+                    code: "INVALID_EXPERIENCE"
+                    anni_esperienza_min: -2
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore durante la creazione della job position"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 150
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          def requestBody = mockRequest.getRequestContent()
+          
+          // Validazione body
+          if (requestBody && requestBody != "") {
+              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
+              
+              // Validazione RAL
+              if (jsonBody.ral_min && jsonBody.ral_max && jsonBody.ral_min >= jsonBody.ral_max) {
+                  return "invalid_salary_range"
+              }
+              
+              // Validazione anni esperienza
+              if (jsonBody.anni_esperienza_min && jsonBody.anni_esperienza_min < 0) {
+                  return "invalid_experience"
+              }
+          }
+          
+          switch(scenario) {
+              case "success": 
+                  return Math.random() > 0.5 ? "success" : "success_alt"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+    
+    get:
+      summary: Lista posizioni aperte
+      tags:
+        - Job Positions
+      description: |
+        Recupera la lista di tutte le job positions con possibilità di filtrare per stato e urgenza.
+      operationId: listaJobPositions
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, empty]
+            default: success
+        - name: stato
+          in: query
+          description: Filtra per stato della posizione
+          required: false
+          schema:
+            type: string
+            enum: [aperta, chiusa, sospesa]
+        - name: urgenza
+          in: query
+          description: Filtra per urgenza
+          required: false
+          schema:
+            type: string
+            enum: [bassa, media, alta]
+      responses:
+        '200':
+          description: Lista job positions recuperata con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPositionListResponse'
+              examples:
+                success:
+                  summary: Lista con 3 posizioni
+                  value:
+                    job_positions:
+                      - id_job_position: "JP-2025-042"
+                        ruolo: "Azure Solutions Architect"
+                        stato: "aperta"
+                        candidature_ricevute: 5
+                        giorni_apertura: 15
+                        urgenza: "alta"
+                        sede: "Roma"
+                        remote: "ibrido"
+                        ral_min: 50000
+                        ral_max: 65000
+                        data_pubblicazione: "2025-10-15"
+                      - id_job_position: "JP-2025-038"
+                        ruolo: "DevOps Engineer"
+                        stato: "aperta"
+                        candidature_ricevute: 12
+                        giorni_apertura: 22
+                        urgenza: "alta"
+                        sede: "Milano"
+                        remote: "ibrido"
+                        ral_min: 45000
+                        ral_max: 55000
+                        data_pubblicazione: "2025-10-08"
+                      - id_job_position: "JP-2025-035"
+                        ruolo: "Full Stack Developer"
+                        stato: "aperta"
+                        candidature_ricevute: 8
+                        giorni_apertura: 30
+                        urgenza: "media"
+                        sede: "Napoli"
+                        remote: "full_remote"
+                        ral_min: 35000
+                        ral_max: 45000
+                        data_pubblicazione: "2025-10-01"
+                      - id_job_position: "JP-2025-044"
+                        ruolo: "Machine Learning Engineer"
+                        stato: "aperta"
+                        candidature_ricevute: 3
+                        giorni_apertura: 10
+                        urgenza: "alta"
+                        sede: "Milano"
+                        remote: "ibrido"
+                        ral_min: 48000
+                        ral_max: 60000
+                        data_pubblicazione: "2025-10-20"
+                      - id_job_position: "JP-2025-045"
+                        ruolo: "Data Engineer Senior"
+                        stato: "aperta"
+                        candidature_ricevute: 7
+                        giorni_apertura: 18
+                        urgenza: "alta"
+                        sede: "Roma"
+                        remote: "ibrido"
+                        ral_min: 45000
+                        ral_max: 58000
+                        data_pubblicazione: "2025-10-12"
+                      - id_job_position: "JP-2025-046"
+                        ruolo: "Network Engineer"
+                        stato: "aperta"
+                        candidature_ricevute: 4
+                        giorni_apertura: 25
+                        urgenza: "media"
+                        sede: "Torino"
+                        remote: "on_site"
+                        ral_min: 38000
+                        ral_max: 48000
+                        data_pubblicazione: "2025-10-05"
+                      - id_job_position: "JP-2025-047"
+                        ruolo: "Cloud FinOps Specialist"
+                        stato: "aperta"
+                        candidature_ricevute: 2
+                        giorni_apertura: 8
+                        urgenza: "media"
+                        sede: "Milano"
+                        remote: "full_remote"
+                        ral_min: 42000
+                        ral_max: 52000
+                        data_pubblicazione: "2025-10-22"
+                      - id_job_position: "JP-2025-048"
+                        ruolo: "Test Automation Engineer"
+                        stato: "aperta"
+                        candidature_ricevute: 6
+                        giorni_apertura: 20
+                        urgenza: "media"
+                        sede: "Bologna"
+                        remote: "full_remote"
+                        ral_min: 35000
+                        ral_max: 45000
+                        data_pubblicazione: "2025-10-10"
+                      - id_job_position: "JP-2025-049"
+                        ruolo: "Platform Engineer"
+                        stato: "aperta"
+                        candidature_ricevute: 9
+                        giorni_apertura: 12
+                        urgenza: "alta"
+                        sede: "Roma"
+                        remote: "ibrido"
+                        ral_min: 50000
+                        ral_max: 62000
+                        data_pubblicazione: "2025-10-18"
+                      - id_job_position: "JP-2025-050"
+                        ruolo: "Scrum Master Certified"
+                        stato: "aperta"
+                        candidature_ricevute: 10
+                        giorni_apertura: 35
+                        urgenza: "media"
+                        sede: "Milano"
+                        remote: "ibrido"
+                        ral_min: 40000
+                        ral_max: 50000
+                        data_pubblicazione: "2025-09-25"
+                      - id_job_position: "JP-2025-051"
+                        ruolo: "Business Intelligence Analyst"
+                        stato: "aperta"
+                        candidature_ricevute: 5
+                        giorni_apertura: 14
+                        urgenza: "media"
+                        sede: "Napoli"
+                        remote: "full_remote"
+                        ral_min: 32000
+                        ral_max: 42000
+                        data_pubblicazione: "2025-10-16"
+                      - id_job_position: "JP-2025-052"
+                        ruolo: "Java Microservices Developer"
+                        stato: "aperta"
+                        candidature_ricevute: 11
+                        giorni_apertura: 28
+                        urgenza: "alta"
+                        sede: "Roma"
+                        remote: "ibrido"
+                        ral_min: 40000
+                        ral_max: 52000
+                        data_pubblicazione: "2025-10-02"
+                      - id_job_position: "JP-2025-053"
+                        ruolo: "Service Quality Manager"
+                        stato: "aperta"
+                        candidature_ricevute: 4
+                        giorni_apertura: 16
+                        urgenza: "media"
+                        sede: "Firenze"
+                        remote: "ibrido"
+                        ral_min: 45000
+                        ral_max: 55000
+                        data_pubblicazione: "2025-10-14"
+                      - id_job_position: "JP-2025-054"
+                        ruolo: "UX/UI Designer"
+                        stato: "aperta"
+                        candidature_ricevute: 7
+                        giorni_apertura: 22
+                        urgenza: "bassa"
+                        sede: "Milano"
+                        remote: "full_remote"
+                        ral_min: 32000
+                        ral_max: 42000
+                        data_pubblicazione: "2025-10-08"
+                      - id_job_position: "JP-2025-055"
+                        ruolo: "Solution Architect"
+                        stato: "aperta"
+                        candidature_ricevute: 3
+                        giorni_apertura: 9
+                        urgenza: "alta"
+                        sede: "Roma"
+                        remote: "ibrido"
+                        ral_min: 55000
+                        ral_max: 70000
+                        data_pubblicazione: "2025-10-21"
+                    totale: 15
+                empty:
+                  summary: Nessuna posizione trovata
+                  value:
+                    job_positions: []
+                    totale: 0
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore interno del sistema"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 50
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          switch(scenario) {
+              case "success": 
+                  return "success"
+              case "empty": 
+                  return "empty"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+  /job-positions/{id_job_position}:
+    get:
+      summary: Dettaglio posizione specifica
+      description: |
+        Recupera i dettagli completi di una job position specifica.
+      operationId: dettaglioJobPosition
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, notfound]
+            default: success
+        - name: id_job_position
+          in: path
+          description: ID univoco della job position
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Dettaglio job position recuperato con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPositionDetail'
+              examples:
+                success:
+                  summary: Posizione con dettagli completi
+                  value:
+                    id_job_position: "JP-2025-042"
+                    ruolo: "Azure Solutions Architect"
+                    stato: "aperta"
+                    required_skills:
+                      - nome: "Azure"
+                        livello: "esperto"
+                        obbligatoria: true
+                      - nome: "Kubernetes"
+                        livello: "intermedio"
+                        obbligatoria: true
+                      - nome: "DevOps"
+                        livello: "intermedio"
+                        obbligatoria: false
+                    certificazioni_richieste: ["AZ-305"]
+                    titolo_studio_minimo: "Laurea Magistrale"
+                    anni_esperienza_min: 5
+                    contratto: "tempo_indeterminato"
+                    ral_min: 50000
+                    ral_max: 65000
+                    sede: "Roma"
+                    remote: "ibrido"
+                    urgenza: "alta"
+                    tender_reference: "TENDER-2025-001"
+                    descrizione: "Cerchiamo Azure Solutions Architect per supporto gara strategica di trasformazione digitale"
+                    data_pubblicazione: "2025-10-15T10:00:00Z"
+                    data_chiusura_prevista: "2025-11-30"
+                    pubblicata_su: ["LinkedIn", "Indeed", "Company Careers"]
+                    candidature_ricevute: 5
+                    giorni_apertura: 15
+                    responsabile_hr: "Maria Rossi"
+                    email_contatto: "recruiting.it@example.com"
+                    benefit:
+                      - "Smart working ibrido"
+                      - "Buoni pasto €8/giorno"
+                      - "Assicurazione sanitaria"
+                      - "Budget formazione €2000/anno"
+        '404':
+          description: Job position non trovata
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: Posizione inesistente
+                  value:
+                    error: "Job position non trovata"
+                    code: "NOT_FOUND"
+                    id_job_position: "JP-9999-999"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore interno del sistema"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 50
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          switch(scenario) {
+              case "success": 
+                  return "success"
+              case "notfound": 
+                  return "notfound"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+  /job-positions/{id_job_position}/candidature:
+    post:
+      summary: Aggiungi candidatura
+      description: |
+        Crea una nuova candidatura per una job position specifica. 
+        Il sistema calcola automaticamente un match score basato sui requisiti.
+      operationId: aggiungiCandidatura
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, notfound]
+            default: success
+        - name: id_job_position
+          in: path
+          description: ID univoco della job position
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidaturaRequest'
+            examples:
+              candidatura_ottima:
+                summary: Candidatura con alto match
+                value:
+                  nome: "Laura"
+                  cognome: "Verdi"
+                  email: "laura.verdi@example.com"
+                  telefono: "+39 340 7654321"
+                  cv_url: "https://storage.example.com/cv/laura_verdi.pdf"
+                  linkedin: "https://linkedin.com/in/lauraverdi"
+                  anni_esperienza: 7
+                  competenze: ["Azure", "Kubernetes", "DevOps", "Terraform"]
+                  certificazioni: ["AZ-305", "AZ-400", "CKA"]
+                  titolo_studio: "Laurea Magistrale in Ingegneria Informatica"
+                  lettera_motivazionale: "Sono entusiasta di candidarmi per la posizione di Azure Solutions Architect..."
+              candidatura_parziale:
+                summary: Candidatura con match parziale
+                value:
+                  nome: "Marco"
+                  cognome: "Bianchi"
+                  email: "marco.bianchi@example.com"
+                  telefono: "+39 348 8765432"
+                  cv_url: "https://storage.example.com/cv/marco_bianchi.pdf"
+                  linkedin: "https://linkedin.com/in/marcobianchi"
+                  anni_esperienza: 4
+                  competenze: ["Azure", "Docker"]
+                  certificazioni: ["AZ-900"]
+                  titolo_studio: "Laurea Triennale in Informatica"
+                  lettera_motivazionale: "Candidatura per Azure Solutions Architect..."
+      responses:
+        '201':
+          description: Candidatura creata con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidaturaResponse'
+              examples:
+                success:
+                  summary: Candidatura con alto match score
+                  value:
+                    id_candidatura: "CAND-2025-128"
+                    id_job_position: "JP-2025-042"
+                    nome_completo: "Laura Verdi"
+                    email: "laura.verdi@example.com"
+                    stato: "da_valutare"
+                    match_score: 92
+                    punti_forza:
+                      - "Esperienza Azure superiore ai 5 anni"
+                      - "Certificazione AZ-305 presente"
+                      - "Competenza Kubernetes richiesta presente"
+                      - "Anni esperienza superiori al minimo"
+                    punti_deboli: []
+                    raccomandazione: "Candidato ottimo - proseguire con colloquio"
+                    data_candidatura: "2025-10-30T14:35:40Z"
+                success_alt:
+                  summary: Candidatura con match parziale
+                  value:
+                    id_candidatura: "CAND-2025-129"
+                    id_job_position: "JP-2025-042"
+                    nome_completo: "Marco Bianchi"
+                    email: "marco.bianchi@example.com"
+                    stato: "da_valutare"
+                    match_score: 65
+                    punti_forza:
+                      - "Competenza Azure presente"
+                      - "Titolo di studio adeguato"
+                    punti_deboli:
+                      - "Manca certificazione AZ-305 richiesta"
+                      - "Manca competenza Kubernetes"
+                      - "Esperienza leggermente inferiore"
+                    raccomandazione: "Candidato interessante ma richiede formazione"
+                    data_candidatura: "2025-10-30T14:36:15Z"
+        '404':
+          description: Job position non trovata
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: Posizione inesistente
+                  value:
+                    error: "Job position non trovata"
+                    code: "NOT_FOUND"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore durante la creazione della candidatura"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 50
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          switch(scenario) {
+              case "success": 
+                  return Math.random() > 0.5 ? "success" : "success_alt"
+              case "notfound": 
+                  return "notfound"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+    
+    get:
+      summary: Lista candidature per posizione
+      description: |
+        Recupera tutte le candidature ricevute per una specifica job position,
+        ordinate per match score.
+      operationId: listaCandidature
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, empty, notfound]
+            default: success
+        - name: id_job_position
+          in: path
+          description: ID univoco della job position
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista candidature recuperata con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidatureListResponse'
+              examples:
+                success:
+                  summary: Lista con 3 candidature
+                  value:
+                    id_job_position: "JP-2025-042"
+                    ruolo: "Azure Solutions Architect"
+                    candidature:
+                      - id_candidatura: "CAND-2025-128"
+                        nome_completo: "Laura Verdi"
+                        email: "laura.verdi@example.com"
+                        match_score: 92
+                        stato: "colloquio_programmato"
+                        data_candidatura: "2025-10-20T10:30:00Z"
+                        anni_esperienza: 7
+                      - id_candidatura: "CAND-2025-125"
+                        nome_completo: "Alessandro Romano"
+                        email: "alessandro.romano@example.com"
+                        match_score: 88
+                        stato: "da_valutare"
+                        data_candidatura: "2025-10-18T15:20:00Z"
+                        anni_esperienza: 6
+                      - id_candidatura: "CAND-2025-129"
+                        nome_completo: "Marco Bianchi"
+                        email: "marco.bianchi@example.com"
+                        match_score: 65
+                        stato: "da_valutare"
+                        data_candidatura: "2025-10-22T09:15:00Z"
+                        anni_esperienza: 4
+                    totale: 3
+                empty:
+                  summary: Nessuna candidatura ricevuta
+                  value:
+                    id_job_position: "JP-2025-043"
+                    ruolo: "Full Stack Developer"
+                    candidature: []
+                    totale: 0
+        '404':
+          description: Job position non trovata
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: Posizione inesistente
+                  value:
+                    error: "Job position non trovata"
+                    code: "NOT_FOUND"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore interno del sistema"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 50
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          switch(scenario) {
+              case "success": 
+                  return "success"
+              case "empty": 
+                  return "empty"
+              case "notfound": 
+                  return "notfound"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+components:
+  schemas:
+    JobPositionRequest:
+      type: object
+      required:
+        - ruolo
+        - required_skills
+        - anni_esperienza_min
+        - contratto
+        - sede
+        - urgenza
+      properties:
+        ruolo:
+          type: string
+          description: Ruolo della posizione
+        required_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompetenzaRichiesta'
+        certificazioni_richieste:
+          type: array
+          items:
+            type: string
+        titolo_studio_minimo:
+          type: string
+        anni_esperienza_min:
+          type: integer
+        contratto:
+          type: string
+          enum: [tempo_indeterminato, tempo_determinato, stage, consulenza]
+        ral_min:
+          type: number
+        ral_max:
+          type: number
+        sede:
+          type: string
+        remote:
+          type: string
+          enum: [presenza, ibrido, full_remote]
+        urgenza:
+          type: string
+          enum: [bassa, media, alta]
+        tender_reference:
+          type: string
+          nullable: true
+        descrizione:
+          type: string
+    
+    CompetenzaRichiesta:
+      type: object
+      properties:
+        nome:
+          type: string
+        livello:
+          type: string
+          enum: [junior, intermedio, esperto]
+        obbligatoria:
+          type: boolean
+    
+    JobPositionCreateResponse:
+      type: object
+      properties:
+        id_job_position:
+          type: string
+        ruolo:
+          type: string
+        stato:
+          type: string
+          enum: [aperta, chiusa, sospesa]
+        data_pubblicazione:
+          type: string
+          format: date-time
+        pubblicata_su:
+          type: array
+          items:
+            type: string
+        candidature_ricevute:
+          type: integer
+        data_chiusura_prevista:
+          type: string
+          format: date
+        created_by:
+          type: string
+    
+    JobPositionListResponse:
+      type: object
+      properties:
+        job_positions:
+          type: array
+          items:
+            type: object
+            properties:
+              id_job_position:
+                type: string
+              ruolo:
+                type: string
+              stato:
+                type: string
+              candidature_ricevute:
+                type: integer
+              giorni_apertura:
+                type: integer
+              urgenza:
+                type: string
+              sede:
+                type: string
+              remote:
+                type: string
+              ral_min:
+                type: number
+              ral_max:
+                type: number
+              data_pubblicazione:
+                type: string
+                format: date
+        totale:
+          type: integer
+    
+    JobPositionDetail:
+      type: object
+      properties:
+        id_job_position:
+          type: string
+        ruolo:
+          type: string
+        stato:
+          type: string
+        required_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompetenzaRichiesta'
+        certificazioni_richieste:
+          type: array
+          items:
+            type: string
+        titolo_studio_minimo:
+          type: string
+        anni_esperienza_min:
+          type: integer
+        contratto:
+          type: string
+        ral_min:
+          type: number
+        ral_max:
+          type: number
+        sede:
+          type: string
+        remote:
+          type: string
+        urgenza:
+          type: string
+        tender_reference:
+          type: string
+        descrizione:
+          type: string
+        data_pubblicazione:
+          type: string
+          format: date-time
+        data_chiusura_prevista:
+          type: string
+          format: date
+        pubblicata_su:
+          type: array
+          items:
+            type: string
+        candidature_ricevute:
+          type: integer
+        giorni_apertura:
+          type: integer
+        responsabile_hr:
+          type: string
+        email_contatto:
+          type: string
+        benefit:
+          type: array
+          items:
+            type: string
+    
+    CandidaturaRequest:
+      type: object
+      required:
+        - nome
+        - cognome
+        - email
+        - telefono
+        - anni_esperienza
+        - competenze
+      properties:
+        nome:
+          type: string
+        cognome:
+          type: string
+        email:
+          type: string
+          format: email
+        telefono:
+          type: string
+        cv_url:
+          type: string
+          format: uri
+        linkedin:
+          type: string
+          format: uri
+        anni_esperienza:
+          type: integer
+        competenze:
+          type: array
+          items:
+            type: string
+        certificazioni:
+          type: array
+          items:
+            type: string
+        titolo_studio:
+          type: string
+        lettera_motivazionale:
+          type: string
+    
+    CandidaturaResponse:
+      type: object
+      properties:
+        id_candidatura:
+          type: string
+        id_job_position:
+          type: string
+        nome_completo:
+          type: string
+        email:
+          type: string
+        stato:
+          type: string
+          enum: [da_valutare, colloquio_programmato, accettata, rifiutata]
+        match_score:
+          type: integer
+          description: Punteggio di match 0-100
+        punti_forza:
+          type: array
+          items:
+            type: string
+        punti_deboli:
+          type: array
+          items:
+            type: string
+        raccomandazione:
+          type: string
+        data_candidatura:
+          type: string
+          format: date-time
+    
+    CandidatureListResponse:
+      type: object
+      properties:
+        id_job_position:
+          type: string
+        ruolo:
+          type: string
+        candidature:
+          type: array
+          items:
+            type: object
+            properties:
+              id_candidatura:
+                type: string
+              nome_completo:
+                type: string
+              email:
+                type: string
+              match_score:
+                type: integer
+              stato:
+                type: string
+              data_candidatura:
+                type: string
+                format: date-time
+              anni_esperienza:
+                type: integer
+        totale:
+          type: integer

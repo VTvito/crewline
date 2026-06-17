@@ -1,0 +1,103 @@
+### Training Catalog API - Test Requests
+
+### 1. Lista tutti i corsi
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi
+X-Scenario: success
+
+###
+
+### 2. Lista corsi filtrati per competenza Azure
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi?competenza_mancante=Azure
+X-Scenario: success
+
+###
+
+### 3. Lista corsi con certificazione finale
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi?certificazione_finale=true
+X-Scenario: success
+
+###
+
+### 4. Lista corsi con durata massima
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi?durata_max_settimane=3
+X-Scenario: success
+
+###
+
+### 5. Lista corsi vuota
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi?competenza_mancante=COBOL
+X-Scenario: empty
+
+###
+
+### 6. Dettaglio corso specifico
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/CORSO-AZ-305
+X-Scenario: success
+
+###
+
+### 7. Dettaglio corso non trovato
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/CORSO-XXXX
+X-Scenario: notfound
+
+###
+
+### 8. Iscrivi dipendenti a corso - multipli
+POST http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/CORSO-AZ-101/iscrizioni
+Content-Type: application/json
+X-Scenario: success
+
+{
+  "id_dipendenti": ["EMP-12345", "EMP-67890"],
+  "sessione": "2025-11-15",
+  "approvato_da": "hr.team",
+  "motivazione": "Preparazione TENDER-2025-001"
+}
+
+###
+
+### 9. Iscrivi dipendente singolo a corso
+POST http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/CORSO-AZ-101/iscrizioni
+Content-Type: application/json
+X-Scenario: success
+
+{
+  "id_dipendenti": ["EMP-23456"],
+  "sessione": "2025-12-01",
+  "approvato_da": "hr.team",
+  "motivazione": "Upskilling competenze cloud"
+}
+
+###
+
+### 10. Iscrizione a corso inesistente
+POST http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/CORSO-XXXX/iscrizioni
+Content-Type: application/json
+X-Scenario: notfound
+
+{
+  "id_dipendenti": ["EMP-12345"],
+  "sessione": "2025-11-15",
+  "approvato_da": "hr.team",
+  "motivazione": "Test"
+}
+
+###
+
+### 11. Raccomandazioni corsi per Azure
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/raccomandazioni?competenza_mancante=Azure&livello_attuale=junior
+X-Scenario: success
+
+###
+
+### 12. Raccomandazioni corsi per Kubernetes
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/raccomandazioni?competenza_mancante=Kubernetes&livello_attuale=intermedio
+X-Scenario: success
+
+###
+
+### 13. Raccomandazioni corsi - nessun corso disponibile
+GET http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi/raccomandazioni?competenza_mancante=COBOL
+X-Scenario: empty
+
+###

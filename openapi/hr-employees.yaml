@@ -1,0 +1,3003 @@
+openapi: 3.0.3
+info:
+  title: HR Employees API
+  description: |
+    API per la gestione completa dei dipendenti, competenze, certificazioni e disponibilità.
+    
+    Questa API permette di:
+    - Cercare dipendenti con filtri avanzati (competenze, certificazioni, esperienza)
+    - Gestire profili completi dei dipendenti
+    - Aggiornare competenze e certificazioni
+    - Monitorare disponibilità e allocazioni su progetti
+    
+    ## Scenari Disponibili
+    
+    Usa l'header `X-Scenario` per testare diversi comportamenti:
+    - `success`: Operazione completata con successo (default)
+    - `notfound`: Risorsa non trovata
+    - `empty`: Nessun risultato trovato
+    - `error`: Errore interno del server
+    
+    ## Esempi di utilizzo
+    
+    ```bash
+    curl -H "X-Scenario: success" "http://localhost:8080/rest/HR+Employees+API/1.0.0/dipendenti?competenze=Java,Azure"
+    ```
+  version: "1.0.0"
+  contact:
+    name: Crewline maintainers
+    email: maintainers@crewline.example
+
+tags:
+  - name: Dipendenti
+    description: Gestione anagrafica e ricerca dipendenti
+  - name: Competenze
+    description: Gestione competenze e certificazioni
+  - name: Disponibilità
+    description: Monitoraggio disponibilità e allocazioni
+
+servers:
+  - url: http://localhost:8080/rest/HR+Employees+API/1.0.0
+    description: Microcks Mock Server
+
+paths:
+  /dipendenti:
+    get:
+      summary: Ricerca dipendenti con filtri avanzati
+      tags:
+        - Dipendenti
+      description: |
+        Cerca dipendenti nel sistema HR Employees applicando filtri multipli su competenze, 
+        certificazioni, esperienza e disponibilità.
+      operationId: ricercaDipendenti
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, empty]
+            default: success
+        - name: competenze
+          in: query
+          description: Lista competenze separate da virgola (es. Java,Azure,Kubernetes)
+          required: false
+          schema:
+            type: string
+        - name: certificazioni
+          in: query
+          description: Lista certificazioni separate da virgola
+          required: false
+          schema:
+            type: string
+        - name: ruolo
+          in: query
+          description: Ruolo del dipendente
+          required: false
+          schema:
+            type: string
+        - name: anni_esperienza_min
+          in: query
+          description: Anni di esperienza minimi
+          required: false
+          schema:
+            type: integer
+        - name: disponibile
+          in: query
+          description: Filtra per disponibilità
+          required: false
+          schema:
+            type: boolean
+        - name: livello_competenza
+          in: query
+          description: Livello minimo di competenza
+          required: false
+          schema:
+            type: string
+            enum: [junior, intermedio, esperto]
+      responses:
+        '200':
+          description: Ricerca completata con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DipendentiListResponse'
+              examples:
+                success:
+                  summary: 3 dipendenti con competenze diverse
+                  value:
+                    dipendenti:
+                      - id_dipendente: "EMP-12345"
+                        nome: "Mario"
+                        cognome: "Rossi"
+                        email: "mario.rossi@example.com"
+                        telefono: "+39 333 1234567"
+                        data_nascita: "1985-04-15"
+                        anni_esperienza_lavorativa_totale: 10
+                        ruolo: "Senior Developer"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Informatica"
+                            universita: "Sapienza"
+                            anno_conseguimento: 2010
+                        competenze:
+                          - nome: "Java"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Azure"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 3
+                            ultimo_utilizzo: "2025-09"
+                          - nome: "Spring Boot"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "AWS Certified Solutions Architect"
+                            ente_certificante: "Amazon"
+                            data_conseguimento: "2023-06-15"
+                            data_scadenza: "2026-06-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-01"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Digitalizzazione Sportelli"
+                            ruolo: "Tech Lead"
+                            data_inizio: "2023-01"
+                            data_fine: "2024-06"
+                            competenze_utilizzate: ["React", "Node.js", "Azure"]
+                      - id_dipendente: "EMP-23456"
+                        nome: "Giulia"
+                        cognome: "Bianchi"
+                        email: "giulia.bianchi@example.com"
+                        telefono: "+39 340 2345678"
+                        data_nascita: "1990-08-22"
+                        anni_esperienza_lavorativa_totale: 7
+                        ruolo: "Cloud Architect"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2015
+                        competenze:
+                          - nome: "Azure"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Kubernetes"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Terraform"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 3
+                            ultimo_utilizzo: "2025-09"
+                        certificazioni:
+                          - nome: "Azure Solutions Architect Expert"
+                            ente_certificante: "Microsoft"
+                            data_conseguimento: "2023-03-10"
+                            data_scadenza: "2025-03-10"
+                            valida: true
+                          - nome: "CKA - Certified Kubernetes Administrator"
+                            ente_certificante: "CNCF"
+                            data_conseguimento: "2024-01-20"
+                            data_scadenza: "2027-01-20"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2025-12-15"
+                          progetto_corrente: "Migrazione Cloud Infrastruttura"
+                        progetti_passati:
+                          - nome_progetto: "Cloud Migration E-Commerce"
+                            ruolo: "Solution Architect"
+                            data_inizio: "2022-03"
+                            data_fine: "2023-12"
+                            competenze_utilizzate: ["Azure", "Kubernetes", "DevOps"]
+                      - id_dipendente: "EMP-34567"
+                        nome: "Francesco"
+                        cognome: "Esposito"
+                        email: "francesco.esposito@example.com"
+                        telefono: "+39 347 3456789"
+                        data_nascita: "1988-11-30"
+                        anni_esperienza_lavorativa_totale: 8
+                        ruolo: "DevOps Engineer"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Informatica"
+                            universita: "Università di Napoli Federico II"
+                            anno_conseguimento: 2012
+                        competenze:
+                          - nome: "Docker"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Jenkins"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Python"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-09"
+                        certificazioni: []
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-10-31"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Pipeline CI/CD Enterprise"
+                            ruolo: "DevOps Lead"
+                            data_inizio: "2023-06"
+                            data_fine: "2025-09"
+                            competenze_utilizzate: ["Docker", "Jenkins", "Kubernetes"]
+                      - id_dipendente: "EMP-45678"
+                        nome: "Laura"
+                        cognome: "Verdi"
+                        email: "laura.verdi@example.com"
+                        telefono: "+39 351 4567890"
+                        data_nascita: "1987-03-18"
+                        anni_esperienza_lavorativa_totale: 12
+                        ruolo: "Security Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Cybersecurity"
+                            universita: "Università degli Studi di Roma Tor Vergata"
+                            anno_conseguimento: 2013
+                        competenze:
+                          - nome: "Security Assessment"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Penetration Testing"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "SIEM"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Ethical Hacking"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "CISSP - Certified Information Systems Security Professional"
+                            ente_certificante: "ISC2"
+                            data_conseguimento: "2020-05-15"
+                            data_scadenza: "2026-05-15"
+                            valida: true
+                          - nome: "CEH - Certified Ethical Hacker"
+                            ente_certificante: "EC-Council"
+                            data_conseguimento: "2019-08-20"
+                            data_scadenza: "2025-08-20"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-05"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Security Audit Enterprise Systems"
+                            ruolo: "Lead Security Auditor"
+                            data_inizio: "2023-01"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Security Assessment", "Penetration Testing", "SIEM"]
+                      - id_dipendente: "EMP-56789"
+                        nome: "Elisa"
+                        cognome: "Fiore"
+                        email: "elisa.fiore@example.com"
+                        telefono: "+39 348 5678901"
+                        data_nascita: "1989-06-12"
+                        anni_esperienza_lavorativa_totale: 9
+                        ruolo: "Program Manager - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Management"
+                            universita: "Università Bocconi"
+                            anno_conseguimento: 2014
+                        competenze:
+                          - nome: "Program Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Agile"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Stakeholder Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "PMP - Project Management Professional"
+                            ente_certificante: "PMI"
+                            data_conseguimento: "2022-03-15"
+                            data_scadenza: "2028-03-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-10"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Digital Transformation Program"
+                            ruolo: "Senior Program Manager"
+                            data_inizio: "2022-01"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Program Management", "Agile", "Change Management"]
+                      - id_dipendente: "EMP-67890"
+                        nome: "Tommaso"
+                        cognome: "Greco"
+                        email: "tommaso.greco@example.com"
+                        telefono: "+39 349 6789012"
+                        data_nascita: "1987-09-20"
+                        anni_esperienza_lavorativa_totale: 11
+                        ruolo: "SCRUM Master - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Torino"
+                            anno_conseguimento: 2011
+                        competenze:
+                          - nome: "SCRUM"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Agile Coaching"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Jira"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "CSM - Certified Scrum Master"
+                            ente_certificante: "Scrum Alliance"
+                            data_conseguimento: "2020-05-10"
+                            data_scadenza: "2026-05-10"
+                            valida: true
+                          - nome: "PSM II - Professional Scrum Master II"
+                            ente_certificante: "Scrum.org"
+                            data_conseguimento: "2021-09-15"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2025-12-20"
+                          progetto_corrente: "Agile Transformation"
+                        progetti_passati:
+                          - nome_progetto: "Mobile App Development"
+                            ruolo: "Scrum Master"
+                            data_inizio: "2022-06"
+                            data_fine: "2025-05"
+                            competenze_utilizzate: ["SCRUM", "Agile", "Team Facilitation"]
+                      - id_dipendente: "EMP-78901"
+                        nome: "Paolo"
+                        cognome: "Villa"
+                        email: "paolo.villa@example.com"
+                        telefono: "+39 350 7890123"
+                        data_nascita: "1992-03-08"
+                        anni_esperienza_lavorativa_totale: 5
+                        ruolo: "Data Scientist - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Data Science"
+                            universita: "Università di Bologna"
+                            anno_conseguimento: 2019
+                        competenze:
+                          - nome: "Python"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Machine Learning"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "SQL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "TensorFlow"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 3
+                            ultimo_utilizzo: "2025-09"
+                        certificazioni: []
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-01"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Customer Analytics Platform"
+                            ruolo: "Data Scientist"
+                            data_inizio: "2023-01"
+                            data_fine: "2025-09"
+                            competenze_utilizzate: ["Python", "Machine Learning", "SQL"]
+                      - id_dipendente: "EMP-89012"
+                        nome: "Gabriele"
+                        cognome: "Bianchi"
+                        email: "gabriele.bianchi@example.com"
+                        telefono: "+39 351 8901234"
+                        data_nascita: "1991-11-25"
+                        anni_esperienza_lavorativa_totale: 6
+                        ruolo: "Service Transition Engineer - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Ingegneria Gestionale"
+                            universita: "Università di Pisa"
+                            anno_conseguimento: 2016
+                        competenze:
+                          - nome: "ITIL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Service Management"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Change Management"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "ITIL V4 Foundation"
+                            ente_certificante: "Axelos"
+                            data_conseguimento: "2021-06-20"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-15"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Infrastructure Transition"
+                            ruolo: "Transition Engineer"
+                            data_inizio: "2022-09"
+                            data_fine: "2025-08"
+                            competenze_utilizzate: ["ITIL", "Service Management", "Documentation"]
+                      - id_dipendente: "EMP-90123"
+                        nome: "Alessandro"
+                        cognome: "Grassi"
+                        email: "alessandro.grassi@example.com"
+                        telefono: "+39 352 9012345"
+                        data_nascita: "1994-05-18"
+                        anni_esperienza_lavorativa_totale: 4
+                        ruolo: "Database Administrator - Generalist"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Informatica"
+                            universita: "Università di Padova"
+                            anno_conseguimento: 2018
+                        competenze:
+                          - nome: "SQL"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "PostgreSQL"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 3
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "MySQL"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Database Optimization"
+                            livello: "junior"
+                            anni_esperienza_specifica: 2
+                            ultimo_utilizzo: "2025-09"
+                        certificazioni: []
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-10-28"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Database Migration"
+                            ruolo: "Junior DBA"
+                            data_inizio: "2023-03"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["SQL", "PostgreSQL", "Backup & Recovery"]
+                      - id_dipendente: "EMP-01234"
+                        nome: "Davide"
+                        cognome: "Serra"
+                        email: "davide.serra@example.com"
+                        telefono: "+39 353 0123456"
+                        data_nascita: "1983-08-14"
+                        anni_esperienza_lavorativa_totale: 15
+                        ruolo: "Project Manager - Manager"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Gestionale"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2008
+                        competenze:
+                          - nome: "Project Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 13
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Leadership"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Budget Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "PMP - Project Management Professional"
+                            ente_certificante: "PMI"
+                            data_conseguimento: "2015-04-20"
+                            data_scadenza: "2027-04-20"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-02-01"
+                          progetto_corrente: "Enterprise Modernization"
+                        progetti_passati:
+                          - nome_progetto: "Digital Platform Rollout"
+                            ruolo: "Project Manager"
+                            data_inizio: "2021-01"
+                            data_fine: "2024-12"
+                            competenze_utilizzate: ["Project Management", "Stakeholder Management", "Risk Management"]
+                      - id_dipendente: "EMP-12345"
+                        nome: "Valentina"
+                        cognome: "Barbieri"
+                        email: "valentina.barbieri@example.com"
+                        telefono: "+39 354 1234567"
+                        data_nascita: "1993-02-27"
+                        anni_esperienza_lavorativa_totale: 6
+                        ruolo: "Data Analyst - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Statistica"
+                            universita: "Università di Padova"
+                            anno_conseguimento: 2018
+                        competenze:
+                          - nome: "SQL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Power BI"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Excel Advanced"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "Microsoft Certified: Data Analyst Associate"
+                            ente_certificante: "Microsoft"
+                            data_conseguimento: "2022-09-10"
+                            data_scadenza: "2025-09-10"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-20"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Business Intelligence Dashboard"
+                            ruolo: "Data Analyst"
+                            data_inizio: "2022-06"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["SQL", "Power BI", "Data Visualization"]
+                      - id_dipendente: "EMP-23456"
+                        nome: "Giulia"
+                        cognome: "Caruso"
+                        email: "giulia.caruso@example.com"
+                        telefono: "+39 355 2345678"
+                        data_nascita: "1990-10-05"
+                        anni_esperienza_lavorativa_totale: 8
+                        ruolo: "Infrastructure Engineer - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Università di Firenze"
+                            anno_conseguimento: 2014
+                        competenze:
+                          - nome: "Linux"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "VMware"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Networking"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Infrastructure Automation"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-09"
+                        certificazioni:
+                          - nome: "VMware Certified Professional"
+                            ente_certificante: "VMware"
+                            data_conseguimento: "2021-11-15"
+                            data_scadenza: "2026-11-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-12"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Data Center Consolidation"
+                            ruolo: "Infrastructure Engineer"
+                            data_inizio: "2022-03"
+                            data_fine: "2025-09"
+                            competenze_utilizzate: ["Linux", "VMware", "Storage Management"]
+                      - id_dipendente: "EMP-34567"
+                        nome: "Giorgio"
+                        cognome: "Parisi"
+                        email: "giorgio.parisi@example.com"
+                        telefono: "+39 356 3456789"
+                        data_nascita: "1986-04-22"
+                        anni_esperienza_lavorativa_totale: 12
+                        ruolo: "Product Manager - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Economia"
+                            universita: "Università Luiss"
+                            anno_conseguimento: 2010
+                        competenze:
+                          - nome: "Product Strategy"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Market Analysis"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Roadmap Planning"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "User Experience"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-09"
+                        certificazioni:
+                          - nome: "Certified Product Manager"
+                            ente_certificante: "AIPMM"
+                            data_conseguimento: "2019-06-20"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-01-15"
+                          progetto_corrente: "Digital Banking Product"
+                        progetti_passati:
+                          - nome_progetto: "Mobile Payment Solution"
+                            ruolo: "Product Manager"
+                            data_inizio: "2020-01"
+                            data_fine: "2024-12"
+                            competenze_utilizzate: ["Product Strategy", "User Research", "Go-to-Market"]
+                      - id_dipendente: "EMP-45678"
+                        nome: "Emanuele"
+                        cognome: "Bianco"
+                        email: "emanuele.bianco@example.com"
+                        telefono: "+39 357 4567890"
+                        data_nascita: "1988-12-30"
+                        anni_esperienza_lavorativa_totale: 9
+                        ruolo: "Full-stack developer - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Informatica"
+                            universita: "Università di Pisa"
+                            anno_conseguimento: 2013
+                        competenze:
+                          - nome: "React"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Node.js"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "TypeScript"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "MongoDB"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni: []
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-05"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "E-Commerce Platform"
+                            ruolo: "Full-stack Developer"
+                            data_inizio: "2022-01"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["React", "Node.js", "PostgreSQL"]
+                      - id_dipendente: "EMP-56780"
+                        nome: "Chiara"
+                        cognome: "Gentile"
+                        email: "chiara.gentile@example.com"
+                        telefono: "+39 358 5678901"
+                        data_nascita: "1985-07-16"
+                        anni_esperienza_lavorativa_totale: 13
+                        ruolo: "Business Service Operation Manager - Manager"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Management"
+                            universita: "Università Bocconi"
+                            anno_conseguimento: 2009
+                        competenze:
+                          - nome: "Service Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "ITIL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Team Leadership"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "ITIL V4 Managing Professional"
+                            ente_certificante: "Axelos"
+                            data_conseguimento: "2021-08-12"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-03-01"
+                          progetto_corrente: "IT Service Optimization"
+                        progetti_passati:
+                          - nome_progetto: "Service Desk Transformation"
+                            ruolo: "Service Manager"
+                            data_inizio: "2020-06"
+                            data_fine: "2024-12"
+                            competenze_utilizzate: ["ITIL", "Service Management", "KPI Monitoring"]
+                      - id_dipendente: "EMP-67891"
+                        nome: "Serena"
+                        cognome: "Testa"
+                        email: "serena.testa@example.com"
+                        telefono: "+39 359 6789012"
+                        data_nascita: "1991-05-11"
+                        anni_esperienza_lavorativa_totale: 7
+                        ruolo: "Full-stack developer - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Informatica"
+                            universita: "Università di Bari"
+                            anno_conseguimento: 2016
+                        competenze:
+                          - nome: "Vue.js"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Django"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "PostgreSQL"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni: []
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-08"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Internal Portal Development"
+                            ruolo: "Full-stack Developer"
+                            data_inizio: "2022-09"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Vue.js", "Django", "REST API"]
+                      - id_dipendente: "EMP-78902"
+                        nome: "Silvia"
+                        cognome: "Giordano"
+                        email: "silvia.giordano@example.com"
+                        telefono: "+39 360 7890123"
+                        data_nascita: "1984-03-25"
+                        anni_esperienza_lavorativa_totale: 14
+                        ruolo: "Cloud Solutions Architect - Senior Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2008
+                        competenze:
+                          - nome: "Azure"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "AWS"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Cloud Architecture"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Terraform"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "Azure Solutions Architect Expert"
+                            ente_certificante: "Microsoft"
+                            data_conseguimento: "2020-11-20"
+                            data_scadenza: "2026-11-20"
+                            valida: true
+                          - nome: "AWS Solutions Architect Professional"
+                            ente_certificante: "Amazon"
+                            data_conseguimento: "2021-05-15"
+                            data_scadenza: "2027-05-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-01-20"
+                          progetto_corrente: "Multi-Cloud Strategy"
+                        progetti_passati:
+                          - nome_progetto: "Cloud Migration Program"
+                            ruolo: "Lead Architect"
+                            data_inizio: "2021-01"
+                            data_fine: "2024-12"
+                            competenze_utilizzate: ["Azure", "Cloud Architecture", "Migration Strategy"]
+                      - id_dipendente: "EMP-89023"
+                        nome: "Fabio"
+                        cognome: "Gallo"
+                        email: "fabio.gallo@example.com"
+                        telefono: "+39 361 8901234"
+                        data_nascita: "1987-09-08"
+                        anni_esperienza_lavorativa_totale: 11
+                        ruolo: "Automation Engineer - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Torino"
+                            anno_conseguimento: 2012
+                        competenze:
+                          - nome: "Ansible"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "CI/CD"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "GitLab CI"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "Red Hat Certified Engineer"
+                            ente_certificante: "Red Hat"
+                            data_conseguimento: "2019-07-22"
+                            data_scadenza: "2026-07-22"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-18"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Infrastructure Automation"
+                            ruolo: "Automation Engineer"
+                            data_inizio: "2021-03"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Ansible", "Python", "Jenkins"]
+                      - id_dipendente: "EMP-90234"
+                        nome: "Eleonora"
+                        cognome: "Santoro"
+                        email: "eleonora.santoro@example.com"
+                        telefono: "+39 362 9012345"
+                        data_nascita: "1988-11-14"
+                        anni_esperienza_lavorativa_totale: 10
+                        ruolo: "Business Service Operation Manager - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Management"
+                            universita: "Università Cattolica"
+                            anno_conseguimento: 2013
+                        competenze:
+                          - nome: "Service Operations"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "ITIL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Process Improvement"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "ITIL V4 Specialist"
+                            ente_certificante: "Axelos"
+                            data_conseguimento: "2022-04-18"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-25"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Service Operations Enhancement"
+                            ruolo: "Operations Manager"
+                            data_inizio: "2021-06"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Service Operations", "ITIL", "Team Management"]
+                      - id_dipendente: "EMP-01345"
+                        nome: "Alice"
+                        cognome: "Colombo"
+                        email: "alice.colombo@example.com"
+                        telefono: "+39 363 0134567"
+                        data_nascita: "1995-01-22"
+                        anni_esperienza_lavorativa_totale: 3
+                        ruolo: "Service support - Generalist"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Informatica"
+                            universita: "Università di Genova"
+                            anno_conseguimento: 2020
+                        competenze:
+                          - nome: "Service Desk"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 3
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Ticket Management"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 3
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Customer Support"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 3
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni: []
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-01"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Service Desk Operations"
+                            ruolo: "Support Specialist"
+                            data_inizio: "2022-01"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Service Desk", "ITSM Tools", "Documentation"]
+                      - id_dipendente: "EMP-12356"
+                        nome: "Matteo"
+                        cognome: "Lombardi"
+                        email: "matteo.lombardi@example.com"
+                        telefono: "+39 364 1234568"
+                        data_nascita: "1986-06-09"
+                        anni_esperienza_lavorativa_totale: 12
+                        ruolo: "Process Engineer - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Gestionale"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2011
+                        competenze:
+                          - nome: "Process Optimization"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Lean Six Sigma"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Business Analysis"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Lean Six Sigma Black Belt"
+                            ente_certificante: "ASQ"
+                            data_conseguimento: "2018-09-25"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-02-15"
+                          progetto_corrente: "Process Transformation"
+                        progetti_passati:
+                          - nome_progetto: "Operational Excellence Program"
+                            ruolo: "Lead Process Engineer"
+                            data_inizio: "2020-03"
+                            data_fine: "2024-12"
+                            competenze_utilizzate: ["Process Optimization", "Lean Six Sigma", "Change Management"]
+                      - id_dipendente: "EMP-23467"
+                        nome: "Roberto"
+                        cognome: "Martini"
+                        email: "roberto.martini@example.com"
+                        telefono: "+39 365 2345679"
+                        data_nascita: "1982-04-17"
+                        anni_esperienza_lavorativa_totale: 16
+                        ruolo: "Product Manager - Senior Manager"
+                        titoli_accademici:
+                          - tipo: "MBA"
+                            disciplina: "Business Administration"
+                            universita: "SDA Bocconi"
+                            anno_conseguimento: 2012
+                        competenze:
+                          - nome: "Product Strategy"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 14
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Business Development"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 15
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "P&L Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "Certified Product Manager"
+                            ente_certificante: "AIPMM"
+                            data_conseguimento: "2017-03-10"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-04-01"
+                          progetto_corrente: "Strategic Product Portfolio"
+                        progetti_passati:
+                          - nome_progetto: "Digital Products Suite"
+                            ruolo: "Senior Product Manager"
+                            data_inizio: "2019-01"
+                            data_fine: "2024-12"
+                            competenze_utilizzate: ["Product Strategy", "Market Analysis", "Revenue Growth"]
+                      - id_dipendente: "EMP-34578"
+                        nome: "Laura"
+                        cognome: "Silvestri"
+                        email: "laura.silvestri@example.com"
+                        telefono: "+39 366 3456780"
+                        data_nascita: "1985-10-28"
+                        anni_esperienza_lavorativa_totale: 13
+                        ruolo: "Solutions Architect - Manager"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Università di Roma La Sapienza"
+                            anno_conseguimento: 2010
+                        competenze:
+                          - nome: "Solution Architecture"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Enterprise Architecture"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Cloud Solutions"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "TOGAF 9 Certified"
+                            ente_certificante: "The Open Group"
+                            data_conseguimento: "2019-06-12"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-01-10"
+                          progetto_corrente: "Enterprise Architecture Program"
+                        progetti_passati:
+                          - nome_progetto: "Digital Transformation Architecture"
+                            ruolo: "Lead Solutions Architect"
+                            data_inizio: "2020-06"
+                            data_fine: "2024-12"
+                            competenze_utilizzate: ["Solution Architecture", "Cloud", "Integration"]
+                      - id_dipendente: "EMP-45689"
+                        nome: "Anna"
+                        cognome: "Conti"
+                        email: "anna.conti@example.com"
+                        telefono: "+39 367 4567891"
+                        data_nascita: "1989-08-05"
+                        anni_esperienza_lavorativa_totale: 9
+                        ruolo: "Solutions Architect - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Torino"
+                            anno_conseguimento: 2014
+                        competenze:
+                          - nome: "Solution Design"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Azure"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Microservices"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Azure Solutions Architect Expert"
+                            ente_certificante: "Microsoft"
+                            data_conseguimento: "2022-05-20"
+                            data_scadenza: "2028-05-20"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-22"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Cloud Native Applications"
+                            ruolo: "Solutions Architect"
+                            data_inizio: "2021-09"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Azure", "Microservices", "API Design"]
+                      - id_dipendente: "EMP-56790"
+                        nome: "Andrea"
+                        cognome: "Fabbri"
+                        email: "andrea.fabbri@example.com"
+                        telefono: "+39 368 5678902"
+                        data_nascita: "1990-12-19"
+                        anni_esperienza_lavorativa_totale: 8
+                        ruolo: "Data Scientist - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Ph.D."
+                            disciplina: "Computer Science"
+                            universita: "Università di Pisa"
+                            anno_conseguimento: 2018
+                        competenze:
+                          - nome: "Machine Learning"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Deep Learning"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "TensorFlow"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "TensorFlow Developer Certificate"
+                            ente_certificante: "Google"
+                            data_conseguimento: "2021-08-15"
+                            data_scadenza: "2026-08-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-15"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "AI Predictive Models"
+                            ruolo: "Senior Data Scientist"
+                            data_inizio: "2021-06"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Machine Learning", "Deep Learning", "MLOps"]
+                      - id_dipendente: "EMP-67801"
+                        nome: "Sara"
+                        cognome: "Mancini"
+                        email: "sara.mancini@example.com"
+                        telefono: "+39 369 6789013"
+                        data_nascita: "1993-07-08"
+                        anni_esperienza_lavorativa_totale: 6
+                        ruolo: "Back-end developer - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Triennale"
+                            disciplina: "Informatica"
+                            universita: "Università di Bologna"
+                            anno_conseguimento: 2017
+                        competenze:
+                          - nome: "Java"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Spring Boot"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "PostgreSQL"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "REST API"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni: []
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-03"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Microservices Platform"
+                            ruolo: "Backend Developer"
+                            data_inizio: "2022-03"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Java", "Spring Boot", "Microservices"]
+                      - id_dipendente: "EMP-78912"
+                        nome: "Pietro"
+                        cognome: "Ferrari"
+                        email: "pietro.ferrari@example.com"
+                        telefono: "+39 370 7890124"
+                        data_nascita: "1991-04-16"
+                        anni_esperienza_lavorativa_totale: 7
+                        ruolo: "Site Reliability Engineer - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2016
+                        competenze:
+                          - nome: "SRE Practices"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Kubernetes"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Monitoring"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Prometheus"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "CKA - Certified Kubernetes Administrator"
+                            ente_certificante: "CNCF"
+                            data_conseguimento: "2023-03-10"
+                            data_scadenza: "2026-03-10"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-12"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Platform Reliability"
+                            ruolo: "SRE"
+                            data_inizio: "2021-09"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Kubernetes", "Monitoring", "Incident Management"]
+                      - id_dipendente: "EMP-89024"
+                        nome: "Federica"
+                        cognome: "Valenti"
+                        email: "federica.valenti@example.com"
+                        telefono: "+39 371 8901235"
+                        data_nascita: "1987-11-28"
+                        anni_esperienza_lavorativa_totale: 11
+                        ruolo: "Data Engineer - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Torino"
+                            anno_conseguimento: 2013
+                        competenze:
+                          - nome: "Data Engineering"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Apache Spark"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Databricks"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Databricks Certified Data Engineer Professional"
+                            ente_certificante: "Databricks"
+                            data_conseguimento: "2022-09-05"
+                            data_scadenza: "2026-09-05"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2025-12-15"
+                          progetto_corrente: "Data Lake Modernization"
+                        progetti_passati:
+                          - nome_progetto: "Big Data Platform"
+                            ruolo: "Lead Data Engineer"
+                            data_inizio: "2020-03"
+                            data_fine: "2025-06"
+                            competenze_utilizzate: ["Spark", "Data Pipeline", "ETL"]
+                      - id_dipendente: "EMP-90135"
+                        nome: "Ilaria"
+                        cognome: "Sanna"
+                        email: "ilaria.sanna@example.com"
+                        telefono: "+39 372 9012346"
+                        data_nascita: "1988-03-14"
+                        anni_esperienza_lavorativa_totale: 10
+                        ruolo: "Network Engineer - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria delle Telecomunicazioni"
+                            universita: "Università di Roma La Sapienza"
+                            anno_conseguimento: 2014
+                        competenze:
+                          - nome: "Network Design"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Cisco"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "SD-WAN"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Network Security"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "CCNP Enterprise"
+                            ente_certificante: "Cisco"
+                            data_conseguimento: "2021-11-18"
+                            data_scadenza: "2026-11-18"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-08"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Enterprise Network Redesign"
+                            ruolo: "Senior Network Engineer"
+                            data_inizio: "2021-05"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Network Design", "SD-WAN", "Cisco"]
+                      - id_dipendente: "EMP-01246"
+                        nome: "Noemi"
+                        cognome: "Romano"
+                        email: "noemi.romano@example.com"
+                        telefono: "+39 373 0123457"
+                        data_nascita: "1992-09-22"
+                        anni_esperienza_lavorativa_totale: 7
+                        ruolo: "Solution Specialist - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Gestionale"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2017
+                        competenze:
+                          - nome: "Solution Design"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Business Analysis"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Requirements Engineering"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "CBAP - Certified Business Analysis Professional"
+                            ente_certificante: "IIBA"
+                            data_conseguimento: "2021-06-12"
+                            data_scadenza: "2027-06-12"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-01"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Digital Banking Solutions"
+                            ruolo: "Solution Specialist"
+                            data_inizio: "2021-08"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Solution Design", "Business Analysis", "Stakeholder Management"]
+                      - id_dipendente: "EMP-12357"
+                        nome: "Riccardo"
+                        cognome: "Rinaldi"
+                        email: "riccardo.rinaldi@example.com"
+                        telefono: "+39 374 1234568"
+                        data_nascita: "1986-12-03"
+                        anni_esperienza_lavorativa_totale: 12
+                        ruolo: "Data Business Translator - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Economia e Management"
+                            universita: "Università Bocconi"
+                            anno_conseguimento: 2012
+                        competenze:
+                          - nome: "Business Intelligence"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Data Strategy"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Analytics"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "SQL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Microsoft Certified: Data Analyst Associate"
+                            ente_certificante: "Microsoft"
+                            data_conseguimento: "2022-04-20"
+                            data_scadenza: "2027-04-20"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-18"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Data-Driven Transformation"
+                            ruolo: "Lead Business Translator"
+                            data_inizio: "2020-02"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Business Intelligence", "Data Strategy", "Stakeholder Management"]
+                      - id_dipendente: "EMP-23468"
+                        nome: "Daniele"
+                        cognome: "Costa"
+                        email: "daniele.costa@example.com"
+                        telefono: "+39 375 2345679"
+                        data_nascita: "1990-06-11"
+                        anni_esperienza_lavorativa_totale: 8
+                        ruolo: "Platform Owner - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Università di Napoli Federico II"
+                            anno_conseguimento: 2016
+                        competenze:
+                          - nome: "Platform Engineering"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Product Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Cloud Platforms"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Agile"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Certified Scrum Product Owner (CSPO)"
+                            ente_certificante: "Scrum Alliance"
+                            data_conseguimento: "2021-05-10"
+                            data_scadenza: "2027-05-10"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-01-05"
+                          progetto_corrente: "DevOps Platform Initiative"
+                        progetti_passati:
+                          - nome_progetto: "Internal Developer Platform"
+                            ruolo: "Platform Owner"
+                            data_inizio: "2021-04"
+                            data_fine: "2025-07"
+                            competenze_utilizzate: ["Platform Engineering", "Product Management", "Stakeholder Management"]
+                      - id_dipendente: "EMP-34579"
+                        nome: "Marco"
+                        cognome: "De Luca"
+                        email: "marco.deluca@example.com"
+                        telefono: "+39 376 3456780"
+                        data_nascita: "1989-10-27"
+                        anni_esperienza_lavorativa_totale: 9
+                        ruolo: "Cloud FinOps - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Economia Aziendale"
+                            universita: "Università Luigi Bocconi"
+                            anno_conseguimento: 2015
+                        competenze:
+                          - nome: "FinOps"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Cloud Cost Optimization"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Azure"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Financial Reporting"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "FinOps Certified Practitioner"
+                            ente_certificante: "FinOps Foundation"
+                            data_conseguimento: "2022-08-15"
+                            data_scadenza: "2026-08-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-20"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Cloud Cost Management"
+                            ruolo: "FinOps Lead"
+                            data_inizio: "2021-09"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["FinOps", "Cost Optimization", "Cloud Governance"]
+                      - id_dipendente: "EMP-45680"
+                        nome: "Martina"
+                        cognome: "Ricci"
+                        email: "martina.ricci@example.com"
+                        telefono: "+39 377 4567891"
+                        data_nascita: "1988-02-18"
+                        anni_esperienza_lavorativa_totale: 10
+                        ruolo: "Application Engineer - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2014
+                        competenze:
+                          - nome: "Java"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Spring Framework"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Microservices"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Docker"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "Oracle Certified Professional Java SE Developer"
+                            ente_certificante: "Oracle"
+                            data_conseguimento: "2019-06-20"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-06"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Enterprise Applications Modernization"
+                            ruolo: "Lead Application Engineer"
+                            data_inizio: "2020-07"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Java", "Spring", "Microservices"]
+                      - id_dipendente: "EMP-56781"
+                        nome: "Claudia"
+                        cognome: "Marino"
+                        email: "claudia.marino@example.com"
+                        telefono: "+39 378 5678902"
+                        data_nascita: "1985-05-09"
+                        anni_esperienza_lavorativa_totale: 13
+                        ruolo: "Data Engineer - Senior Expert"
+                        titoli_accademici:
+                          - tipo: "Ph.D."
+                            disciplina: "Computer Engineering"
+                            universita: "Politecnico di Torino"
+                            anno_conseguimento: 2014
+                        competenze:
+                          - nome: "Data Engineering"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Apache Kafka"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Data Architecture"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Confluent Certified Developer for Apache Kafka"
+                            ente_certificante: "Confluent"
+                            data_conseguimento: "2021-10-08"
+                            data_scadenza: "2026-10-08"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2025-12-20"
+                          progetto_corrente: "Real-time Data Streaming Platform"
+                        progetti_passati:
+                          - nome_progetto: "Enterprise Data Hub"
+                            ruolo: "Principal Data Engineer"
+                            data_inizio: "2019-03"
+                            data_fine: "2025-08"
+                            competenze_utilizzate: ["Kafka", "Data Pipeline", "Streaming"]
+                      - id_dipendente: "EMP-67892"
+                        nome: "Simone"
+                        cognome: "Bruno"
+                        email: "simone.bruno@example.com"
+                        telefono: "+39 379 6789013"
+                        data_nascita: "1991-08-30"
+                        anni_esperienza_lavorativa_totale: 7
+                        ruolo: "SCRUM Master - Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Gestionale"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2017
+                        competenze:
+                          - nome: "Scrum"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Agile Coaching"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Team Facilitation"
+                            livello: "intermedio"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Certified Scrum Master (CSM)"
+                            ente_certificante: "Scrum Alliance"
+                            data_conseguimento: "2020-09-15"
+                            data_scadenza: "2026-09-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-10"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Agile Transformation"
+                            ruolo: "Scrum Master"
+                            data_inizio: "2021-06"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Scrum", "Agile Coaching", "Sprint Planning"]
+                      - id_dipendente: "EMP-78903"
+                        nome: "Francesco"
+                        cognome: "Farina"
+                        email: "francesco.farina@example.com"
+                        telefono: "+39 380 7890124"
+                        data_nascita: "1984-11-12"
+                        anni_esperienza_lavorativa_totale: 14
+                        ruolo: "Test Engineer - Manager"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Università di Roma La Sapienza"
+                            anno_conseguimento: 2010
+                        competenze:
+                          - nome: "Test Automation"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Selenium"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Quality Assurance"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 13
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Test Strategy"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "ISTQB Advanced Test Manager"
+                            ente_certificante: "ISTQB"
+                            data_conseguimento: "2019-05-22"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-02-01"
+                          progetto_corrente: "Quality Engineering Initiative"
+                        progetti_passati:
+                          - nome_progetto: "Test Automation Framework"
+                            ruolo: "Test Manager"
+                            data_inizio: "2019-04"
+                            data_fine: "2025-06"
+                            competenze_utilizzate: ["Test Automation", "Selenium", "CI/CD"]
+                      - id_dipendente: "EMP-89014"
+                        nome: "Beatrice"
+                        cognome: "Pellegrini"
+                        email: "beatrice.pellegrini@example.com"
+                        telefono: "+39 381 8901235"
+                        data_nascita: "1987-04-25"
+                        anni_esperienza_lavorativa_totale: 11
+                        ruolo: "Full-stack developer - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Informatica"
+                            universita: "Università di Pisa"
+                            anno_conseguimento: 2013
+                        competenze:
+                          - nome: "React"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Node.js"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "TypeScript"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "MongoDB"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "AWS Certified Developer - Associate"
+                            ente_certificante: "Amazon"
+                            data_conseguimento: "2022-07-18"
+                            data_scadenza: "2025-07-18"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-05"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Web Application Modernization"
+                            ruolo: "Lead Full-stack Developer"
+                            data_inizio: "2020-08"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["React", "Node.js", "REST API"]
+                      - id_dipendente: "EMP-90125"
+                        nome: "Marta"
+                        cognome: "Verdi"
+                        email: "marta.verdi@example.com"
+                        telefono: "+39 382 9012346"
+                        data_nascita: "1988-07-14"
+                        anni_esperienza_lavorativa_totale: 10
+                        ruolo: "Data Analyst - Expert"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Statistica"
+                            universita: "Università di Bologna"
+                            anno_conseguimento: 2014
+                        competenze:
+                          - nome: "Data Analysis"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "SQL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Power BI"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Microsoft Certified: Data Analyst Associate"
+                            ente_certificante: "Microsoft"
+                            data_conseguimento: "2021-11-10"
+                            data_scadenza: "2026-11-10"
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-14"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Business Intelligence Platform"
+                            ruolo: "Senior Data Analyst"
+                            data_inizio: "2020-05"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["Data Analysis", "Power BI", "SQL"]
+                      - id_dipendente: "EMP-01236"
+                        nome: "Stefano"
+                        cognome: "Rossi"
+                        email: "stefano.rossi@example.com"
+                        telefono: "+39 383 0123457"
+                        data_nascita: "1989-12-07"
+                        anni_esperienza_lavorativa_totale: 9
+                        ruolo: "Service Quality Manager - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Gestionale"
+                            universita: "Politecnico di Torino"
+                            anno_conseguimento: 2015
+                        competenze:
+                          - nome: "Quality Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "ITIL"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Service Improvement"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "KPI Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 8
+                            ultimo_utilizzo: "2025-11"
+                        certificazioni:
+                          - nome: "ITIL 4 Managing Professional"
+                            ente_certificante: "Axelos"
+                            data_conseguimento: "2021-03-18"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-22"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Service Excellence Program"
+                            ruolo: "Quality Manager"
+                            data_inizio: "2020-09"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["ITIL", "Service Improvement", "Quality Assurance"]
+                      - id_dipendente: "EMP-12347"
+                        nome: "Veronica"
+                        cognome: "Fontana"
+                        email: "veronica.fontana@example.com"
+                        telefono: "+39 384 1234568"
+                        data_nascita: "1991-03-20"
+                        anni_esperienza_lavorativa_totale: 8
+                        ruolo: "UX & UI Designer - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Design della Comunicazione"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2016
+                        competenze:
+                          - nome: "UX Design"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "UI Design"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Figma"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "User Research"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Google UX Design Professional Certificate"
+                            ente_certificante: "Google"
+                            data_conseguimento: "2020-08-25"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-09"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Mobile App Redesign"
+                            ruolo: "Lead UX/UI Designer"
+                            data_inizio: "2021-07"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["UX Design", "UI Design", "Prototyping"]
+                      - id_dipendente: "EMP-23458"
+                        nome: "Lorenzo"
+                        cognome: "Moretti"
+                        email: "lorenzo.moretti@example.com"
+                        telefono: "+39 385 2345679"
+                        data_nascita: "1986-09-03"
+                        anni_esperienza_lavorativa_totale: 12
+                        ruolo: "Data Scientist - Expert"
+                        titoli_accademici:
+                          - tipo: "Ph.D."
+                            disciplina: "Mathematics"
+                            universita: "Università di Padova"
+                            anno_conseguimento: 2015
+                        competenze:
+                          - nome: "Machine Learning"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Python"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Statistics"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "R"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Google Cloud Professional ML Engineer"
+                            ente_certificante: "Google"
+                            data_conseguimento: "2022-06-12"
+                            data_scadenza: "2026-06-12"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2025-12-10"
+                          progetto_corrente: "Advanced Analytics Platform"
+                        progetti_passati:
+                          - nome_progetto: "Predictive Modeling Initiative"
+                            ruolo: "Lead Data Scientist"
+                            data_inizio: "2019-08"
+                            data_fine: "2025-07"
+                            competenze_utilizzate: ["Machine Learning", "Statistics", "MLOps"]
+                      - id_dipendente: "EMP-34569"
+                        nome: "Camilla"
+                        cognome: "Esposito"
+                        email: "camilla.esposito@example.com"
+                        telefono: "+39 386 3456780"
+                        data_nascita: "1983-06-16"
+                        anni_esperienza_lavorativa_totale: 15
+                        ruolo: "Platform Owner - Senior Manager"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2009
+                          - tipo: "MBA"
+                            disciplina: "Business Administration"
+                            universita: "SDA Bocconi"
+                            anno_conseguimento: 2015
+                        competenze:
+                          - nome: "Platform Strategy"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 10
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Product Management"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 12
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Team Leadership"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 11
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "Cloud Platforms"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Certified Scrum Product Owner (CSPO)"
+                            ente_certificante: "Scrum Alliance"
+                            data_conseguimento: "2018-04-15"
+                            data_scadenza: "2028-04-15"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2026-03-01"
+                          progetto_corrente: "Enterprise Platform Transformation"
+                        progetti_passati:
+                          - nome_progetto: "Digital Platform Evolution"
+                            ruolo: "Platform Owner"
+                            data_inizio: "2018-06"
+                            data_fine: "2025-09"
+                            competenze_utilizzate: ["Platform Strategy", "Product Management", "Stakeholder Management"]
+                      - id_dipendente: "EMP-45670"
+                        nome: "Nicola"
+                        cognome: "Monti"
+                        email: "nicola.monti@example.com"
+                        telefono: "+39 387 4567891"
+                        data_nascita: "1990-01-24"
+                        anni_esperienza_lavorativa_totale: 9
+                        ruolo: "Front-end developer - Senior Specialist"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Informatica"
+                            universita: "Università di Bologna"
+                            anno_conseguimento: 2015
+                        competenze:
+                          - nome: "React"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 7
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "TypeScript"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 6
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "CSS"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-11"
+                          - nome: "JavaScript"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 9
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Meta Front-End Developer Professional Certificate"
+                            ente_certificante: "Meta"
+                            data_conseguimento: "2022-09-20"
+                            data_scadenza: null
+                            valida: true
+                        disponibilita:
+                          disponibile: true
+                          data_disponibilita: "2025-11-16"
+                          progetto_corrente: null
+                        progetti_passati:
+                          - nome_progetto: "Web Portal Modernization"
+                            ruolo: "Senior Frontend Developer"
+                            data_inizio: "2021-04"
+                            data_fine: "2025-10"
+                            competenze_utilizzate: ["React", "TypeScript", "UI Components"]
+                    totale: 44
+                    filtri_applicati:
+                      competenze: ["Java", "Azure"]
+                      anni_esperienza_min: null
+                success_alt:
+                  summary: 1 dipendente perfettamente matching
+                  value:
+                    dipendenti:
+                      - id_dipendente: "EMP-23456"
+                        nome: "Giulia"
+                        cognome: "Bianchi"
+                        email: "giulia.bianchi@example.com"
+                        telefono: "+39 340 2345678"
+                        data_nascita: "1990-08-22"
+                        anni_esperienza_lavorativa_totale: 7
+                        ruolo: "Cloud Architect"
+                        titoli_accademici:
+                          - tipo: "Laurea Magistrale"
+                            disciplina: "Ingegneria Informatica"
+                            universita: "Politecnico di Milano"
+                            anno_conseguimento: 2015
+                        competenze:
+                          - nome: "Azure"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 5
+                            ultimo_utilizzo: "2025-10"
+                          - nome: "Kubernetes"
+                            livello: "esperto"
+                            anni_esperienza_specifica: 4
+                            ultimo_utilizzo: "2025-10"
+                        certificazioni:
+                          - nome: "Azure Solutions Architect Expert"
+                            ente_certificante: "Microsoft"
+                            data_conseguimento: "2023-03-10"
+                            data_scadenza: "2025-03-10"
+                            valida: true
+                        disponibilita:
+                          disponibile: false
+                          data_disponibilita: "2025-12-15"
+                          progetto_corrente: "Migrazione Cloud Infrastruttura"
+                        progetti_passati: []
+                    totale: 1
+                    filtri_applicati:
+                      competenze: ["Azure", "Kubernetes"]
+                      livello_competenza: "esperto"
+                empty:
+                  summary: Nessun dipendente trovato
+                  value:
+                    dipendenti: []
+                    totale: 0
+                    filtri_applicati:
+                      competenze: ["Rust", "Go"]
+                      anni_esperienza_min: 10
+        '400':
+          description: Parametri non validi
+          content:
+            application/json:
+              examples:
+                bad_request_experience:
+                  summary: Anni esperienza negativi
+                  value:
+                    error: "Il parametro anni_esperienza_min deve essere >= 0"
+                    code: "INVALID_PARAMETER"
+                    campo: "anni_esperienza_min"
+                bad_request_livello:
+                  summary: Livello competenza non valido
+                  value:
+                    error: "Il parametro livello_competenza deve essere uno tra: junior, intermedio, esperto"
+                    code: "INVALID_ENUM_VALUE"
+                    campo: "livello_competenza"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore interno del sistema"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 100
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          
+          switch(scenario) {
+              case "success": 
+                  return "success"
+              case "success_alt":
+                  return "success_alt"
+              case "empty": 
+                  return "empty"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+    
+    post:
+      summary: Crea nuovo profilo dipendente
+      tags:
+        - Dipendenti
+      description: |
+        Crea un nuovo profilo dipendente nel sistema HR Employees con tutte le informazioni anagrafiche,
+        competenze e certificazioni.
+      operationId: creaDipendente
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, error]
+            default: success
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DipendenteRequest'
+            examples:
+              nuovo_dipendente:
+                summary: Nuovo dipendente con competenze
+                value:
+                  nome: "Laura"
+                  cognome: "Verdi"
+                  email: "laura.verdi@example.com"
+                  telefono: "+39 348 4567890"
+                  data_nascita: "1992-05-18"
+                  anni_esperienza_lavorativa_totale: 5
+                  ruolo: "Full Stack Developer"
+                  titoli_accademici:
+                    - tipo: "Laurea Magistrale"
+                      disciplina: "Informatica"
+                      universita: "Università di Bologna"
+                      anno_conseguimento: 2017
+                  competenze:
+                    - nome: "React"
+                      livello: "esperto"
+                      anni_esperienza_specifica: 4
+                    - nome: "Node.js"
+                      livello: "intermedio"
+                      anni_esperienza_specifica: 3
+                  certificazioni: []
+                  disponibilita:
+                    disponibile: true
+                    data_disponibilita: "2025-11-01"
+      responses:
+        '201':
+          description: Dipendente creato con successo
+          content:
+            application/json:
+              examples:
+                success:
+                  summary: Creazione completata
+                  value:
+                    id_dipendente: "EMP-67890"
+                    message: "Dipendente creato con successo"
+                    created_at: "2025-10-30T14:35:40Z"
+                success_alt:
+                  summary: Creazione completata alternativa
+                  value:
+                    id_dipendente: "EMP-67891"
+                    message: "Dipendente creato con successo"
+                    created_at: "2025-10-30T14:36:15Z"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore durante la creazione del dipendente"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 50
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          switch(scenario) {
+              case "success": 
+                  return Math.random() > 0.5 ? "success" : "success_alt"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+  /dipendenti/{id_dipendente}:
+    get:
+      summary: Dettaglio dipendente singolo
+      tags:
+        - Dipendenti
+      description: |
+        Recupera i dettagli completi di un dipendente specifico.
+      operationId: dettaglioDipendente
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, notfound]
+            default: success
+        - name: id_dipendente
+          in: path
+          description: ID univoco del dipendente
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Dettaglio dipendente recuperato con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dipendente'
+              examples:
+                success:
+                  summary: Dipendente con molte competenze
+                  value:
+                    id_dipendente: "EMP-12345"
+                    nome: "Alessandro"
+                    cognome: "Romano"
+                    email: "alessandro.romano@example.com"
+                    telefono: "+39 349 5678901"
+                    data_nascita: "1987-03-25"
+                    anni_esperienza_lavorativa_totale: 12
+                    ruolo: "Senior Solution Architect"
+                    titoli_accademici:
+                      - tipo: "Laurea Magistrale"
+                        disciplina: "Ingegneria Informatica"
+                        universita: "Politecnico di Torino"
+                        anno_conseguimento: 2011
+                      - tipo: "Master"
+                        disciplina: "Cloud Computing"
+                        universita: "Università di Milano"
+                        anno_conseguimento: 2018
+                    competenze:
+                      - nome: "Azure"
+                        livello: "esperto"
+                        anni_esperienza_specifica: 7
+                        ultimo_utilizzo: "2025-10"
+                      - nome: "AWS"
+                        livello: "esperto"
+                        anni_esperienza_specifica: 6
+                        ultimo_utilizzo: "2025-08"
+                      - nome: "Kubernetes"
+                        livello: "esperto"
+                        anni_esperienza_specifica: 5
+                        ultimo_utilizzo: "2025-10"
+                      - nome: "Terraform"
+                        livello: "esperto"
+                        anni_esperienza_specifica: 4
+                        ultimo_utilizzo: "2025-10"
+                      - nome: "Python"
+                        livello: "intermedio"
+                        anni_esperienza_specifica: 5
+                        ultimo_utilizzo: "2025-09"
+                      - nome: "Java"
+                        livello: "intermedio"
+                        anni_esperienza_specifica: 8
+                        ultimo_utilizzo: "2025-07"
+                    certificazioni:
+                      - nome: "Azure Solutions Architect Expert"
+                        ente_certificante: "Microsoft"
+                        data_conseguimento: "2022-05-15"
+                        data_scadenza: "2024-05-15"
+                        valida: false
+                      - nome: "AWS Certified Solutions Architect - Professional"
+                        ente_certificante: "Amazon"
+                        data_conseguimento: "2023-09-20"
+                        data_scadenza: "2026-09-20"
+                        valida: true
+                      - nome: "CKA - Certified Kubernetes Administrator"
+                        ente_certificante: "CNCF"
+                        data_conseguimento: "2024-02-10"
+                        data_scadenza: "2027-02-10"
+                        valida: true
+                    disponibilita:
+                      disponibile: true
+                      data_disponibilita: "2025-11-01"
+                      progetto_corrente: null
+                    progetti_passati:
+                      - nome_progetto: "Cloud Transformation Enterprise"
+                        ruolo: "Lead Architect"
+                        data_inizio: "2022-01"
+                        data_fine: "2024-08"
+                        competenze_utilizzate: ["Azure", "Kubernetes", "Terraform"]
+                      - nome_progetto: "Microservices Migration"
+                        ruolo: "Solution Architect"
+                        data_inizio: "2020-06"
+                        data_fine: "2021-12"
+                        competenze_utilizzate: ["AWS", "Docker", "Java"]
+        '404':
+          description: Dipendente non trovato
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: ID inesistente
+                  value:
+                    error: "Dipendente non trovato"
+                    code: "NOT_FOUND"
+                    id_dipendente: "EMP-99999"
+        '400':
+          description: ID dipendente non valido
+          content:
+            application/json:
+              examples:
+                invalid_id:
+                  summary: Formato ID non valido
+                  value:
+                    error: "L'ID dipendente deve avere formato EMP-XXXXX"
+                    code: "INVALID_ID_FORMAT"
+                    id_dipendente_fornito: "123456"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore interno del sistema"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 50
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          def idDipendente = mockRequest.getPath().tokenize('/')[2]
+          
+          // Validazione formato ID
+          if (!idDipendente.startsWith("EMP-")) {
+              return "invalid_id"
+          }
+          
+          // Logica basata su ID se non specificato scenario
+          if (scenario == "success" && idDipendente == "EMP-99999") {
+              return "notfound"
+          }
+          
+          switch(scenario) {
+              case "success": 
+                  return "success"
+              case "notfound": 
+                  return "notfound"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+          }
+
+  /dipendenti/{id_dipendente}/competenze:
+    put:
+      summary: Aggiorna competenze dipendente
+      tags:
+        - Competenze
+      description: |
+        Aggiorna le competenze di un dipendente, permettendo di aggiungere nuove competenze
+        o rimuovere competenze obsolete.
+      operationId: aggiornaCompetenze
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, notfound]
+            default: success
+        - name: id_dipendente
+          in: path
+          description: ID univoco del dipendente
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompetenzeUpdateRequest'
+            examples:
+              aggiungi_competenze:
+                summary: Aggiungi nuove competenze
+                value:
+                  competenze_da_aggiungere:
+                    - nome: "Kubernetes"
+                      livello: "intermedio"
+                      data_acquisizione: "2025-10-30"
+                    - nome: "Docker"
+                      livello: "esperto"
+                      data_acquisizione: "2025-09-15"
+                  competenze_da_rimuovere: ["PHP", "jQuery"]
+      responses:
+        '200':
+          description: Competenze aggiornate con successo
+          content:
+            application/json:
+              examples:
+                success:
+                  summary: Aggiornamento completato
+                  value:
+                    id_dipendente: "EMP-12345"
+                    message: "Competenze aggiornate con successo"
+                    competenze_aggiunte: 2
+                    competenze_rimosse: 2
+                    updated_at: "2025-10-30T15:20:10Z"
+                success_alt:
+                  summary: Aggiornamento parziale
+                  value:
+                    id_dipendente: "EMP-12345"
+                    message: "Competenze aggiornate con successo"
+                    competenze_aggiunte: 1
+                    competenze_rimosse: 0
+                    updated_at: "2025-10-30T15:21:05Z"
+        '404':
+          description: Dipendente non trovato
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: ID inesistente
+                  value:
+                    error: "Dipendente non trovato"
+                    code: "NOT_FOUND"
+        '400':
+          description: Dati della richiesta non validi
+          content:
+            application/json:
+              examples:
+                invalid_id:
+                  summary: Formato ID non valido
+                  value:
+                    error: "L'ID dipendente deve avere formato EMP-XXXXX"
+                    code: "INVALID_ID_FORMAT"
+                empty_request:
+                  summary: Nessuna modifica richiesta
+                  value:
+                    error: "Nessuna competenza da aggiungere o rimuovere specificata"
+                    code: "EMPTY_UPDATE"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '422':
+          description: Competenza già presente o non valida
+          content:
+            application/json:
+              examples:
+                duplicate_skill:
+                  summary: Competenza duplicata
+                  value:
+                    error: "La competenza 'Java' è già presente nel profilo"
+                    code: "DUPLICATE_COMPETENZA"
+                    competenza: "Java"
+                invalid_level:
+                  summary: Livello competenza non valido
+                  value:
+                    error: "Il livello deve essere uno tra: junior, intermedio, esperto"
+                    code: "INVALID_LEVEL"
+                    livello_fornito: "expert"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore durante l'aggiornamento"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 150
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          def idDipendente = mockRequest.getPath().tokenize('/')[2]
+          def requestBody = mockRequest.getRequestContent()
+          
+          // Validazione formato ID
+          if (!idDipendente.startsWith("EMP-")) {
+              return "invalid_id"
+          }
+          
+          // Validazione body
+          if (requestBody && requestBody != "") {
+              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
+              
+              // Verifica che almeno un array sia presente e non vuoto
+              def hasAggiunte = jsonBody.competenze_da_aggiungere && jsonBody.competenze_da_aggiungere.size() > 0
+              def hasRimosse = jsonBody.competenze_da_rimuovere && jsonBody.competenze_da_rimuovere.size() > 0
+              
+              if (!hasAggiunte && !hasRimosse) {
+                  return "empty_request"
+              }
+              
+              // Validazione livelli
+              if (hasAggiunte) {
+                  for (comp in jsonBody.competenze_da_aggiungere) {
+                      if (comp.livello && !["junior", "intermedio", "esperto"].contains(comp.livello)) {
+                          return "invalid_level"
+                      }
+                      // Simula duplicato se competenza è "Java"
+                      if (comp.nome == "Java") {
+                          return "duplicate_skill"
+                      }
+                  }
+              }
+          }
+          
+          switch(scenario) {
+              case "success": 
+                  return Math.random() > 0.5 ? "success" : "success_alt"
+              case "notfound": 
+                  return "notfound"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+  /dipendenti/{id_dipendente}/disponibilita:
+    put:
+      summary: Aggiorna disponibilità dipendente
+      tags:
+        - Disponibilità
+      description: |
+        Aggiorna lo stato di disponibilità di un dipendente, indicando se è disponibile
+        per nuovi progetti o è già allocato.
+      operationId: aggiornaDisponibilita
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, notfound]
+            default: success
+        - name: id_dipendente
+          in: path
+          description: ID univoco del dipendente
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisponibilitaUpdateRequest'
+            examples:
+              alloca_dipendente:
+                summary: Alloca dipendente su gara
+                value:
+                  disponibile: false
+                  data_disponibilita: "2026-01-15"
+                  motivo: "Allocato su TENDER-2025-001"
+                  progetto_corrente: "Gara Digital Transformation"
+              libera_dipendente:
+                summary: Libera dipendente
+                value:
+                  disponibile: true
+                  data_disponibilita: "2025-11-01"
+                  motivo: "Progetto completato"
+                  progetto_corrente: null
+      responses:
+        '200':
+          description: Disponibilità aggiornata con successo
+          content:
+            application/json:
+              examples:
+                success:
+                  summary: Dipendente allocato
+                  value:
+                    id_dipendente: "EMP-12345"
+                    message: "Disponibilità aggiornata con successo"
+                    disponibile: false
+                    data_disponibilita: "2026-01-15"
+                    progetto_corrente: "Gara Digital Transformation"
+                    updated_at: "2025-10-30T15:25:30Z"
+                success_alt:
+                  summary: Dipendente liberato
+                  value:
+                    id_dipendente: "EMP-12345"
+                    message: "Disponibilità aggiornata con successo"
+                    disponibile: true
+                    data_disponibilita: "2025-11-01"
+                    progetto_corrente: null
+                    updated_at: "2025-10-30T15:26:45Z"
+        '404':
+          description: Dipendente non trovato
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: ID inesistente
+                  value:
+                    error: "Dipendente non trovato"
+                    code: "NOT_FOUND"
+        '400':
+          description: Dati della richiesta non validi
+          content:
+            application/json:
+              examples:
+                invalid_id:
+                  summary: Formato ID non valido
+                  value:
+                    error: "L'ID dipendente deve avere formato EMP-XXXXX"
+                    code: "INVALID_ID_FORMAT"
+                missing_field:
+                  summary: Campo obbligatorio mancante
+                  value:
+                    error: "Il campo 'disponibile' è obbligatorio"
+                    code: "MISSING_REQUIRED_FIELD"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore durante l'aggiornamento"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 100
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          def idDipendente = mockRequest.getPath().tokenize('/')[2]
+          def requestBody = mockRequest.getRequestContent()
+          
+          // Validazione formato ID
+          if (!idDipendente.startsWith("EMP-")) {
+              return "invalid_id"
+          }
+          
+          // Validazione body
+          if (requestBody && requestBody != "") {
+              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
+              
+              // Campo disponibile è obbligatorio
+              if (!jsonBody.containsKey("disponibile")) {
+                  return "missing_field"
+              }
+          }
+          
+          switch(scenario) {
+              case "success": 
+                  return Math.random() > 0.5 ? "success" : "success_alt"
+              case "notfound": 
+                  return "notfound"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+components:
+  schemas:
+    Dipendente:
+      type: object
+      properties:
+        id_dipendente:
+          type: string
+        nome:
+          type: string
+        cognome:
+          type: string
+        email:
+          type: string
+          format: email
+        telefono:
+          type: string
+        data_nascita:
+          type: string
+          format: date
+        anni_esperienza_lavorativa_totale:
+          type: integer
+        ruolo:
+          type: string
+        titoli_accademici:
+          type: array
+          items:
+            $ref: '#/components/schemas/TitoloAccademico'
+        competenze:
+          type: array
+          items:
+            $ref: '#/components/schemas/Competenza'
+        certificazioni:
+          type: array
+          items:
+            $ref: '#/components/schemas/Certificazione'
+        disponibilita:
+          $ref: '#/components/schemas/Disponibilita'
+        progetti_passati:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgettoPassato'
+    
+    DipendenteRequest:
+      type: object
+      required:
+        - nome
+        - cognome
+        - email
+        - ruolo
+      properties:
+        nome:
+          type: string
+        cognome:
+          type: string
+        email:
+          type: string
+          format: email
+        telefono:
+          type: string
+        data_nascita:
+          type: string
+          format: date
+        anni_esperienza_lavorativa_totale:
+          type: integer
+        ruolo:
+          type: string
+        titoli_accademici:
+          type: array
+          items:
+            $ref: '#/components/schemas/TitoloAccademico'
+        competenze:
+          type: array
+          items:
+            type: object
+            properties:
+              nome:
+                type: string
+              livello:
+                type: string
+                enum: [junior, intermedio, esperto]
+              anni_esperienza_specifica:
+                type: integer
+        certificazioni:
+          type: array
+          items:
+            $ref: '#/components/schemas/Certificazione'
+        disponibilita:
+          type: object
+          properties:
+            disponibile:
+              type: boolean
+            data_disponibilita:
+              type: string
+              format: date
+    
+    TitoloAccademico:
+      type: object
+      properties:
+        tipo:
+          type: string
+        disciplina:
+          type: string
+        universita:
+          type: string
+        anno_conseguimento:
+          type: integer
+    
+    Competenza:
+      type: object
+      properties:
+        nome:
+          type: string
+        livello:
+          type: string
+          enum: [junior, intermedio, esperto]
+        anni_esperienza_specifica:
+          type: integer
+        ultimo_utilizzo:
+          type: string
+    
+    Certificazione:
+      type: object
+      properties:
+        nome:
+          type: string
+        ente_certificante:
+          type: string
+        data_conseguimento:
+          type: string
+          format: date
+        data_scadenza:
+          type: string
+          format: date
+        valida:
+          type: boolean
+    
+    Disponibilita:
+      type: object
+      properties:
+        disponibile:
+          type: boolean
+        data_disponibilita:
+          type: string
+          format: date
+        progetto_corrente:
+          type: string
+          nullable: true
+    
+    ProgettoPassato:
+      type: object
+      properties:
+        nome_progetto:
+          type: string
+        ruolo:
+          type: string
+        data_inizio:
+          type: string
+        data_fine:
+          type: string
+        competenze_utilizzate:
+          type: array
+          items:
+            type: string
+    
+    DipendentiListResponse:
+      type: object
+      properties:
+        dipendenti:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dipendente'
+        totale:
+          type: integer
+        filtri_applicati:
+          type: object
+          additionalProperties: true
+    
+    CompetenzeUpdateRequest:
+      type: object
+      properties:
+        competenze_da_aggiungere:
+          type: array
+          items:
+            type: object
+            properties:
+              nome:
+                type: string
+              livello:
+                type: string
+                enum: [junior, intermedio, esperto]
+              data_acquisizione:
+                type: string
+                format: date
+        competenze_da_rimuovere:
+          type: array
+          items:
+            type: string
+    
+    DisponibilitaUpdateRequest:
+      type: object
+      required:
+        - disponibile
+      properties:
+        disponibile:
+          type: boolean
+        data_disponibilita:
+          type: string
+          format: date
+        motivo:
+          type: string
+        progetto_corrente:
+          type: string
+          nullable: true

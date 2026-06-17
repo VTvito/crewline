@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkillMatch - AI HR Assistant</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Header with brand wordmark -->
+    <div class="header">
+        <div class="header-content">
+            <div class="logo-section">
+                <div class="brand">
+                    <span class="brand-name">SkillMatch</span>
+                    <span class="brand-tag">AI HR Assistant</span>
+                </div>
+            </div>
+            <button id="clear-button" class="clear-btn" title="Reset conversation">
+                🔄 New Conversation
+            </button>
+        </div>
+    </div>
+
+    <!-- Two-column main layout -->
+    <div class="main-layout">
+        <!-- Chat section on the left -->
+        <div class="chat-section">
+            <div class="chat-container" id="chat-container">
+                <div class="welcome-message">
+                    <div class="message assistant">
+                        <div class="assistant-header">
+                            <span class="assistant-icon">🤖</span>
+                            <span class="assistant-label">Assistant:</span>
+                        </div>
+                        <div class="message-content">Hi! I'm your AI HR assistant. I can help you find the right people for your projects, analyze skill gaps, and suggest training paths. How can I help you today?</div>
+                    </div>
+                </div>
+
+                <div id="examples" class="examples">
+                    <button class="example-btn" data-message="Find employees with Azure and Kubernetes skills">🚀 Find Azure skills</button>
+                    <button class="example-btn" data-message="Analyze the skill gap for tender TENDER-2025-001">📊 Gap Analysis</button>
+                    <button class="example-btn" data-message="Show me all available tenders">🏁 List Tenders</button>
+                    <button class="example-btn" data-message="Suggest courses for Cloud Computing skills">📚 Training Courses</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Robot section on the right -->
+        <div class="robot-section">
+            <div class="robot-info">
+                <h3 class="assistant brand-accent" style="text-align: center;">AI Assistant</h3>
+                <p style="color: #64748b; text-align: center; font-size: 0.9rem;">Always ready to help!</p>
+            </div>
+            <div class="robot-avatar">
+                <div class="robot-face">
+                    <span class="robot-emoji" role="img" aria-label="AI assistant robot">🤖</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input area -->
+    <div class="input-container">
+        <form id="chat-form" class="input-wrapper">
+            <input type="text" id="user-input" class="user-input" placeholder="Type your request here..." autocomplete="off" required />
+            <button type="submit" id="send-button" class="send-button">Send</button>
+            <button class="mobile-send-button">➤</button>
+        </form>
+        <div class="footer">
+            <p>SkillMatch — AI HR Assistant Demo</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+### Tender Planning API - Test Requests
+
+### 1. Crea nuova gara (success)
+POST http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare
+Content-Type: application/json
+X-Scenario: success
+
+{
+  "tender_name": "Gara Digital Transformation 2025",
+  "data_prevista": "2025-03-15",
+  "ambito": "IT Infrastructure",
+  "priorita": "alta",
+  "requisiti": [
+    {
+      "ruolo": "Solution Architect",
+      "numero_risorse": 3,
+      "competenze": [
+        {
+          "nome": "Cloud Computing",
+          "livello": "esperto"
+        },
+        {
+          "nome": "Azure",
+          "livello": "intermedio"
+        }
+      ],
+      "certificazioni": ["Azure Solutions Architect Expert"],
+      "titolo_studio_minimo": "Laurea Magistrale",
+      "anni_esperienza_min": 5
+    }
+  ]
+}
+
+###
+
+### 2. Lista tutte le gare (success)
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare
+X-Scenario: success
+
+###
+
+### 3. Lista gare filtrate per priorità alta
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare?priorita=alta
+X-Scenario: success
+
+###
+
+### 4. Lista gare filtrate per stato
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare?stato=pianificata
+X-Scenario: success
+
+###
+
+### 5. Lista gare vuota
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare
+X-Scenario: empty
+
+###
+
+### 6. Dettaglio gara specifica (success)
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare/TENDER-2025-001
+X-Scenario: success
+
+###
+
+### 7. Dettaglio gara non trovata
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare/TENDER-9999-999
+X-Scenario: notfound
+
+###
+
+### 8. Aggiorna gara esistente
+PUT http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare/TENDER-2025-001
+Content-Type: application/json
+X-Scenario: success
+
+{
+  "tender_name": "Gara Digital Transformation 2025 - UPDATED",
+  "data_prevista": "2025-03-20",
+  "ambito": "IT Infrastructure",
+  "priorita": "alta",
+  "requisiti": [
+    {
+      "ruolo": "Solution Architect",
+      "numero_risorse": 4,
+      "competenze": [
+        {
+          "nome": "Cloud Computing",
+          "livello": "esperto"
+        }
+      ],
+      "certificazioni": [],
+      "titolo_studio_minimo": "Laurea Magistrale",
+      "anni_esperienza_min": 5
+    }
+  ]
+}
+
+###
+
+### 9. Analisi gap competenze (success)
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare/TENDER-2025-001/gap
+X-Scenario: success
+
+###
+
+### 10. Analisi gap - gara non trovata
+GET http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare/TENDER-9999-999/gap
+X-Scenario: notfound
+
+###

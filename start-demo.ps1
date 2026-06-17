@@ -1,0 +1,268 @@
+# Start Demo - SkillMatch HR Skills Platform with MCP
+
+Write-Host "🚀 Starting HR Skills Platform Demo..." -ForegroundColor Cyan
+Write-Host "=====================================" -ForegroundColor Cyan
+Write-Host ""
+
+# Check prerequisites
+Write-Host "📋 Checking prerequisites..." -ForegroundColor Yellow
+
+# Check Docker
+try {
+    docker --version | Out-Null
+    Write-Host "✅ Docker installed" -ForegroundColor Green
+} catch {
+    Write-Host "❌ Docker not found. Please install Docker Desktop." -ForegroundColor Red
+    exit 1
+}
+
+# Check Python
+try {
+    python --version | Out-Null
+    Write-Host "✅ Python installed" -ForegroundColor Green
+} catch {
+    Write-Host "❌ Python not found. Please install Python 3.8+." -ForegroundColor Red
+    exit 1
+}
+
+# Check uv (optional but recommended)
+$uvAvailable = $false
+try {
+    uv --version | Out-Null
+    $uvAvailable = $true
+    Write-Host "✅ uv installed (fast package manager)" -ForegroundColor Green
+} catch {
+    Write-Host "⚠️  uv not found (optional - using pip instead)" -ForegroundColor Yellow
+    Write-Host "   Tip: Install uv for 10x faster setup: https://docs.astral.sh/uv/" -ForegroundColor Gray
+}
+
+# Check Go
+try {
+    go version | Out-Null
+    Write-Host "✅ Go installed" -ForegroundColor Green
+} catch {
+    Write-Host "❌ Go not found. Please install Go 1.20+." -ForegroundColor Red
+    exit 1
+}
+
+Write-Host ""
+
+# Step 1: Start Microcks
+Write-Host "1️⃣ Starting Microcks (Mock APIs)..." -ForegroundColor Yellow
+cd microcks
+$microcksRunning = docker ps --filter "name=microcks" --filter "status=running" -q
+if ($microcksRunning) {
+    Write-Host "   ⚠️  Microcks already running" -ForegroundColor Yellow
+} else {
+    docker-compose up -d
+    Start-Sleep -Seconds 5
+    
+    # Wait for Microcks to be healthy
+    $maxAttempts = 12
+    $attempt = 0
+    $healthy = $false
+    
+    Write-Host "   Waiting for Microcks to be healthy..." -ForegroundColor Gray
+    while ($attempt -lt $maxAttempts -and -not $healthy) {
+        try {
+            $response = Invoke-RestMethod -Uri "http://localhost:8080" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
+            $healthy = $true
+            Write-Host "   ✅ Microcks is healthy" -ForegroundColor Green
+        } catch {
+            $attempt++
+            Write-Host "   ⏳ Attempt $attempt/$maxAttempts..." -ForegroundColor Gray
+            Start-Sleep -Seconds 5
+        }
+    }
+    
+    if (-not $healthy) {
+        Write-Host "   ❌ Microcks failed to start" -ForegroundColor Red
+        exit 1
+    }
+    
+    # Verify APIs are loaded
+    Write-Host "   Verifying API imports..." -ForegroundColor Gray
+    try {
+        $apis = Invoke-RestMethod -Uri "http://localhost:8080/api/services" -Method Get -TimeoutSec 5 -ErrorAction SilentlyContinue
+        $apiCount = ($apis | Measure-Object).Count
+        
+        if ($apiCount -lt 4) {
+            Write-Host "   ⚠️  Only $apiCount APIs loaded (expected 4+)" -ForegroundColor Yellow
+            Write-Host "   Run: .\reimport-apis-clean.ps1 to import the HR APIs" -ForegroundColor Yellow
+        } else {
+            Write-Host "   ✅ $apiCount APIs loaded" -ForegroundColor Green
+        }
+    } catch {
+        Write-Host "   ⚠️  Could not verify API count (Microcks may still be initializing)" -ForegroundColor Yellow
+    }
+}
+cd ..
+Write-Host ""
+
+# Step 2: Start MCP Server
+Write-Host "2️⃣ Starting MCP Server (Go)..." -ForegroundColor Yellow
+Write-Host "   Port: :8083" -ForegroundColor Gray
+
+# Check if already running
+try {
+    $mcpHealth = Invoke-RestMethod -Uri "http://localhost:8083/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
+    Write-Host "   ⚠️  MCP Server already running" -ForegroundColor Yellow
+    Write-Host "   Session ID: $($mcpHealth.server)" -ForegroundColor Gray
+} catch {
+    Write-Host "   Starting MCP Server in background..." -ForegroundColor Gray
+    
+    # Start in new PowerShell window
+        Write-Host "🚀 Starting MCP Server (Go)..." -ForegroundColor Cyan
+    
+    $mcpProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\mcp-server'; go run . hrserver" -PassThru -WindowStyle Normal
+    
+    if (-not $mcpProcess) {
+        Write-Host "   ❌ Failed to start MCP Server process" -ForegroundColor Red
+        exit 1
+    }
+    
+    Write-Host "   Started process PID: $($mcpProcess.Id)" -ForegroundColor Gray
+    Start-Sleep -Seconds 3
+    
+    # Verify MCP Server is running
+    $maxAttempts = 10
+    $attempt = 0
+    $healthy = $false
+    
+    while ($attempt -lt $maxAttempts -and -not $healthy) {
+        try {
+            $mcpHealth = Invoke-RestMethod -Uri "http://localhost:8083/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
+            $healthy = $true
+            Write-Host "   ✅ MCP Server is healthy" -ForegroundColor Green
+            Write-Host "   Server: $($mcpHealth.server) v$($mcpHealth.version)" -ForegroundColor Gray
+        } catch {
+            $attempt++
+            Write-Host "   ⏳ Attempt $attempt/$maxAttempts..." -ForegroundColor Gray
+            Start-Sleep -Seconds 2
+        }
+    }
+    
+    if (-not $healthy) {
+        Write-Host "   ❌ MCP Server failed to start" -ForegroundColor Red
+        exit 1
+    }
+    
+    # Verify tools are loaded
+    Write-Host "   Verifying MCP tools..." -ForegroundColor Gray
+    try {
+        $tools = Invoke-RestMethod -Uri "http://localhost:8083/list_tools" -Method Get -TimeoutSec 3 -ErrorAction SilentlyContinue
+        $toolCount = $tools.tools.Count
+        
+        if ($toolCount -lt 6) {
+            Write-Host "   ⚠️  Only $toolCount tools loaded (expected 6)" -ForegroundColor Yellow
+        } else {
+            Write-Host "   ✅ All $toolCount tools loaded" -ForegroundColor Green
+        }
+    } catch {
+        Write-Host "   ❌ MCP Server tools not available" -ForegroundColor Red
+        Write-Host "   Check MCP Server window for errors" -ForegroundColor Yellow
+        exit 1
+    }
+}
+Write-Host ""
+
+# Step 3: Start Flask Agent
+Write-Host "3️⃣ Starting Flask Agent (Python)..." -ForegroundColor Yellow
+Write-Host "   Port: :5000" -ForegroundColor Gray
+
+# Check if .env exists
+if (-not (Test-Path "flask-agent\.env")) {
+    Write-Host "   ⚠️  .env file not found!" -ForegroundColor Red
+    Write-Host "   Please create flask-agent\.env with:" -ForegroundColor Yellow
+    Write-Host "   OPENAI_API_KEY=your-key-here" -ForegroundColor Yellow
+    exit 1
+}
+
+# Check if already running
+try {
+    # Try root endpoint first, then mcp/status
+    $null = Invoke-RestMethod -Uri "http://localhost:5000/" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
+    $flaskHealth = Invoke-RestMethod -Uri "http://localhost:5000/mcp/status" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
+    Write-Host "   ⚠️  Flask already running" -ForegroundColor Yellow
+    Write-Host "   Tools available: $($flaskHealth.tools_count)" -ForegroundColor Gray
+} catch {
+    Write-Host "   Starting Flask in background..." -ForegroundColor Gray
+    
+    # Check for either .venv (uv) or venv (standard Python)
+    $venvPath = if (Test-Path "$PWD\flask-agent\.venv") {
+        "$PWD\flask-agent\.venv"
+    } elseif (Test-Path "$PWD\flask-agent\venv") {
+        "$PWD\flask-agent\venv"
+    } else {
+        $null
+    }
+    
+    if (-not $venvPath) {
+        Write-Host "   ⚠️  Virtual environment not found. Creating..." -ForegroundColor Yellow
+        
+        if ($uvAvailable) {
+            Write-Host "   Using uv (fast) ⚡" -ForegroundColor Cyan
+            cd flask-agent
+            uv venv
+            uv pip install -r requirements.txt
+            cd ..
+            $venvPath = "$PWD\flask-agent\.venv"
+        } else {
+            Write-Host "   Using pip (standard)" -ForegroundColor Gray
+            cd flask-agent
+            python -m venv venv
+            .\venv\Scripts\Activate.ps1
+            pip install -r requirements.txt
+            cd ..
+            $venvPath = "$PWD\flask-agent\venv"
+        }
+        
+        Write-Host "   ✅ Dependencies installed" -ForegroundColor Green
+    }
+    
+    # Determine activation script path based on venv location (.venv vs venv)
+    $activateScript = if ($venvPath -like "*\.venv") {
+        ".\.venv\Scripts\Activate.ps1"
+    } else {
+        ".\venv\Scripts\Activate.ps1"
+    }
+    
+    # Start in new PowerShell window with correct venv path
+    $flaskProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\flask-agent'; $activateScript; python app.py" -PassThru -WindowStyle Normal
+    
+    if (-not $flaskProcess) {
+        Write-Host "   ❌ Failed to start Flask process" -ForegroundColor Red
+        exit 1
+    }
+    
+    Write-Host "   Started process PID: $($flaskProcess.Id)" -ForegroundColor Gray
+    Write-Host "   ⚠️  Flask is starting (may take 20-30 seconds to initialize)" -ForegroundColor Yellow
+    Write-Host "   Check the Flask window for startup logs" -ForegroundColor Gray
+}
+Write-Host ""
+
+# Final status
+Write-Host "✅ All services are running!" -ForegroundColor Green
+Write-Host ""
+Write-Host "📊 Service Status:" -ForegroundColor Cyan
+Write-Host "   🎭 Microcks:    http://localhost:8080" -ForegroundColor White
+Write-Host "   🔧 MCP Server:  http://localhost:8083" -ForegroundColor White
+Write-Host "   🌐 Flask Agent: http://localhost:5000" -ForegroundColor White
+Write-Host ""
+Write-Host "🎬 Demo is ready!" -ForegroundColor Green
+Write-Host "   Open your browser: http://localhost:5000" -ForegroundColor Yellow
+Write-Host ""
+Write-Host "💡 Demo Scenarios:" -ForegroundColor Cyan
+Write-Host "   1. 'Plan Project Apollo: Senior Developer with AWS and Kubernetes'" -ForegroundColor Gray
+Write-Host "   2. 'Find available employees with Azure skills'" -ForegroundColor Gray
+Write-Host "   3. 'Analyze tender TENDER-2025-001 and suggest courses'" -ForegroundColor Gray
+Write-Host "   4. 'Which courses do you recommend for Terraform?'" -ForegroundColor Gray
+Write-Host ""
+Write-Host "🛑 To stop all services, run: .\stop-demo.ps1" -ForegroundColor Yellow
+Write-Host ""
+Write-Host "Press any key to open browser..." -ForegroundColor Cyan
+$null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+Write-Host ""
+
+# Open browser
+Start-Process "http://localhost:5000"

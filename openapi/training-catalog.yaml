@@ -1,0 +1,1410 @@
+openapi: 3.0.3
+info:
+  title: Training Catalog API
+  description: |
+    API per la gestione del catalogo di formazione, iscrizioni e raccomandazioni corsi.
+    
+    Questa API permette di:
+    - Consultare il catalogo completo dei corsi disponibili
+    - Filtrare corsi per competenza mancante, durata e certificazioni
+    - Iscrivere dipendenti ai corsi
+    - Ottenere raccomandazioni personalizzate basate sui gap di competenze
+    
+    ## Scenari Disponibili
+    
+    Usa l'header `X-Scenario` per testare diversi comportamenti:
+    - `success`: Operazione completata con successo (default)
+    - `notfound`: Risorsa non trovata
+    - `empty`: Nessun risultato trovato
+    - `error`: Errore interno del server
+    
+    ## Esempi di utilizzo
+    
+    ```bash
+    curl -H "X-Scenario: success" "http://localhost:8080/rest/Training+Catalog+API/1.0.0/corsi?competenza_target=Azure"
+    ```
+  version: "1.0.0"
+  contact:
+    name: Crewline maintainers
+    email: maintainers@crewline.example
+
+tags:
+  - name: Corsi
+    description: Gestione catalogo corsi di formazione
+  - name: Iscrizioni
+    description: Iscrizioni dipendenti ai corsi
+  - name: Raccomandazioni
+    description: Sistema di raccomandazione corsi basato su gap competenze
+
+servers:
+  - url: http://localhost:8080/rest/Training+Catalog+API/1.0.0
+    description: Microcks Mock Server
+
+paths:
+  /corsi:
+    get:
+      summary: Lista corsi disponibili
+      tags:
+        - Corsi
+      description: |
+        Recupera la lista dei corsi disponibili nel catalogo formazione,
+        con possibilità di filtrare per competenza mancante, livello e durata.
+      operationId: listaCorsi
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, empty]
+            default: success
+        - name: competenza_mancante
+          in: query
+          description: Competenza mancante del dipendente
+          required: false
+          schema:
+            type: string
+        - name: livello_partenza_richiesto
+          in: query
+          description: Livello di partenza richiesto
+          required: false
+          schema:
+            type: string
+            enum: [junior, intermedio, esperto]
+        - name: durata_max_settimane
+          in: query
+          description: Durata massima in settimane
+          required: false
+          schema:
+            type: integer
+        - name: certificazione_finale
+          in: query
+          description: Filtra corsi con certificazione finale
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Lista corsi recuperata con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorsiListResponse'
+              examples:
+                success:
+                  summary: 4 corsi diversi
+                  value:
+                    corsi:
+                      - id_corso: "CORSO-AZ-101"
+                        nome: "Azure Fundamentals"
+                        descrizione: "Corso base sui servizi Microsoft Azure per iniziare il percorso cloud"
+                        competenza_mancante: "Azure"
+                        livello_partenza_richiesto: "junior"
+                        livello_finale: "intermedio"
+                        durata_settimane: 2
+                        ore_totali: 40
+                        modalita: "online"
+                        costo_euro: 1200
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "AZ-900"
+                          ente: "Microsoft"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-15"
+                            data_fine: "2025-11-29"
+                            posti_disponibili: 12
+                            docente: "Prof. Giulia Bianchi"
+                          - data_inizio: "2025-12-01"
+                            data_fine: "2025-12-15"
+                            posti_disponibili: 15
+                            docente: "Dr. Marco Ferrari"
+                        prerequisiti: ["Conoscenze base networking"]
+                        syllabus:
+                          - "Cloud computing concepts"
+                          - "Azure services overview"
+                          - "Security and compliance"
+                          - "Azure pricing and support"
+                      - id_corso: "CORSO-K8S-201"
+                        nome: "Kubernetes Administration"
+                        descrizione: "Corso avanzato per amministratori Kubernetes con preparazione certificazione CKA"
+                        competenza_mancante: "Kubernetes"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 4
+                        ore_totali: 80
+                        modalita: "online"
+                        costo_euro: 2500
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "CKA - Certified Kubernetes Administrator"
+                          ente: "CNCF"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-20"
+                            data_fine: "2025-12-18"
+                            posti_disponibili: 8
+                            docente: "Ing. Francesco Russo"
+                        prerequisiti: ["Docker base", "Linux fundamentals"]
+                        syllabus:
+                          - "Kubernetes architecture"
+                          - "Cluster installation and configuration"
+                          - "Workload management"
+                          - "Networking and storage"
+                          - "Security best practices"
+                      - id_corso: "CORSO-DEVOPS-301"
+                        nome: "DevOps Engineering Complete"
+                        descrizione: "Percorso completo DevOps: CI/CD, Infrastructure as Code, monitoring"
+                        competenza_mancante: "DevOps"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 6
+                        ore_totali: 120
+                        modalita: "ibrido"
+                        costo_euro: 3500
+                        certificazione_finale:
+                          disponibile: false
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-25"
+                            data_fine: "2026-01-06"
+                            posti_disponibili: 10
+                            docente: "Dr. Laura Esposito"
+                        prerequisiti: ["Git", "Linux", "Scripting base"]
+                        syllabus:
+                          - "CI/CD pipelines with Jenkins"
+                          - "Infrastructure as Code with Terraform"
+                          - "Container orchestration"
+                          - "Monitoring and logging"
+                          - "Security in DevOps"
+                      - id_corso: "CORSO-SEC-401"
+                        nome: "Cybersecurity Fundamentals"
+                        descrizione: "Fondamenti di cybersecurity per professionisti IT"
+                        competenza_mancante: "Cybersecurity"
+                        livello_partenza_richiesto: "junior"
+                        livello_finale: "intermedio"
+                        durata_settimane: 3
+                        ore_totali: 60
+                        modalita: "online"
+                        costo_euro: 1800
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "CompTIA Security+"
+                          ente: "CompTIA"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-10"
+                            data_fine: "2025-12-01"
+                            posti_disponibili: 20
+                            docente: "Dott.ssa Anna Colombo"
+                        prerequisiti: ["Networking base"]
+                        syllabus:
+                          - "Security threats and vulnerabilities"
+                          - "Network security"
+                          - "Identity and access management"
+                          - "Cryptography basics"
+                          - "Risk management"
+                      - id_corso: "CORSO-AZ-305"
+                        nome: "Azure Solutions Architect Expert"
+                        descrizione: "Corso avanzato per architetti Azure con preparazione alla certificazione AZ-305"
+                        competenza_mancante: "Azure"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 5
+                        ore_totali: 100
+                        modalita: "ibrido"
+                        costo_euro: 3000
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "AZ-305"
+                          ente: "Microsoft"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-18"
+                            data_fine: "2025-12-23"
+                            posti_disponibili: 6
+                            docente: "Arch. Roberto Galli"
+                        prerequisiti: ["AZ-900", "Esperienza Azure"]
+                        syllabus:
+                          - "Design identity and governance"
+                          - "Design data storage solutions"
+                          - "Design business continuity"
+                          - "Design infrastructure solutions"
+                      - id_corso: "CORSO-ML-201"
+                        nome: "Machine Learning con Python e TensorFlow"
+                        descrizione: "Corso pratico di Machine Learning con focus su TensorFlow e applicazioni reali"
+                        competenza_mancante: "Machine Learning"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 6
+                        ore_totali: 120
+                        modalita: "online"
+                        costo_euro: 2800
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "TensorFlow Developer Certificate"
+                          ente: "Google"
+                        prossime_sessioni:
+                          - data_inizio: "2025-12-02"
+                            data_fine: "2026-01-13"
+                            posti_disponibili: 15
+                            docente: "Dr. Elena Moretti"
+                        prerequisiti: ["Python", "Statistica base"]
+                        syllabus:
+                          - "ML fundamentals and algorithms"
+                          - "Neural networks with TensorFlow"
+                          - "Computer vision and NLP"
+                          - "Model deployment and MLOps"
+                      - id_corso: "CORSO-REACT-301"
+                        nome: "React e TypeScript Advanced"
+                        descrizione: "Sviluppo frontend moderno con React, TypeScript e best practices"
+                        competenza_mancante: "React"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 4
+                        ore_totali: 80
+                        modalita: "online"
+                        costo_euro: 2200
+                        certificazione_finale:
+                          disponibile: false
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-22"
+                            data_fine: "2025-12-20"
+                            posti_disponibili: 20
+                            docente: "Ing. Luca Fontana"
+                        prerequisiti: ["JavaScript ES6+", "HTML/CSS"]
+                        syllabus:
+                          - "React hooks and patterns"
+                          - "TypeScript integration"
+                          - "State management (Redux/Zustand)"
+                          - "Testing and optimization"
+                      - id_corso: "CORSO-DATA-ENG-401"
+                        nome: "Data Engineering: Kafka e Spark"
+                        descrizione: "Pipeline dati moderne con Apache Kafka e Spark per Big Data"
+                        competenza_mancante: "Data Engineering"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 5
+                        ore_totali: 100
+                        modalita: "ibrido"
+                        costo_euro: 3200
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "Databricks Certified Data Engineer"
+                          ente: "Databricks"
+                        prossime_sessioni:
+                          - data_inizio: "2025-12-09"
+                            data_fine: "2026-01-13"
+                            posti_disponibili: 10
+                            docente: "Dr. Paolo Rinaldi"
+                        prerequisiti: ["Python", "SQL", "Linux"]
+                        syllabus:
+                          - "Kafka architecture and streaming"
+                          - "Spark Core and DataFrames"
+                          - "Data lake design"
+                          - "ETL/ELT best practices"
+                      - id_corso: "CORSO-K8S-301"
+                        nome: "Kubernetes Platform Engineering"
+                        descrizione: "Corso avanzato per Platform Engineers: CRD, Operators, GitOps"
+                        competenza_mancante: "Kubernetes"
+                        livello_partenza_richiesto: "esperto"
+                        livello_finale: "esperto"
+                        durata_settimane: 4
+                        ore_totali: 80
+                        modalita: "online"
+                        costo_euro: 2900
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "CKAD - Certified Kubernetes Application Developer"
+                          ente: "CNCF"
+                        prossime_sessioni:
+                          - data_inizio: "2026-01-07"
+                            data_fine: "2026-02-04"
+                            posti_disponibili: 8
+                            docente: "Arch. Simone Costa"
+                        prerequisiti: ["CKA", "Kubernetes production experience"]
+                        syllabus:
+                          - "Custom Resource Definitions"
+                          - "Operators and controllers"
+                          - "GitOps with ArgoCD/Flux"
+                          - "Service mesh (Istio)"
+                      - id_corso: "CORSO-JAVA-SPRING-201"
+                        nome: "Java Spring Boot e Microservices"
+                        descrizione: "Architetture microservices con Spring Boot, Spring Cloud e Docker"
+                        competenza_target: "Java"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 5
+                        ore_totali: 100
+                        modalita: "ibrido"
+                        costo_euro: 2600
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "Spring Professional Certification"
+                          ente: "VMware"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-25"
+                            data_fine: "2025-12-30"
+                            posti_disponibili: 12
+                            docente: "Dr. Marco De Santis"
+                        prerequisiti: ["Java SE 11+", "Maven/Gradle"]
+                        syllabus:
+                          - "Spring Boot fundamentals"
+                          - "RESTful APIs and security"
+                          - "Microservices patterns"
+                          - "Containerization and deployment"
+                      - id_corso: "CORSO-PBI-201"
+                        nome: "Power BI Advanced Analytics"
+                        descrizione: "Analisi dati avanzate con Power BI: DAX, modelli complessi, dashboard"
+                        competenza_mancante: "Power BI"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 3
+                        ore_totali: 60
+                        modalita: "online"
+                        costo_euro: 1800
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "Microsoft Certified: Data Analyst Associate"
+                          ente: "Microsoft"
+                        prossime_sessioni:
+                          - data_inizio: "2025-12-01"
+                            data_fine: "2025-12-22"
+                            posti_disponibili: 18
+                            docente: "Dott.ssa Chiara Bellini"
+                        prerequisiti: ["Power BI Desktop base", "Excel avanzato"]
+                        syllabus:
+                          - "DAX formulas and calculations"
+                          - "Data modeling best practices"
+                          - "Advanced visualizations"
+                          - "Performance optimization"
+                      - id_corso: "CORSO-AGILE-CSM"
+                        nome: "Certified Scrum Master (CSM)"
+                        descrizione: "Certificazione ufficiale Scrum Alliance per Scrum Master"
+                        competenza_mancante: "Scrum"
+                        livello_partenza_richiesto: "junior"
+                        livello_finale: "intermedio"
+                        durata_settimane: 2
+                        ore_totali: 16
+                        modalita: "ibrido"
+                        costo_euro: 1500
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "Certified Scrum Master"
+                          ente: "Scrum Alliance"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-28"
+                            data_fine: "2025-11-29"
+                            posti_disponibili: 20
+                            docente: "Agile Coach Maria Ferri"
+                        prerequisiti: []
+                        syllabus:
+                          - "Scrum framework and principles"
+                          - "Roles and ceremonies"
+                          - "Team facilitation"
+                          - "Agile mindset"
+                      - id_corso: "CORSO-DEVOPS-101"
+                        nome: "DevOps Foundation & CI/CD"
+                        descrizione: "Fondamenti DevOps con pipeline CI/CD, containerizzazione e automazione"
+                        competenza_mancante: "DevOps"
+                        livello_partenza_richiesto: "junior"
+                        livello_finale: "intermedio"
+                        durata_settimane: 3
+                        ore_totali: 48
+                        modalita: "ibrido"
+                        costo_euro: 1800
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "DevOps Foundation Certificate"
+                          ente: "DevOps Institute"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-25"
+                            data_fine: "2025-12-13"
+                            posti_disponibili: 18
+                            docente: "Ing. Marco Santini"
+                        prerequisiti: ["Linux basics", "Git"]
+                        syllabus:
+                          - "DevOps culture and principles"
+                          - "CI/CD pipeline with Jenkins/GitLab"
+                          - "Docker and containerization"
+                          - "Infrastructure as Code basics"
+                      - id_corso: "CORSO-DEVOPS-301"
+                        nome: "Advanced DevOps Engineering"
+                        descrizione: "DevOps avanzato con Kubernetes, Terraform, monitoring e best practices"
+                        competenza_mancante: "DevOps"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 5
+                        ore_totali: 100
+                        modalita: "online"
+                        costo_euro: 2800
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "Certified Kubernetes Administrator (CKA)"
+                          ente: "CNCF"
+                        prossime_sessioni:
+                          - data_inizio: "2025-12-09"
+                            data_fine: "2026-01-10"
+                            posti_disponibili: 12
+                            docente: "Senior DevOps Eng. Giulia Marchetti"
+                        prerequisiti: ["DevOps Foundation", "Kubernetes basics"]
+                        syllabus:
+                          - "Advanced Kubernetes orchestration"
+                          - "Terraform and IaC advanced patterns"
+                          - "Monitoring with Prometheus/Grafana"
+                          - "GitOps and ArgoCD"
+                      - id_corso: "CORSO-FINOPS-101"
+                        nome: "Cloud FinOps Practitioner"
+                        descrizione: "Ottimizzazione costi cloud e gestione finanziaria multi-cloud"
+                        competenza_mancante: "FinOps"
+                        livello_partenza_richiesto: "junior"
+                        livello_finale: "intermedio"
+                        durata_settimane: 3
+                        ore_totali: 40
+                        modalita: "online"
+                        costo_euro: 1600
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "FinOps Certified Practitioner"
+                          ente: "FinOps Foundation"
+                        prossime_sessioni:
+                          - data_inizio: "2025-12-05"
+                            data_fine: "2025-12-19"
+                            posti_disponibili: 15
+                            docente: "Dr. Andrea Mancini"
+                        prerequisiti: ["Cloud computing basics"]
+                        syllabus:
+                          - "FinOps principles and lifecycle"
+                          - "Cost allocation and chargeback"
+                          - "Cloud cost optimization strategies"
+                          - "Tools and automation"
+                      - id_corso: "CORSO-TEST-AUTO-201"
+                        nome: "Test Automation con Selenium e CI/CD"
+                        descrizione: "Automazione testing end-to-end con Selenium, Cypress e integrazione CI/CD"
+                        competenza_mancante: "Test Automation"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 4
+                        ore_totali: 80
+                        modalita: "online"
+                        costo_euro: 2100
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "ISTQB Test Automation Engineer"
+                          ente: "ISTQB"
+                        prossime_sessioni:
+                          - data_inizio: "2025-12-10"
+                            data_fine: "2026-01-07"
+                            posti_disponibili: 12
+                            docente: "Ing. Francesco Valentini"
+                        prerequisiti: ["Testing manuale", "Programmazione base"]
+                        syllabus:
+                          - "Selenium WebDriver advanced"
+                          - "Page Object Model pattern"
+                          - "Cypress for modern apps"
+                          - "CI/CD integration (Jenkins/GitLab)"
+                      - id_corso: "CORSO-NET-SD-WAN"
+                        nome: "SD-WAN e Network Modernization"
+                        descrizione: "Tecnologie SD-WAN, network virtualization e architetture moderne"
+                        competenza_mancante: "Network Design"
+                        livello_partenza_richiesto: "intermedio"
+                        livello_finale: "esperto"
+                        durata_settimane: 4
+                        ore_totali: 80
+                        modalita: "ibrido"
+                        costo_euro: 2400
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "Cisco SD-WAN Specialist"
+                          ente: "Cisco"
+                        prossime_sessioni:
+                          - data_inizio: "2026-01-14"
+                            data_fine: "2026-02-11"
+                            posti_disponibili: 10
+                            docente: "Arch. Giacomo Rizzo"
+                        prerequisiti: ["CCNA", "Routing protocols"]
+                        syllabus:
+                          - "SD-WAN architecture and benefits"
+                          - "Viptela/Cisco SD-WAN"
+                          - "Network security integration"
+                          - "Migration strategies"
+                      - id_corso: "CORSO-ITIL-V4"
+                        nome: "ITIL 4 Foundation"
+                        descrizione: "Gestione servizi IT secondo framework ITIL 4 con certificazione ufficiale"
+                        competenza_mancante: "ITIL"
+                        livello_partenza_richiesto: "junior"
+                        livello_finale: "intermedio"
+                        durata_settimane: 2
+                        ore_totali: 24
+                        modalita: "online"
+                        costo_euro: 900
+                        certificazione_finale:
+                          disponibile: true
+                          nome: "ITIL 4 Foundation"
+                          ente: "PeopleCert"
+                        prossime_sessioni:
+                          - data_inizio: "2025-11-20"
+                            data_fine: "2025-11-29"
+                            posti_disponibili: 25
+                            docente: "Dott. Stefano Caruso"
+                        prerequisiti: []
+                        syllabus:
+                          - "ITIL 4 service value system"
+                          - "Four dimensions of service management"
+                          - "ITIL practices (34 practices overview)"
+                          - "Service value chain"
+                    totale: 16
+                empty:
+                  summary: Nessun corso trovato
+                  value:
+                    corsi: []
+                    totale: 0
+        '400':
+          description: Parametri non validi
+          content:
+            application/json:
+              examples:
+                bad_request:
+                  summary: Durata massima non valida
+                  value:
+                    error: "Il parametro durata_max_settimane deve essere maggiore di 0"
+                    code: "INVALID_PARAMETER"
+                    campo: "durata_max_settimane"
+                bad_request_livello:
+                  summary: Livello non valido
+                  value:
+                    error: "Il parametro livello_partenza_richiesto deve essere uno tra: junior, intermedio, esperto"
+                    code: "INVALID_ENUM_VALUE"
+                    campo: "livello_partenza_richiesto"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore interno del sistema"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 100
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          
+          // Gestione scenari
+          switch(scenario) {
+              case "success": 
+                  return "success"
+              case "empty": 
+                  return "empty"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+  /corsi/{id_corso}:
+    get:
+      summary: Dettaglio corso specifico
+      tags:
+        - Corsi
+      description: |
+        Recupera i dettagli completi di un corso specifico identificato dall'ID.
+      operationId: dettaglioCorso
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, notfound]
+            default: success
+        - name: id_corso
+          in: path
+          description: ID univoco del corso
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Dettaglio corso recuperato con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Corso'
+              examples:
+                success:
+                  summary: Dettaglio corso completo
+                  value:
+                    id_corso: "CORSO-AZ-305"
+                    nome: "Azure Solutions Architect Expert"
+                    descrizione: "Corso avanzato per architetti Azure con preparazione alla certificazione AZ-305"
+                    competenza_mancante: "Azure"
+                    livello_partenza_richiesto: "intermedio"
+                    livello_finale: "esperto"
+                    durata_settimane: 5
+                    ore_totali: 100
+                    modalita: "ibrido"
+                    costo_euro: 3000
+                    certificazione_finale:
+                      disponibile: true
+                      nome: "AZ-305: Designing Microsoft Azure Infrastructure Solutions"
+                      ente: "Microsoft"
+                    prossime_sessioni:
+                      - data_inizio: "2025-11-18"
+                        data_fine: "2025-12-23"
+                        posti_disponibili: 6
+                        docente: "Arch. Roberto Galli"
+                        sede: "Milano - Via Cordusio 4"
+                      - data_inizio: "2026-01-13"
+                        data_fine: "2026-02-17"
+                        posti_disponibili: 8
+                        docente: "Dr. Stefano Conti"
+                        sede: "Roma - Viale Europa 175"
+                    prerequisiti:
+                      - "AZ-900 o conoscenze Azure equivalenti"
+                      - "Esperienza pratica con servizi Azure"
+                      - "Networking e security fundamentals"
+                    syllabus:
+                      - "Design identity, governance, and monitoring solutions"
+                      - "Design data storage solutions"
+                      - "Design business continuity solutions"
+                      - "Design infrastructure solutions"
+                    materiale_didattico:
+                      - "Slides corso (PDF)"
+                      - "Lab environment Azure"
+                      - "Case studies reali"
+                      - "Practice exams"
+                    valutazioni_partecipanti:
+                      media_voto: 4.7
+                      numero_recensioni: 45
+                      tasso_superamento_esame: 89
+        '404':
+          description: Corso non trovato
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: Corso inesistente
+                  value:
+                    error: "Corso non trovato"
+                    code: "NOT_FOUND"
+                    id_corso: "CORSO-XXXX"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore interno del sistema"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 50
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          def idCorso = mockRequest.getPath().tokenize('/')[2]
+          
+          // Logica basata su ID corso se non specificato scenario
+          if (scenario == "success" && idCorso == "CORSO-99999") {
+              return "notfound"
+          }
+          
+          switch(scenario) {
+              case "success": 
+                  return "success"
+              case "notfound": 
+                  return "notfound"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+  /corsi/{id_corso}/iscrizioni:
+    post:
+      summary: Iscrive dipendenti a corso
+      tags:
+        - Iscrizioni
+      description: |
+        Crea un'iscrizione per uno o più dipendenti ad una specifica sessione del corso.
+      operationId: iscriviDipendenti
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, notfound]
+            default: success
+        - name: id_corso
+          in: path
+          description: ID univoco del corso
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IscrizioneRequest'
+            examples:
+              iscrizione_multipla:
+                summary: Iscrizione di 2 dipendenti
+                value:
+                  id_dipendenti: ["EMP-12345", "EMP-67890"]
+                  sessione: "2025-11-15"
+                  approvato_da: "hr.team"
+                  motivazione: "Preparazione TENDER-2025-001"
+              iscrizione_singola:
+                summary: Iscrizione di 1 dipendente
+                value:
+                  id_dipendenti: ["EMP-23456"]
+                  sessione: "2025-12-01"
+                  approvato_da: "hr.team"
+                  motivazione: "Upskilling competenze cloud"
+      responses:
+        '200':
+          description: Iscrizione completata con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IscrizioneResponse'
+              examples:
+                success:
+                  summary: Iscrizione multipla confermata
+                  value:
+                    iscrizione_id: "ISCR-2025-042"
+                    corso: "Azure Fundamentals"
+                    id_corso: "CORSO-AZ-101"
+                    dipendenti_iscritti: 2
+                    data_inizio: "2025-11-15"
+                    data_fine: "2025-11-29"
+                    costo_totale: 2400
+                    stato: "confermata"
+                    dettagli_dipendenti:
+                      - id_dipendente: "EMP-12345"
+                        nome: "Mario Rossi"
+                        email: "mario.rossi@example.com"
+                      - id_dipendente: "EMP-67890"
+                        nome: "Laura Verdi"
+                        email: "laura.verdi@example.com"
+                    created_at: "2025-10-30T14:40:20Z"
+                success_alt:
+                  summary: Iscrizione singola confermata
+                  value:
+                    iscrizione_id: "ISCR-2025-043"
+                    corso: "Azure Fundamentals"
+                    id_corso: "CORSO-AZ-101"
+                    dipendenti_iscritti: 1
+                    data_inizio: "2025-12-01"
+                    data_fine: "2025-12-15"
+                    costo_totale: 1200
+                    stato: "confermata"
+                    dettagli_dipendenti:
+                      - id_dipendente: "EMP-23456"
+                        nome: "Giulia Bianchi"
+                        email: "giulia.bianchi@example.com"
+                    created_at: "2025-10-30T14:41:15Z"
+        '404':
+          description: Corso non trovato
+          content:
+            application/json:
+              examples:
+                notfound:
+                  summary: Corso inesistente
+                  value:
+                    error: "Corso non trovato"
+                    code: "NOT_FOUND"
+        '400':
+          description: Dati della richiesta non validi
+          content:
+            application/json:
+              examples:
+                too_many_participants:
+                  summary: Troppi partecipanti
+                  value:
+                    error: "Massimo 10 dipendenti per iscrizione"
+                    code: "TOO_MANY_PARTICIPANTS"
+                    limite: 10
+                empty_list:
+                  summary: Lista dipendenti vuota
+                  value:
+                    error: "La lista id_dipendenti non può essere vuota"
+                    code: "EMPTY_PARTICIPANT_LIST"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore durante l'iscrizione"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 150
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          def requestBody = mockRequest.getRequestContent()
+          
+          // Validazione body se presente
+          if (requestBody && requestBody != "") {
+              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
+              
+              // Validazione lista dipendenti
+              if (!jsonBody.id_dipendenti || jsonBody.id_dipendenti.size() == 0) {
+                  return "empty_list"
+              }
+              
+              // Massimo 10 partecipanti per iscrizione
+              if (jsonBody.id_dipendenti.size() > 10) {
+                  return "too_many_participants"
+              }
+          }
+          
+          switch(scenario) {
+              case "success": 
+                  return Math.random() > 0.5 ? "success" : "success_alt"
+              case "notfound": 
+                  return "notfound"
+              case "unauthorized":
+                  return "unauthorized"
+              case "error": 
+                  return "error"
+              default: 
+                  return "success"
+          }
+
+  /corsi/raccomandazioni:
+    get:
+      summary: Suggerimenti corsi basati su gap
+      tags:
+        - Raccomandazioni
+      description: |
+        Fornisce raccomandazioni personalizzate di corsi basate sulle competenze
+        mancanti o da migliorare.
+      operationId: raccomandazioniCorsi
+      parameters:
+        - name: X-Scenario
+          in: header
+          description: Scenario di test da simulare
+          required: false
+          schema:
+            type: string
+            enum: [success, empty]
+            default: success
+        - name: competenza_mancante
+          in: query
+          description: Competenza che si vuole acquisire
+          required: true
+          schema:
+            type: string
+        - name: livello_attuale
+          in: query
+          description: Livello attuale della competenza (se presente)
+          required: false
+          schema:
+            type: string
+            enum: [junior, intermedio]
+      responses:
+        '200':
+          description: Raccomandazioni generate con successo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RaccomandazioniResponse'
+              examples:
+                success:
+                  summary: Raccomandazioni per Azure
+                  value:
+                    competenza_richiesta: "Azure"
+                    livello_attuale: "junior"
+                    livello_target: "intermedio"
+                    raccomandazioni:
+                      - id_corso: "CORSO-AZ-101"
+                        nome: "Azure Fundamentals"
+                        match_score: 95
+                        motivo: "Perfetto per acquisire competenza base Azure e preparare AZ-900"
+                        durata_settimane: 2
+                        costo_euro: 1200
+                        prossima_data_disponibile: "2025-11-15"
+                        competenza_finale: "intermedio"
+                      - id_corso: "CORSO-AZ-104"
+                        nome: "Azure Administrator"
+                        match_score: 85
+                        motivo: "Adatto per amministratori Azure con focus pratico"
+                        durata_settimane: 3
+                        costo_euro: 1800
+                        prossima_data_disponibile: "2025-11-20"
+                        competenza_finale: "intermedio"
+                success_alt:
+                  summary: Raccomandazioni per Kubernetes
+                  value:
+                    competenza_richiesta: "Kubernetes"
+                    livello_attuale: "intermedio"
+                    livello_target: "esperto"
+                    raccomandazioni:
+                      - id_corso: "CORSO-K8S-201"
+                        nome: "Kubernetes Administration"
+                        match_score: 98
+                        motivo: "Percorso completo per certificazione CKA e amministrazione cluster"
+                        durata_settimane: 4
+                        costo_euro: 2500
+                        prossima_data_disponibile: "2025-11-20"
+                        competenza_finale: "esperto"
+                      - id_corso: "CORSO-K8S-301"
+                        nome: "Kubernetes Security"
+                        match_score: 80
+                        motivo: "Specializzazione in security per cluster Kubernetes"
+                        durata_settimane: 2
+                        costo_euro: 1500
+                        prossima_data_disponibile: "2025-12-05"
+                        competenza_finale: "esperto"
+                powerbi:
+                  summary: Raccomandazioni per Power BI
+                  value:
+                    competenza_richiesta: "Power BI"
+                    livello_attuale: null
+                    livello_target: "intermedio"
+                    raccomandazioni:
+                      - id_corso: "CORSO-PBI-101"
+                        nome: "Power BI Fundamentals"
+                        match_score: 92
+                        motivo: "Corso base per data visualization e reporting con Power BI"
+                        durata_settimane: 2
+                        costo_euro: 1400
+                        prossima_data_disponibile: "2025-11-22"
+                        competenza_finale: "intermedio"
+                      - id_corso: "CORSO-PBI-201"
+                        nome: "Power BI Advanced Analytics"
+                        match_score: 85
+                        motivo: "DAX avanzato e modellazione dati complessa"
+                        durata_settimane: 3
+                        costo_euro: 1800
+                        prossima_data_disponibile: "2025-12-10"
+                        competenza_finale: "intermedio"
+                python:
+                  summary: Raccomandazioni per Python
+                  value:
+                    competenza_richiesta: "Python"
+                    livello_attuale: "junior"
+                    livello_target: "esperto"
+                    raccomandazioni:
+                      - id_corso: "CORSO-PY-201"
+                        nome: "Python for Data Science"
+                        match_score: 96
+                        motivo: "Pandas, NumPy, Matplotlib per analisi dati"
+                        durata_settimane: 4
+                        costo_euro: 2200
+                        prossima_data_disponibile: "2025-11-18"
+                        competenza_finale: "esperto"
+                      - id_corso: "CORSO-PY-301"
+                        nome: "Advanced Python Programming"
+                        match_score: 88
+                        motivo: "Design patterns, async programming, testing"
+                        durata_settimane: 3
+                        costo_euro: 1900
+                        prossima_data_disponibile: "2025-12-02"
+                        competenza_finale: "esperto"
+                sql:
+                  summary: Raccomandazioni per SQL
+                  value:
+                    competenza_richiesta: "SQL"
+                    livello_attuale: null
+                    livello_target: "intermedio"
+                    raccomandazioni:
+                      - id_corso: "CORSO-SQL-101"
+                        nome: "SQL Fundamentals"
+                        match_score: 94
+                        motivo: "Query base, JOIN, aggregazioni per database relazionali"
+                        durata_settimane: 2
+                        costo_euro: 1100
+                        prossima_data_disponibile: "2025-11-25"
+                        competenza_finale: "intermedio"
+                      - id_corso: "CORSO-SQL-201"
+                        nome: "Advanced SQL & Performance Tuning"
+                        match_score: 82
+                        motivo: "Ottimizzazione query, indici, stored procedures"
+                        durata_settimane: 3
+                        costo_euro: 1600
+                        prossima_data_disponibile: "2025-12-08"
+                        competenza_finale: "intermedio"
+                java:
+                  summary: Raccomandazioni per Java
+                  value:
+                    competenza_richiesta: "Java"
+                    livello_attuale: null
+                    livello_target: "intermedio"
+                    raccomandazioni:
+                      - id_corso: "CORSO-JAVA-101"
+                        nome: "Java Programming Fundamentals"
+                        match_score: 96
+                        motivo: "Corso completo su Java SE: OOP, Collections, Stream API"
+                        durata_settimane: 4
+                        costo_euro: 2000
+                        prossima_data_disponibile: "2025-11-20"
+                        competenza_finale: "intermedio"
+                      - id_corso: "CORSO-JAVA-201"
+                        nome: "Spring Boot & Microservices"
+                        match_score: 88
+                        motivo: "Sviluppo applicazioni enterprise con Spring Framework"
+                        durata_settimane: 5
+                        costo_euro: 2800
+                        prossima_data_disponibile: "2025-12-05"
+                        competenza_finale: "esperto"
+                scrum:
+                  summary: Raccomandazioni per Scrum
+                  value:
+                    competenza_richiesta: "Scrum"
+                    livello_attuale: null
+                    livello_target: "intermedio"
+                    raccomandazioni:
+                      - id_corso: "CORSO-SCRUM-101"
+                        nome: "Scrum Master Certification"
+                        match_score: 98
+                        motivo: "Preparazione certificazione PSM I con pratiche Agile"
+                        durata_settimane: 2
+                        costo_euro: 1500
+                        prossima_data_disponibile: "2025-11-18"
+                        competenza_finale: "intermedio"
+                      - id_corso: "CORSO-AGILE-201"
+                        nome: "Advanced Agile Practices"
+                        match_score: 85
+                        motivo: "Scaled Agile, SAFe, Kanban per team complessi"
+                        durata_settimane: 3
+                        costo_euro: 1800
+                        prossima_data_disponibile: "2025-11-25"
+                        competenza_finale: "esperto"
+                devops:
+                  summary: Raccomandazioni per DevOps
+                  value:
+                    competenza_richiesta: "DevOps"
+                    livello_attuale: null
+                    livello_target: "intermedio"
+                    raccomandazioni:
+                      - id_corso: "CORSO-DEVOPS-101"
+                        nome: "DevOps Foundation & CI/CD"
+                        match_score: 95
+                        motivo: "Fondamenti DevOps con pipeline CI/CD e containerizzazione"
+                        durata_settimane: 3
+                        costo_euro: 1800
+                        prossima_data_disponibile: "2025-11-25"
+                        competenza_finale: "intermedio"
+                      - id_corso: "CORSO-DEVOPS-301"
+                        nome: "Advanced DevOps Engineering"
+                        match_score: 90
+                        motivo: "DevOps avanzato con Kubernetes, Terraform e monitoring"
+                        durata_settimane: 5
+                        costo_euro: 2800
+                        prossima_data_disponibile: "2025-12-09"
+                        competenza_finale: "esperto"
+                empty:
+                  summary: Nessuna raccomandazione disponibile
+                  value:
+                    competenza_richiesta: "COBOL"
+                    livello_attuale: null
+                    livello_target: "junior"
+                    raccomandazioni: []
+                    messaggio: "Nessun corso disponibile per questa competenza"
+        '401':
+          description: Non autorizzato
+          content:
+            application/json:
+              examples:
+                unauthorized:
+                  summary: Token mancante o non valido
+                  value:
+                    error: "Autenticazione richiesta. Token mancante o scaduto"
+                    code: "UNAUTHORIZED"
+        '500':
+          description: Errore interno del server
+          content:
+            application/json:
+              examples:
+                error:
+                  summary: Errore server
+                  value:
+                    error: "Errore durante la generazione delle raccomandazioni"
+                    code: "INTERNAL_ERROR"
+      x-microcks-operation:
+        delay: 100
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def headers = mockRequest.getRequestHeaders()
+          def scenario = "success"
+          if (headers.hasValues("X-Scenario")) {
+             scenario = headers.get("X-Scenario", "success")
+          }
+          
+          // Se scenario esplicito, usalo
+          if (scenario != "success") {
+              return scenario
+          }
+          
+          // Altrimenti, routing basato su competenza_mancante
+          def queryParams = mockRequest.getRequest().getParameterMap()
+          def competenza = queryParams.get("competenza_mancante")
+          
+          if (competenza != null && competenza.size() > 0) {
+              def comp = competenza[0].toLowerCase()
+              
+              // Pattern matching per competenze comuni
+              if (comp.contains("power") || comp.contains("bi") || comp.contains("powerbi")) {
+                  return "powerbi"
+              } else if (comp.contains("python")) {
+                  return "python"
+              } else if (comp.contains("sql")) {
+                  return "sql"
+              } else if (comp.contains("java")) {
+                  return "java"  // Specific Java courses
+              } else if (comp.contains("scrum") || comp.contains("agile")) {
+                  return "scrum"  // Specific Scrum/Agile courses
+              } else if (comp.contains("cloud") || comp.contains("azure")) {
+                  return "success"  // Azure courses cover Cloud Computing
+              } else if (comp.contains("kubernetes") || comp.contains("k8s")) {
+                  return "success_alt"
+              } else if (comp.contains("devops") || comp.contains("ci/cd") || comp.contains("cicd")) {
+                  return "devops"  // NEW: DevOps courses
+              } else {
+                  // Default: return success instead of empty for unknown competenze
+                  return "success"
+              }
+          }
+          
+          // Default: Azure courses
+          return "success"
+
+components:
+  schemas:
+    Corso:
+      type: object
+      properties:
+        id_corso:
+          type: string
+        nome:
+          type: string
+        descrizione:
+          type: string
+        competenza_mancante:
+          type: string
+        livello_partenza_richiesto:
+          type: string
+          enum: [junior, intermedio, esperto]
+        livello_finale:
+          type: string
+          enum: [junior, intermedio, esperto]
+        durata_settimane:
+          type: integer
+        ore_totali:
+          type: integer
+        modalita:
+          type: string
+          enum: [online, presenza, ibrido]
+        costo_euro:
+          type: number
+        certificazione_finale:
+          type: object
+          properties:
+            disponibile:
+              type: boolean
+            nome:
+              type: string
+            ente:
+              type: string
+        prossime_sessioni:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessioneCorso'
+        prerequisiti:
+          type: array
+          items:
+            type: string
+        syllabus:
+          type: array
+          items:
+            type: string
+        materiale_didattico:
+          type: array
+          items:
+            type: string
+        valutazioni_partecipanti:
+          type: object
+          properties:
+            media_voto:
+              type: number
+            numero_recensioni:
+              type: integer
+            tasso_superamento_esame:
+              type: integer
+    
+    SessioneCorso:
+      type: object
+      properties:
+        data_inizio:
+          type: string
+          format: date
+        data_fine:
+          type: string
+          format: date
+        posti_disponibili:
+          type: integer
+        docente:
+          type: string
+        sede:
+          type: string
+    
+    CorsiListResponse:
+      type: object
+      properties:
+        corsi:
+          type: array
+          items:
+            $ref: '#/components/schemas/Corso'
+        totale:
+          type: integer
+    
+    IscrizioneRequest:
+      type: object
+      required:
+        - id_dipendenti
+        - sessione
+        - approvato_da
+      properties:
+        id_dipendenti:
+          type: array
+          items:
+            type: string
+          description: Lista ID dipendenti da iscrivere
+        sessione:
+          type: string
+          format: date
+          description: Data inizio sessione
+        approvato_da:
+          type: string
+          description: ID del manager che approva
+        motivazione:
+          type: string
+          description: Motivazione dell'iscrizione
+    
+    IscrizioneResponse:
+      type: object
+      properties:
+        iscrizione_id:
+          type: string
+        corso:
+          type: string
+        id_corso:
+          type: string
+        dipendenti_iscritti:
+          type: integer
+        data_inizio:
+          type: string
+          format: date
+        data_fine:
+          type: string
+          format: date
+        costo_totale:
+          type: number
+        stato:
+          type: string
+          enum: [confermata, in_attesa, annullata]
+        dettagli_dipendenti:
+          type: array
+          items:
+            type: object
+            properties:
+              id_dipendente:
+                type: string
+              nome:
+                type: string
+              email:
+                type: string
+        created_at:
+          type: string
+          format: date-time
+    
+    RaccomandazioniResponse:
+      type: object
+      properties:
+        competenza_richiesta:
+          type: string
+        livello_attuale:
+          type: string
+          nullable: true
+        livello_target:
+          type: string
+        raccomandazioni:
+          type: array
+          items:
+            type: object
+            properties:
+              id_corso:
+                type: string
+              nome:
+                type: string
+              match_score:
+                type: integer
+                description: Punteggio di match (0-100)
+              motivo:
+                type: string
+              durata_settimane:
+                type: integer
+              costo_euro:
+                type: number
+              prossima_data_disponibile:
+                type: string
+                format: date
+              competenza_finale:
+                type: string
+        messaggio:
+          type: string
