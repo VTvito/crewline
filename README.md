@@ -46,22 +46,35 @@ Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → Microc
 | Docker | Latest | `docker --version` |
 | Python | 3.8+ | `python --version` |
 | Go | 1.21+ | `go version` |
-| An OpenAI-compatible API key | — | — |
+| An OpenAI-compatible **or** OpenRouter API key | — | — |
 
 ### Setup
 
 **1. Clone & configure**
 ```pwsh
 git clone <YOUR-REPO-URL> && cd skillmatch
-cd flask-agent && cp .env.example .env   # then set OPENAI_API_KEY
+cd flask-agent && cp .env.example .env   # then set your provider + API key (see below)
 ```
 
-The LLM is provider-agnostic (OpenAI-compatible). In `flask-agent/.env`:
+The LLM is provider-agnostic. Pick one of the two setups in `flask-agent/.env`:
+
+**OpenAI (or any OpenAI-compatible endpoint)**
 ```
+LLM_PROVIDER=openai
 OPENAI_API_KEY=your-api-key-here
-# OPENAI_MODEL=gpt-4o-mini                       # optional, default shown
-# OPENAI_BASE_URL=https://your-endpoint/v1/      # optional: Azure OpenAI, local server, etc.
+# LLM_MODEL=gpt-4o-mini                           # optional, default shown
+# OPENAI_BASE_URL=https://your-endpoint/v1/       # optional: Azure OpenAI, local server, etc.
 ```
+
+**OpenRouter (one key, many models — with a live model picker in the UI)**
+```
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=sk-or-v1-...
+# LLM_MODEL=openai/gpt-4o-mini                     # optional default; pick any in the UI
+```
+With OpenRouter the model picker in the header is populated **live** from the
+OpenRouter catalog (searchable). See `.env.example` for all options
+(`LLM_MODELS`, `OPENROUTER_LIVE_MODELS`, attribution headers, etc.).
 
 **2. Install Python dependencies**
 ```pwsh
@@ -162,9 +175,12 @@ docs/          # Technical documentation
 
 ## 🔧 Configuration & tech stack
 
-- **LLM**: any OpenAI-compatible endpoint (configured via `OPENAI_API_KEY`, `OPENAI_MODEL`,
-  optional `OPENAI_BASE_URL`).
-- **Ports** (configurable via env): Flask `5000`, MCP Server `MCP_PORT` (8083),
+- **LLM**: two providers via `LLM_PROVIDER` — `openai` (OpenAI / Azure / any
+  compatible endpoint) or `openrouter` (multi-model gateway). The model is
+  selectable at runtime from the UI picker; on OpenRouter the picker is loaded
+  live from the catalog. See [`flask-agent/.env.example`](flask-agent/.env.example).
+- **Ports** (configurable via env): Flask `5000` (`FLASK_HOST`/`FLASK_PORT`,
+  bound to `127.0.0.1` by default), MCP Server `MCP_PORT` (8083),
   Microcks `MICROCKS_BASE_URL` (8080).
 - **Stack**: Python/Flask, Go (stdlib), Microcks, Docker.
 
@@ -187,7 +203,8 @@ docs/          # Technical documentation
 | **Docker not started** | Open Docker Desktop, wait for startup, then `.\start-demo.ps1` |
 | **Port already in use** | `Get-NetTCPConnection -LocalPort 5000,8080,8083` → find & stop the process |
 | **Microcks not responding** | `cd microcks && docker-compose restart && cd .. && .\reimport-apis-clean.ps1` |
-| **LLM errors** | Verify `OPENAI_API_KEY` in `.env`; check rate limits and (if used) `OPENAI_BASE_URL` |
+| **LLM errors** | Check the key for your `LLM_PROVIDER` (`OPENAI_API_KEY` or `OPENROUTER_API_KEY`), rate limits, and (if used) `OPENAI_BASE_URL`. An auth failure shows a clear in-chat message. |
+| **Model picker empty (OpenRouter)** | The catalog is fetched from OpenRouter; check network access. It falls back to the static list and re-tries after `MODEL_CATALOG_TTL`. |
 
 ---
 

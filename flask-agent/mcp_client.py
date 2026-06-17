@@ -222,9 +222,12 @@ class MCPClient:
 
                 # Convert MCP type to OpenAI JSON Schema type
                 if param_type == "array":
+                    # Forward the element schema when the server declares one
+                    # (e.g. array-of-objects); default to array-of-strings.
+                    item_schema = param.get("items") or {"type": "string"}
                     properties[param_name] = {
                         "type": "array",
-                        "items": {"type": "string"},
+                        "items": item_schema,
                         "description": f"Array of {param_name}",
                     }
                 elif param_type == "boolean":

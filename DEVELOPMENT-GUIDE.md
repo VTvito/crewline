@@ -12,7 +12,8 @@
 - Go 1.20+
 - Python 3.8+
 - Docker & Docker Compose
-- Azure OpenAI API Key
+- An LLM API key — either OpenAI-compatible (`OPENAI_API_KEY`) or OpenRouter
+  (`OPENROUTER_API_KEY`); select the provider via `LLM_PROVIDER`
 
 ### Quick Setup
 ```bash
@@ -40,19 +41,12 @@ cd ..
 
 ### Before Starting Work
 
-1. **Read copilot-instructions.md** (in `.github/`)
-   - Understanding: Architecture, tools, critical fixes
-   
-2. **Review AUDIT-FINDINGS.md**
-   - What was fixed in last audit
-   - Code patterns to follow
+1. **Read `CLAUDE.md`** (repo root)
+   - Architecture, tools, conventions, and gotchas
 
-3. **Check CHANGELOG.md**
-   - Recent changes and their impact
-
-4. **Run tests** to ensure baseline works
+2. **Run tests** to ensure baseline works
    ```bash
-   .\test-fix-validation.ps1
+   .\test-full-flow.ps1
    .\test-context-retention.ps1
    ```
 
@@ -106,7 +100,7 @@ case "new_tool_name":
 
 ### Step 2: Test Tool
 
-**Create test scenario** in `test-fix-validation.ps1`:
+**Create a test scenario** (e.g. in `test-full-flow.ps1`):
 
 ```powershell
 # 2️⃣ Test new tool
@@ -128,7 +122,7 @@ if ($result.success) {
 
 ### Step 3: Document Tool
 
-**Update `.github/copilot-instructions.md`**:
+**Update `CLAUDE.md`** (and any tool docs):
 - Add to tool list
 - Provide code example
 - Document parameters
@@ -137,7 +131,7 @@ if ($result.success) {
 ### Step 4: Submit
 
 ```bash
-git add mcp-server/mcp_hr_server.go test-fix-validation.ps1 .github/copilot-instructions.md
+git add mcp-server/mcp_hr_server.go CLAUDE.md
 git commit -m "feat(mcp): add new_tool_name - does X,Y,Z"
 git push
 ```
@@ -156,20 +150,14 @@ git push
    - Use clear examples
    - Document edge cases
 
-2. **Test token impact**
-   ```bash
-   .\test-context-condensation.ps1
-   ```
-   - Should show token count metrics
-   - Goal: < 5,000 tokens per conversation
-
-3. **Run full flow test**
+2. **Run full flow test**
    ```bash
    .\test-full-flow.ps1
    ```
    - Verify AI still responds correctly
+   - Watch the Flask logs for token/context size (goal: < 5,000 tokens/conversation)
 
-4. **Commit**
+3. **Commit**
    ```bash
    git commit -m "docs(prompt): improve [section name] - reduces tokens by X%"
    ```
@@ -180,16 +168,16 @@ git push
 
 ### Test Suite Overview
 
-| Test | Purpose | Time | Command |
-|------|---------|------|---------|
-| `test-fix-validation.ps1` | Verify critical fixes | 2min | `.\test-fix-validation.ps1` |
-| `test-context-retention.ps1` | Multi-turn conversations | 3min | `.\test-context-retention.ps1` |
-| `test-context-condensation.ps1` | Token metrics | 1min | `.\test-context-condensation.ps1` |
+| Test | Purpose | Command |
+|------|---------|---------|
+| `test-full-flow.ps1` | End-to-end chat + tool flow | `.\test-full-flow.ps1` |
+| `test-context-retention.ps1` | Multi-turn conversations | `.\test-context-retention.ps1` |
+| `test-ui-behavior.ps1` | UI behaviour checks | `.\test-ui-behavior.ps1` |
 
 ### Expected Results
 ```
-test-fix-validation.ps1 ......... 5/5 PASS (100%)
-test-context-retention.ps1 ...... 6/6 PASS (100%)
+test-full-flow.ps1 .............. PASS
+test-context-retention.ps1 ...... PASS
 ```
 
 ### If Tests Fail
@@ -305,18 +293,16 @@ go run . hrserver 2>&1 | tee server.log
 3. Prompt compression
 4. Context window management
 
-**How to measure**:
-```bash
-.\test-context-condensation.ps1
-# Look for: "Token reduction: X%"
-```
+**How to measure**: run with debug logging and watch the Flask console — the
+agent logs conversation/context sizes per request (look for the token/history
+debug lines).
 
 ### Response Time Optimization
 
 **Baseline**: < 5s for skill gap analysis
 
 **Bottlenecks** (in order of impact):
-1. Azure OpenAI latency (~2s)
+1. LLM latency (~2s; varies by provider/model — OpenRouter routing adds a small hop)
 2. MCP tool execution (~1-2s)
 3. Flask routing (~100ms)
 4. Frontend rendering (~200ms)
@@ -375,12 +361,11 @@ perf(tokens): reduce context by 89% with session condensation (-10.3%)
 
 | File | Purpose | When to Edit |
 |------|---------|--------------|
-| `.github/copilot-instructions.md` | AI context | Adding features, updating architecture |
-| `AUDIT-FINDINGS.md` | What was fixed | Reference for code patterns |
+| `CLAUDE.md` | AI context / architecture | Adding features, updating architecture |
 | `mcp-server/mcp_hr_server.go` | Business logic | Adding/modifying tools |
 | `flask-agent/app.py` | API endpoints | Adding/modifying endpoints |
 | `flask-agent/SYSTEM_PROMPT.md` | LLM instructions | Improving AI responses |
-| `test-fix-validation.ps1` | Critical tests | Adding regression tests |
+| `test-full-flow.ps1` | End-to-end test | Adding regression tests |
 
 ---
 
@@ -389,12 +374,12 @@ perf(tokens): reduce context by 89% with session condensation (-10.3%)
 ### "I want to add a new employee filter"
 1. Edit `search_employees` tool in `mcp_hr_server.go`
 2. Add filter logic
-3. Test with `test-fix-validation.ps1`
+3. Test with `test-full-flow.ps1`
 4. Commit
 
 ### "I want to improve AI responses"
 1. Edit `SYSTEM_PROMPT.md`
-2. Run `test-context-condensation.ps1` to measure impact
+2. Run `test-full-flow.ps1` and check the Flask logs for token/context impact
 3. Test conversationally
 4. Commit
 
@@ -405,7 +390,7 @@ perf(tokens): reduce context by 89% with session condensation (-10.3%)
 4. Check terminal output
 
 ### "I want to add a new test scenario"
-1. Edit `test-fix-validation.ps1`
+1. Edit a test script (e.g. `test-full-flow.ps1`)
 2. Add scenario (copy/paste existing pattern)
 3. Run test
 4. Commit
@@ -415,21 +400,22 @@ perf(tokens): reduce context by 89% with session condensation (-10.3%)
 ## 🎓 Learning Resources
 
 **In this repo**:
-- `.github/copilot-instructions.md` - Architecture & tools
+- `CLAUDE.md` - Architecture, tools & conventions
 - `README.md` - Quick start
 - `docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md` - Deep dive on sessions
 - `docs/SYSTEM-PROMPT-EXPLAINED.md` - Prompt engineering
 
 **External**:
 - [MCP Specification](https://modelcontextprotocol.io) - Protocol details
-- [Azure OpenAI Function Calling](https://learn.microsoft.com/en-us/azure/ai-services/openai/how-to/function-calling)
+- [OpenAI Function/Tool Calling](https://platform.openai.com/docs/guides/function-calling) - Tool-call format used here
+- [OpenRouter Docs](https://openrouter.ai/docs) - Multi-model gateway, model ids, `/models` catalog
 - [Go Concurrency](https://golang.org/ref/spec#Goroutines) - Goroutine patterns
 
 ---
 
 ## 📞 Support
 
-- **Questions about architecture?** → Read `.github/copilot-instructions.md`
+- **Questions about architecture?** → Read `CLAUDE.md`
 - **Questions about tools?** → Read tool comments in `mcp_hr_server.go`
 - **Questions about testing?** → Read test file headers
 - **Questions about deployment?** → Read this guide's "Deployment" section

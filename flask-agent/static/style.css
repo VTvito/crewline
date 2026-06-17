@@ -134,6 +134,51 @@ body {
     font-weight: 500;
 }
 
+/* Header right-side controls: model picker + reset button */
+.header-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.model-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.model-picker-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+    white-space: nowrap;
+}
+
+.model-select {
+    background: white;
+    border: 2px solid #3730a3;
+    color: #3730a3;
+    padding: 0.5rem 0.75rem;
+    border-radius: 25px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: text;
+    width: 240px;
+    max-width: 40vw;
+    transition: all 0.3s;
+}
+
+.model-select:hover,
+.model-select:focus {
+    border-color: #1e1b4b;
+    outline: none;
+}
+
+.model-select::placeholder {
+    color: #94a3b8;
+    font-weight: 500;
+}
+
 .clear-btn {
     background: white;
     border: 2px solid #3730a3;

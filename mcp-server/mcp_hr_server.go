@@ -35,6 +35,11 @@ type Param struct {
 	Name     string `json:"name"`
 	Type     string `json:"type"`
 	Required bool   `json:"required"`
+	// Items optionally describes the JSON-Schema of each element for array
+	// params. When set, the Flask tool converter forwards it verbatim so the
+	// model receives the real element shape (e.g. array-of-objects) instead of
+	// defaulting to array-of-strings.
+	Items map[string]interface{} `json:"items,omitempty"`
 }
 
 // ToolRequest represents a tool execution request
@@ -226,7 +231,16 @@ func (s *HRServer) handleListTools(w http.ResponseWriter, r *http.Request) {
 				{Name: "session_id", Type: "string", Required: true},
 				{Name: "project_name", Type: "string", Required: true},
 				{Name: "description", Type: "string", Required: false},
-				{Name: "roles", Type: "array", Required: true},
+				{Name: "roles", Type: "array", Required: true, Items: map[string]interface{}{
+					"type": "object",
+					"properties": map[string]interface{}{
+						"title":     map[string]interface{}{"type": "string", "description": "Role title, e.g. 'Senior Backend Developer'"},
+						"seniority": map[string]interface{}{"type": "string", "description": "Seniority level, e.g. 'junior', 'mid', 'senior'"},
+						"skills":    map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "Required skills for the role"},
+						"years_exp": map[string]interface{}{"type": "integer", "description": "Years of experience required"},
+					},
+					"required": []string{"title", "skills"},
+				}},
 			},
 		},
 		{
@@ -891,7 +905,10 @@ func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolRespon
 	}
 
 	coperto, _ := statoCopertura["coperto"].(bool)
-	gapTotali := int(statoCopertura["gap_totali"].(float64))
+	gapTotali := 0
+	if gt, ok := statoCopertura["gap_totali"].(float64); ok {
+		gapTotali = int(gt)
+	}
 
 	// Extract missing skills from required_skills
 	missingSkills := []string{}
@@ -1492,7 +1509,7 @@ func (s *HRServer) toolGetJobPositionDetails(params map[string]interface{}) Tool
 	}
 
 	// URL con ID nella path
-	fullURL := fmt.Sprintf("%s/rest/Job+Positions+API/1.0.0/job-positions/%s", s.microcksURL, idJobPosition)
+	fullURL := fmt.Sprintf("%s/rest/Job+Positions+API/1.0.0/job-positions/%s", s.microcksURL, url.PathEscape(idJobPosition))
 	log.Printf("🔍 Calling Microcks Job Position Detail API: %s", fullURL)
 
 	resp, err := http.Get(fullURL)
@@ -1562,7 +1579,7 @@ func (s *HRServer) toolListJobApplications(params map[string]interface{}) ToolRe
 	}
 
 	// URL con ID nella path + /candidature
-	fullURL := fmt.Sprintf("%s/rest/Job+Positions+API/1.0.0/job-positions/%s/candidature", s.microcksURL, idJobPosition)
+	fullURL := fmt.Sprintf("%s/rest/Job+Positions+API/1.0.0/job-positions/%s/candidature", s.microcksURL, url.PathEscape(idJobPosition))
 	log.Printf("🔍 Calling Microcks Job Applications API: %s", fullURL)
 
 	resp, err := http.Get(fullURL)

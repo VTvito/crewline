@@ -592,7 +592,7 @@ session.LastSearchResults = condensedEmployees
 - Costo risparmiato: ~$0.0041/query
 - Su 1000 chat/gg: **€123/mese risparmiati**
 
-**Test automation:** `test-context-condensation.ps1` verifica formato condensato (<500 token threshold).
+**Verifica:** il formato condensato è osservabile dai log di Flask (DEBUG), soglia di riferimento <500 token.
 
 ---
 
@@ -670,8 +670,7 @@ log.Printf("✅ After client-side filtering: %d employees match criteria", len(f
 - Costo saving: $0.04 → $0.009/query (**-77%**)
 - Combined con condensation: 20,000 → 492 token (**-97.5%**)
 
-**Test automation:** 
-- `test-fix-validation.ps1` - 5 scenari di filtering (100% PASS)
+**Scenari di filtering verificati:**
 - Test 1: Filter by Python → 44 → 10 ✅
 - Test 2: Filter disponibile=true → 44 → 0 ✅ (no mock data)
 - Test 3: Multi-filter → 44 → 0 ✅

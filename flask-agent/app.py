@@ -1,6 +1,9 @@
 import os
+import re
 import json
+import time
 import logging
+import requests
 from datetime import timedelta, date
 from flask import Flask, request, jsonify, send_from_directory, session, make_response
 from flask_cors import CORS
@@ -19,9 +22,16 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 
 app = Flask(__name__, static_folder="static")
-app.secret_key = os.getenv(
-    "FLASK_SECRET_KEY", "dev-secret-key-change-in-production"
-)  # For session management
+# Session cookies are signed with this key. A hardcoded default would let anyone
+# forge a valid session cookie, so require it to be configured explicitly and
+# fall back to a per-process random key (sessions reset on restart) otherwise.
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+if not app.secret_key:
+    logger.warning(
+        "⚠️  FLASK_SECRET_KEY not set — using a random per-process key. "
+        "Sessions will not persist across restarts; set FLASK_SECRET_KEY in production."
+    )
+    app.secret_key = os.urandom(32)
 
 # Configure session for same-origin access (localhost)
 # NOTE: SameSite='None' requires Secure=True (HTTPS), which doesn't work on localhost
@@ -48,18 +58,137 @@ CORS(
     expose_headers=["Set-Cookie"],
 )
 
-# Initialize the LLM client (provider-agnostic, OpenAI-compatible).
-# Leave OPENAI_BASE_URL unset to use the default OpenAI endpoint, or point it to
-# any OpenAI-compatible gateway (Azure OpenAI, a local server, etc.).
-client = OpenAI(
-    base_url=os.getenv("OPENAI_BASE_URL") or None,
-    # Fall back to a placeholder so the app can still boot and serve the UI/health
-    # endpoints when no key is configured; chat requests then surface a clear error
-    # instead of crashing the whole server at import time.
-    api_key=os.getenv("OPENAI_API_KEY") or "MISSING_API_KEY",
-)
+# ── LLM provider configuration ───────────────────────────────────────────────
+# Both providers are reached through the same OpenAI-compatible SDK:
+#   LLM_PROVIDER=openai      -> OpenAI, Azure OpenAI, or any compatible endpoint
+#   LLM_PROVIDER=openrouter  -> OpenRouter gateway (one key, many models)
+# The legacy OPENAI_* variables keep working as fallbacks.
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai").strip().lower()
 
-deployment_name = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+if LLM_PROVIDER == "openrouter":
+    _base_url = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+    _api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENAI_API_KEY") or "MISSING_API_KEY"
+    # Optional attribution headers OpenRouter uses for app rankings/analytics.
+    _default_headers = {
+        "HTTP-Referer": os.getenv("OPENROUTER_SITE_URL", "http://localhost:5000"),
+        "X-Title": os.getenv("OPENROUTER_APP_NAME", "SkillMatch HR Assistant"),
+    }
+    _default_model = os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini"
+    # OpenRouter model ids are namespaced "provider/model". This list is a
+    # sensible starting point; override with LLM_MODELS for your own selection.
+    _fallback_models = [
+        "openai/gpt-4o-mini",
+        "openai/gpt-4o",
+        "anthropic/claude-3.5-sonnet",
+        "google/gemini-2.0-flash-001",
+        "meta-llama/llama-3.3-70b-instruct",
+    ]
+else:
+    LLM_PROVIDER = "openai"
+    _base_url = os.getenv("OPENAI_BASE_URL") or None
+    _api_key = os.getenv("OPENAI_API_KEY") or "MISSING_API_KEY"
+    _default_headers = None
+    _default_model = os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
+    _fallback_models = ["gpt-4o-mini", "gpt-4o", "gpt-4-turbo"]
+
+# Initialize the OpenAI-compatible client. Fall back to a placeholder key so the
+# app can still boot and serve the UI/health endpoints when no key is configured;
+# chat requests then surface a clear error instead of crashing at import time.
+client = OpenAI(base_url=_base_url, api_key=_api_key, default_headers=_default_headers)
+
+# Models offered in the UI picker. Override with LLM_MODELS (comma-separated) to
+# expose exactly the models you want; otherwise the provider default list is used.
+# The configured default model is always present and listed first.
+_models_env = os.getenv("LLM_MODELS", "")
+AVAILABLE_MODELS = [m.strip() for m in _models_env.split(",") if m.strip()] or list(_fallback_models)
+if _default_model not in AVAILABLE_MODELS:
+    AVAILABLE_MODELS.insert(0, _default_model)
+
+DEFAULT_MODEL = _default_model
+# Backwards-compatible alias still referenced in a few log lines.
+deployment_name = DEFAULT_MODEL
+
+# Live catalog: on OpenRouter we can fetch the full model list from the gateway
+# and let the UI pick any of them. Enabled by default for OpenRouter unless the
+# user pinned a static list via LLM_MODELS or set OPENROUTER_LIVE_MODELS=false.
+def _flag(name, default):
+    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
+
+LIVE_MODELS = (
+    LLM_PROVIDER == "openrouter"
+    and not _models_env
+    and _flag("OPENROUTER_LIVE_MODELS", "true")
+)
+# Where to fetch the catalog from (OpenRouter; works without an API key).
+_CATALOG_URL = (os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/") + "/models")
+_CATALOG_TTL = int(os.getenv("MODEL_CATALOG_TTL", "3600"))  # seconds
+_catalog_cache = {"ts": 0.0, "models": []}
+
+logger.info(f"🧠 LLM provider: {LLM_PROVIDER} | default model: {DEFAULT_MODEL} | live catalog: {LIVE_MODELS}")
+if not LIVE_MODELS:
+    logger.info(f"🧠 Selectable models: {', '.join(AVAILABLE_MODELS)}")
+
+
+def fetch_live_models():
+    """Return the OpenRouter catalog as a list of {id, name, context_length,
+    prompt_price, completion_price}, cached for _CATALOG_TTL seconds.
+
+    Network/parse failures fall back to the last good cache, then to the static
+    AVAILABLE_MODELS, so the picker is never empty.
+    """
+    now = time.time()
+    if _catalog_cache["models"] and (now - _catalog_cache["ts"] < _CATALOG_TTL):
+        return _catalog_cache["models"]
+    try:
+        resp = requests.get(_CATALOG_URL, timeout=10, headers={"Accept": "application/json"})
+        resp.raise_for_status()
+        data = resp.json().get("data", [])
+        models = []
+        for m in data:
+            mid = m.get("id")
+            if not mid:
+                continue
+            pricing = m.get("pricing") or {}
+            models.append(
+                {
+                    "id": mid,
+                    "name": m.get("name") or mid,
+                    "context_length": m.get("context_length"),
+                    "prompt_price": pricing.get("prompt"),
+                    "completion_price": pricing.get("completion"),
+                }
+            )
+        models.sort(key=lambda x: x["id"])
+        if models:
+            _catalog_cache["models"] = models
+            _catalog_cache["ts"] = now
+            logger.info(f"🧠 Fetched {len(models)} models from OpenRouter catalog")
+    except Exception as e:
+        logger.warning(f"⚠️  Could not fetch OpenRouter catalog: {e}")
+    return _catalog_cache["models"]
+
+
+def resolve_model(requested):
+    """Return a valid model id: the requested one if allowed, else the default.
+
+    - Static mode (OpenAI or pinned LLM_MODELS): only AVAILABLE_MODELS are allowed.
+    - Live mode (OpenRouter catalog): any id present in the fetched catalog is
+      allowed; if the catalog couldn't be loaded we accept the id optimistically
+      (the provider rejects genuinely invalid ids, and that error is surfaced).
+
+    Either way an empty/unknown request falls back to DEFAULT_MODEL, so a client
+    can't bill an arbitrary expensive model that isn't on offer.
+    """
+    requested = (requested or "").strip()
+    if not requested:
+        return DEFAULT_MODEL
+    if requested in AVAILABLE_MODELS:
+        return requested
+    if LIVE_MODELS:
+        catalog_ids = {m["id"] for m in fetch_live_models()}
+        if not catalog_ids or requested in catalog_ids:
+            return requested
+    return DEFAULT_MODEL
 
 # Initialize MCP Client
 MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://localhost:8083")
@@ -166,22 +295,26 @@ def chat():
         if not user_message:
             return jsonify({"error": "Message is required"}), 400
 
+        # Resolve which model to use for this request (UI picker -> allow-list).
+        model_to_use = resolve_model(data.get("model"))
+        logger.info(f"🧠 Using model: {model_to_use} (provider: {LLM_PROVIDER})")
+
         # Sanitize broad "show everything" requests into more specific phrasing,
-        # which some providers' safety filters handle more reliably.
+        # which some providers' safety filters handle more reliably. Matching and
+        # replacement are case-insensitive so capitalized inputs ("Show All") are
+        # rewritten too (a plain str.replace on the original casing would miss them).
         sanitized_message = user_message
+        lowered = user_message.lower()
         if any(
-            phrase in user_message.lower()
-            for phrase in [
-                "show all",
-                "show me all",
-                "list all employees",
-            ]
+            phrase in lowered
+            for phrase in ("show all", "show me all", "list all employees")
         ):
-            sanitized_message = user_message.replace(
-                "show all", "list the available employees"
+            # Replace the longer phrase first so "show me all" is not left dangling.
+            sanitized_message = re.sub(
+                r"show me all", "list the available employees", sanitized_message, flags=re.IGNORECASE
             )
-            sanitized_message = sanitized_message.replace(
-                "show me all", "list the available employees"
+            sanitized_message = re.sub(
+                r"show all", "list the available employees", sanitized_message, flags=re.IGNORECASE
             )
             logger.debug("📝 Sanitized user message to avoid overly broad queries")
 
@@ -318,7 +451,7 @@ def chat():
         if not tools:
             # No tools available - just return AI response
             response = client.chat.completions.create(
-                model=deployment_name,
+                model=model_to_use,
                 messages=messages,
             )
             assistant_message = response.choices[0].message.content
@@ -345,7 +478,7 @@ def chat():
         try:
             logger.info(f"🤖 Calling LLM (first call - tool selection)...")
             response = client.chat.completions.create(
-                model=deployment_name,
+                model=model_to_use,
                 messages=messages,
                 tools=tools,
                 tool_choice="auto",
@@ -511,7 +644,7 @@ def chat():
                 f"🤖 Calling LLM (round {iteration + 1} - checking for more tool calls)..."
             )
             response = client.chat.completions.create(
-                model=deployment_name,
+                model=model_to_use,
                 messages=messages,
                 tools=tools,
                 tool_choice="auto",
@@ -532,12 +665,23 @@ def chat():
         # Final response: Extract the AI's answer from the last response
         logger.info(f"✅ LLM completed all tool calls")
 
-        assistant_message = response_message.content
+        # content is None when the model ends on a tool-call turn (e.g. the loop
+        # hit MAX_TOOL_CALL_ITERATIONS); coerce to a string so len()/history and
+        # the JSON response stay valid.
+        assistant_message = response_message.content or ""
+        if not assistant_message:
+            assistant_message = (
+                "I wasn't able to complete that request within the allowed number "
+                "of steps. Could you rephrase or narrow it down?"
+            )
         logger.debug(f"📝 Assistant response length: {len(assistant_message)} chars")
 
-        # Save conversation to history
+        # Save conversation to history, keeping only the most recent messages so the
+        # client-side session cookie does not grow unbounded (and silently break
+        # once it exceeds the ~4KB browser limit).
         conversation_history.append({"role": "user", "content": sanitized_message})
         conversation_history.append({"role": "assistant", "content": assistant_message})
+        conversation_history = conversation_history[-MAX_HISTORY_MESSAGES:]
         session["conversation_history"] = conversation_history
         logger.debug(
             f"💾 Saved exchange to history (now {len(conversation_history)} messages total)"
@@ -549,6 +693,8 @@ def chat():
             "function_calls": function_calls_made,
             "mcp_enabled": True,
             "session_id": mcp_session_id,
+            "model": model_to_use,
+            "provider": LLM_PROVIDER,
         }
         response = make_response(jsonify(response_data))
 
@@ -575,6 +721,31 @@ def chat():
             ),
             500,
         )
+
+
+@app.route("/models", methods=["GET"])
+def list_models():
+    """Expose the configured LLM provider, default model, and selectable models.
+
+    In live mode (OpenRouter) the full gateway catalog is returned (cached);
+    otherwise the static AVAILABLE_MODELS list is returned. Models are always a
+    list of objects so the frontend can render names/pricing uniformly.
+    """
+    if LIVE_MODELS:
+        catalog = fetch_live_models()
+        models = catalog or [{"id": m, "name": m} for m in AVAILABLE_MODELS]
+    else:
+        models = [{"id": m, "name": m} for m in AVAILABLE_MODELS]
+
+    return jsonify(
+        {
+            "provider": LLM_PROVIDER,
+            "default": DEFAULT_MODEL,
+            "live": LIVE_MODELS,
+            "count": len(models),
+            "models": models,
+        }
+    )
 
 
 @app.route("/mcp/status", methods=["GET"])
@@ -606,8 +777,16 @@ def mcp_status():
 
 @app.route("/mcp/context", methods=["GET"])
 def mcp_context():
-    """Get current MCP session context"""
-    context = mcp_client.get_session_context()
+    """Get the MCP context for THIS user's session.
+
+    Tool calls write context keyed by session['mcp_session_id'] (set per browser
+    session), so we must query that id — not the MCPClient's own internal uuid,
+    which no tool call ever uses.
+    """
+    user_session_id = session.get("mcp_session_id")
+    if not user_session_id:
+        return jsonify({"error": "No active session yet", "session_id": None}), 200
+    context = mcp_client.get_session_context_by_id(user_session_id)
     return jsonify(context)
 
 
@@ -642,6 +821,11 @@ if __name__ == "__main__":
         logger.warning("⚠️  WARNING: OPENAI_API_KEY not set!")
         logger.warning("Please create a .env file with your API key")
 
+    # Bind to localhost by default; only expose on all interfaces (0.0.0.0) when
+    # explicitly opted in via FLASK_HOST, since the signed session cookie would
+    # otherwise be reachable network-wide.
+    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = int(os.getenv("FLASK_PORT", "5000"))
     logger.info("🚀 Starting Flask server...")
-    logger.info("📍 Open http://localhost:5000 in your browser")
-    app.run(debug=False, host="0.0.0.0", port=5000)
+    logger.info(f"📍 Open http://{'localhost' if host == '127.0.0.1' else host}:{port} in your browser")
+    app.run(debug=False, host=host, port=port)

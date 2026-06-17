@@ -52,3 +52,5 @@ Thumbs.db
 *.so
 *.dylib
 *.json
+# Keep the project-scoped Claude Code MCP config tracked
+!.mcp.json

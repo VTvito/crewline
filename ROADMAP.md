@@ -109,7 +109,7 @@ Transform from research project → enterprise HR assistant platform with:
   - Expected improvement: -25% context tokens
 
 #### Deliverables
-- Tool parallelization working (measure with `test-context-condensation.ps1`)
+- Tool parallelization working
 - Caching layer functional
 - Compressed prompt (< 180 lines)
 - Response time metrics: < 300ms (down from 500ms)
@@ -451,9 +451,7 @@ Transform from research project → enterprise HR assistant platform with:
 ## 🔗 Related Documents
 
 - [DEVELOPMENT-GUIDE.md](./DEVELOPMENT-GUIDE.md) - How to implement features
-- [CHANGELOG.md](./CHANGELOG.md) - What's been done so far
-- [AUDIT-FINDINGS.md](./AUDIT-FINDINGS.md) - Code quality baseline
-- [.github/copilot-instructions.md](./.github/copilot-instructions.md) - Architecture & tools
+- [CLAUDE.md](./CLAUDE.md) - Architecture & tools
 
 ---
 

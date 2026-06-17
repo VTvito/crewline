@@ -16,9 +16,18 @@
                     <span class="brand-tag">AI HR Assistant</span>
                 </div>
             </div>
-            <button id="clear-button" class="clear-btn" title="Reset conversation">
-                🔄 New Conversation
-            </button>
+            <div class="header-controls">
+                <label class="model-picker" title="Search and choose the language model">
+                    <span class="model-picker-label">🧠 Model</span>
+                    <input id="model-select" class="model-select" list="model-options"
+                           placeholder="Loading…" autocomplete="off" spellcheck="false"
+                           aria-label="Language model" />
+                    <datalist id="model-options"></datalist>
+                </label>
+                <button id="clear-button" class="clear-btn" title="Reset conversation">
+                    🔄 New Conversation
+                </button>
+            </div>
         </div>
     </div>
 
