@@ -81,7 +81,10 @@ Example 1: User says "mostra dipendenti per la 1a gara"
 
 ## 📊 Token Budget: Abbiamo Spazio?
 
-the LLM GPT-4 ha un limite di **128K tokens** (circa 96.000 parole).
+Il modello è **selezionabile a runtime** dal picker della UI (provider `openai`
+o `openrouter` — vedi `docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md`). La finestra di
+contesto dipende quindi dal modello scelto; i numeri sotto usano come riferimento
+un modello GPT-4-class da **128K tokens** (circa 96.000 parole).
 
 **Il nostro utilizzo attuale:**
 

@@ -9,15 +9,16 @@
 
 ### 📖 Documentation
 - `README.md` - Quick start guide and overview
-- `DEVELOPMENT-GUIDE.md` - Contributor workflow
-- `ROADMAP.md` - Possible future directions
-- `STRUCTURE.md` - This file
+- `CLAUDE.md` - Architecture, tools & conventions (Claude Code guidance)
 - `LICENSE` - MIT license
 
 ---
 
 ## 📚 `/docs` folder
 
+- **`DEVELOPMENT-GUIDE.md`** — Contributor workflow.
+- **`ROADMAP.md`** — Possible future directions.
+- **`STRUCTURE.md`** — This file (project layout).
 - **`ARCHITETTURA-MEMORIE-E-FLUSSO.md`** ⭐ — Deep dive (in Italian) on session
   management, data flow, and performance optimizations.
 - **`SYSTEM-PROMPT-EXPLAINED.md`** — Prompt-engineering notes: candidate ranking rules,

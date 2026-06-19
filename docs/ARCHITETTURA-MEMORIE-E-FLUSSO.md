@@ -2,9 +2,10 @@
 
 ## Indice
 1. [Sistema Dual-Memory: Cookie vs MCP Context](#sistema-dual-memory)
-2. [Round-Trip delle Chiamate](#round-trip-delle-chiamate)
-3. [Costruzione Incrementale del Prompt](#costruzione-incrementale-del-prompt)
-4. [Ottimizzazioni e Performance](#ottimizzazioni-e-performance)
+2. [Provider LLM e Selezione del Modello](#provider-llm-e-selezione-del-modello)
+3. [Round-Trip delle Chiamate](#round-trip-delle-chiamate)
+4. [Costruzione Incrementale del Prompt](#costruzione-incrementale-del-prompt)
+5. [Ottimizzazioni e Performance](#ottimizzazioni-e-performance)
 
 ---
 
@@ -149,7 +150,48 @@ MCP:    Sa che "prima" = GARA-001 (risoluzione ordinale)
 
 ---
 
+## Provider LLM e Selezione del Modello
+
+Il client LLM è **OpenAI-compatible** e supporta due provider, scelti tramite
+`LLM_PROVIDER` in `flask-agent/.env`. Entrambi passano dallo stesso SDK `openai`:
+`app.py` inizializza un unico `client = OpenAI(base_url=..., api_key=...,
+default_headers=...)`.
+
+| Provider | `LLM_PROVIDER` | Endpoint | Chiave |
+|----------|----------------|----------|--------|
+| OpenAI / Azure / endpoint compatibile | `openai` | default OpenAI, oppure `OPENAI_BASE_URL` | `OPENAI_API_KEY` |
+| OpenRouter (gateway multi-modello) | `openrouter` | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` |
+
+### Selezione del modello a runtime
+
+Il modello **non è fisso**: la UI espone un picker e `POST /chat` accetta un
+campo `model` opzionale; `GET /models` restituisce l'elenco selezionabile. La
+validazione avviene in `resolve_model()` (`app.py`):
+
+- **Modalità statica** — OpenAI, oppure quando `LLM_MODELS` è valorizzato: le
+  richieste sono ristrette a `AVAILABLE_MODELS`.
+- **Modalità live** (default su OpenRouter): `fetch_live_models()` scarica
+  l'intero catalogo da OpenRouter, in cache per `MODEL_CATALOG_TTL` secondi
+  (default 3600); qualunque id nel catalogo è ammesso. Disattivabile con
+  `OPENROUTER_LIVE_MODELS=false`.
+
+In entrambi i casi un id sconosciuto o vuoto ricade su `DEFAULT_MODEL`, così un
+client non può fatturare un modello che non è stato messo a disposizione.
+
+> Nota di lettura: nei diagrammi di flusso seguenti il box **"LLM PROVIDER
+> (modello selezionato)"** rappresenta il modello scelto a runtime (OpenAI o
+> OpenRouter), non un provider fisso. Stime di costo/latenza e i riferimenti a
+> caching/roadmap usano come esempio un modello GPT-4-class OpenAI; con altri
+> modelli o provider i valori cambiano.
+
+---
+
 ## Round-Trip delle Chiamate
+
+> **Transport:** l'agent Flask parla col server Go via **HTTP JSON** — non con il
+> protocollo MCP raw né stdio/JSON-RPC. Le route sono `GET /list_tools` (scoperta),
+> `POST /execute_tool` con body `{"tool", "params"}` (esecuzione) e
+> `GET /context` (sessione); vedi `flask-agent/mcp_client.py` e `CLAUDE.md`.
 
 ### Flusso Completo: User Message → Response
 
@@ -180,7 +222,7 @@ MCP:    Sa che "prima" = GARA-001 (risoluzione ordinale)
                  │
                  ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ 3. AZURE OPENAI (the configured model) - PRIMA CHIAMATA                 │
+│ 3. LLM PROVIDER (modello selezionato) - PRIMA CHIAMATA      │
 │                                                              │
 │    Input: 4,923 token (4,573 system + 350 history)         │
 │    Model decide: "Devo chiamare analyze_skill_gap"         │
@@ -197,20 +239,20 @@ MCP:    Sa che "prima" = GARA-001 (risoluzione ordinale)
 │ 4. MCP CLIENT (mcp_client.py)                               │
 │                                                              │
 │ ┌──────────────────────────────────────────────────────┐   │
-│ │ A. Parse tool_calls da OpenAI response               │   │
+│ │ A. Parse tool_calls da risposta del modello          │   │
 │ │    for call in tool_calls:                           │   │
-│ │        send_to_mcp_server(call.name, call.args)      │   │
+│ │        mcp_client.execute_tool(call.name, call.args) │   │
 │ └──────────────────────────────────────────────────────┘   │
 └────────────────┬────────────────────────────────────────────┘
-                 │ JSON-RPC 2.0
+                 │ HTTP POST /execute_tool (JSON)
                  ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ 5. MCP SERVER (mcp_hr_server.go:8083)                       │
 │                                                              │
 │ ┌──────────────────────────────────────────────────────┐   │
-│ │ A. Riceve tool call via stdio                        │   │
-│ │    {"method": "tools/call",                          │   │
-│ │     "params": {"name": "analyze_skill_gap", ...}}    │   │
+│ │ A. Handler HTTP POST /execute_tool (JSON, non raw MCP)│   │
+│ │    {"tool": "analyze_skill_gap",                     │   │
+│ │     "params": {"session_id": "...", ...}}            │   │
 │ └──────────────────────────────────────────────────────┘   │
 │                                                              │
 │ ┌──────────────────────────────────────────────────────┐   │
@@ -239,11 +281,11 @@ MCP:    Sa che "prima" = GARA-001 (risoluzione ordinale)
 │ └──────────────────────────────────────────────────────┘   │
 │                                                              │
 │ ┌──────────────────────────────────────────────────────┐   │
-│ │ F. Ritorna risultati                                 │   │
-│ │    {"content": [{                                    │   │
-│ │      "type": "text",                                 │   │
-│ │      "text": "Trovati 5 candidati:\n1. Mario..."     │   │
-│ │    }]}                                               │   │
+│ │ F. Ritorna risultati (JSON HTTP)                     │   │
+│ │    {"success": true,                                │   │
+│ │     "result": {                                     │   │
+│ │       "text": "Trovati 5 candidati:\n1. Mario..."   │   │
+│ │    }}                                                │   │
 │ └──────────────────────────────────────────────────────┘   │
 │                                                              │
 │ │    TIMING TOTALE MCP (IMPLEMENTAZIONE ATTUALE):             │
@@ -258,7 +300,7 @@ MCP:    Sa che "prima" = GARA-001 (risoluzione ordinale)
 │    ├─ Esecuzione parallela: ~250ms (il più lento)          │
 │    └─ SAVING POTENZIALE: 555ms (-69%) per round-trip       │
 └────────────────┬────────────────────────────────────────────┘
-                 │ JSON-RPC response
+                 │ HTTP 200 OK (JSON: {success, result, error})
                  ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ 6. FLASK AGENT - Costruisce Prompt Incrementale            │
@@ -287,7 +329,7 @@ MCP:    Sa che "prima" = GARA-001 (risoluzione ordinale)
                  │
                  ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ 7. AZURE OPENAI (the configured model) - SECONDA CHIAMATA               │
+│ 7. LLM PROVIDER (modello selezionato) - SECONDA CHIAMATA    │
 │                                                              │
 │    Input: 6,158 token                                       │
 │    - System prompt + context: 5,023 tok                     │
@@ -704,7 +746,7 @@ for msg in conversation_history[-MAX_HISTORY_MESSAGES:]:  # Slicing!
 - Sliding window: ogni nuovo messaggio shifta la finestra
 
 **Beneficio REALE:**
-- ✅ Previene context overflow (128K limite the configured model)
+- ✅ Previene context overflow (~128K su un modello GPT-4-class; varia col modello selezionato)
 - ✅ Cap token consumption: max ~3,500 tok history (invece di crescita illimitata)
 - ✅ Migliora performance su conversazioni lunghe (>10 turn)
 
@@ -736,7 +778,10 @@ messages = [
   - Chiamate successive (5min): 4,573 tok × $0.0000002 = $0.00092 (-90%)
   - Risparmio: $0.00823/conversazione = $8.23/1000 chat
 
-**Nota:** the configured model NON supporta prompt caching (al momento). Da monitorare roadmap OpenAI.
+**Nota:** la disponibilità del prompt caching dipende dal modello selezionato.
+Es. i GPT-4-class OpenAI non lo espongono via questa API, mentre instradando su
+modelli Anthropic (es. via OpenRouter) il caching è disponibile. Da valutare in
+base al provider/modello scelto a runtime.
 
 ---
 

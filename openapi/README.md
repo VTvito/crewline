@@ -1,6 +1,6 @@
 # HR APIs - Gare, Dipendenti, Formazione, Recruiting
 
-4 API OpenAPI per sistema HR. Vedi [README principale](../../README.md) per architettura completa.
+4 API OpenAPI per sistema HR. Vedi [README principale](../README.md) per architettura completa.
 
 ## API Disponibili
 
@@ -17,7 +17,7 @@
 
 ```powershell
 # Import automatico (dalla root)
-.\reimport-apis.ps1
+.\reimport-apis-clean.ps1
 
 # Test manuale
 curl "http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare" -H "X-Scenario: success"

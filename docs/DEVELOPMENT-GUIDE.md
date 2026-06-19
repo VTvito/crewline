@@ -141,12 +141,12 @@ git push
 ## 🎨 Modifying System Prompt
 
 ### Where It Lives
-**File**: `flask-agent/SYSTEM_PROMPT.md` (258 lines, 9 examples)
+**File**: `flask-agent/SYSTEM_PROMPT.md` (404 lines, 9 examples)
 
 ### How to Modify
 
 1. **Edit the prompt** in `flask-agent/SYSTEM_PROMPT.md`
-   - Keep it concise (< 300 lines)
+   - Keep it concise (< 450 lines)
    - Use clear examples
    - Document edge cases
 

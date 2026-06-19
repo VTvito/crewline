@@ -191,8 +191,9 @@ docs/          # Technical documentation
 - **[docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md](docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md)** — Deep dive
   (Italian) on architecture, session management, and design decisions.
 - **[docs/SYSTEM-PROMPT-EXPLAINED.md](docs/SYSTEM-PROMPT-EXPLAINED.md)** — System-prompt analysis.
-- **[DEVELOPMENT-GUIDE.md](DEVELOPMENT-GUIDE.md)** — Contributor workflow.
-- **[STRUCTURE.md](STRUCTURE.md)** — Project layout.
+- **[docs/DEVELOPMENT-GUIDE.md](docs/DEVELOPMENT-GUIDE.md)** — Contributor workflow.
+- **[docs/ROADMAP.md](docs/ROADMAP.md)** — Possible future directions.
+- **[docs/STRUCTURE.md](docs/STRUCTURE.md)** — Project layout.
 
 ---
 

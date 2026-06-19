@@ -153,8 +153,8 @@ try {
         $tools = Invoke-RestMethod -Uri "http://localhost:8083/list_tools" -Method Get -TimeoutSec 3 -ErrorAction SilentlyContinue
         $toolCount = $tools.tools.Count
         
-        if ($toolCount -lt 6) {
-            Write-Host "   ⚠️  Only $toolCount tools loaded (expected 6)" -ForegroundColor Yellow
+        if ($toolCount -lt 10) {
+            Write-Host "   ⚠️  Only $toolCount tools loaded (expected 10)" -ForegroundColor Yellow
         } else {
             Write-Host "   ✅ All $toolCount tools loaded" -ForegroundColor Green
         }

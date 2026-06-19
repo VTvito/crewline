@@ -1,11 +1,8 @@
 # Python
-venv
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
 .Python
-env/
 build/
 develop-eggs/
 dist/
@@ -24,13 +21,18 @@ wheels/
 
 # Virtual environments
 venv/
-ENV/
+.venv/
 env/
+ENV/
 
 # Environment variables
 .env
 *.env
 !.env.example
+
+# Backups / temp
+*.bak
+*.tmp
 
 # IDE
 .vscode/
@@ -51,6 +53,3 @@ Thumbs.db
 *.dll
 *.so
 *.dylib
-*.json
-# Keep the project-scoped Claude Code MCP config tracked
-!.mcp.json
