@@ -23,7 +23,7 @@ go run . hrserver  # Porta 8083 (default)
 6. **`list_all_tenders`** - Lista tutte le gare pianificate
 7. **`list_incomplete_tenders`** - Filtra gare con gap (coperto=false)
 
-### Job Positions Management (NEW - Nov 7, 2025)
+### Job Positions Management
 8. **`list_job_positions`** - Lista posizioni lavorative aperte (filtri: stato, urgenza)
 9. **`get_job_position_details`** - Dettagli completi job position per ID (es. JP-2025-042)
 10. **`list_job_applications`** - Candidature ricevute per job position (con match score)

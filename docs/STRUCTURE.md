@@ -7,6 +7,14 @@
 - `stop-demo.ps1` - Stop all services gracefully
 - `reimport-apis-clean.ps1` - Re-import the OpenAPI specs into Microcks after updates
 
+### 🐳 Stack
+- `docker-compose.yml` - One-command full stack (Microcks + importer + MCP + Flask)
+
+### 🧪 Tests
+- `tests/` - App-level PowerShell smoke/behavior tests (run against `:5000`)
+- `openapi/tests/` - Spec-level tests (`.http` + `Test-ApiHR.ps1`) against Microcks
+- `tools/ui-eval/` - Playwright UI check + README screenshot capture
+
 ### 📖 Documentation
 - `README.md` - Quick start guide and overview
 - `CLAUDE.md` - Architecture, tools & conventions (Claude Code guidance)
@@ -40,19 +48,27 @@ flask-agent/          # Python Flask AI agent (orchestrator + web UI)
 ├── data/              # SQLite chat DB (gitignored, created at runtime)
 └── static/            # Frontend (HTML/CSS/JS — incl. i18n.js)
 
+├── Dockerfile         # Flask agent container image
+
 mcp-server/           # Go MCP server (business logic / tools)
 ├── main.go           # Server entry point
-└── mcp_hr_server.go  # Tool implementations (10 HR tools)
+├── mcp_hr_server.go  # Tool implementations (10 HR tools)
+└── Dockerfile        # MCP server container image
 
 microcks/             # Mock API infrastructure
-├── docker-compose.yml
+├── docker-compose.yml  # Standalone Microcks (also started by the root compose)
 └── README.md
 
 openapi/              # API specifications (4 mock HR APIs)
-├── hr-employees.yaml   # HR Employees API
+├── hr-employees.yaml     # HR Employees API
 ├── training-catalog.yaml # Training Catalog API
-├── tender-planning.yaml # Tender Planning API
-└── job-positions.yaml       # Job Positions API
+├── tender-planning.yaml  # Tender Planning API
+├── job-positions.yaml    # Job Positions API
+└── tests/                # Spec-level tests (.http + Test-ApiHR.ps1)
+
+tests/                # App-level PowerShell smoke/behavior tests
+tools/ui-eval/        # Playwright UI check + README screenshot capture
+docker-compose.yml    # One-command full stack
 ```
 
 ---
@@ -60,19 +76,15 @@ openapi/              # API specifications (4 mock HR APIs)
 ## 🎯 Development workflow
 
 ```bash
-# 1. Start services
-.\start-demo.ps1
+# Option A — full stack in Docker (cross-platform)
+docker compose up --build      # rebuilds and restarts everything
+docker compose down            # stop
 
-# 2. Make changes (edit mcp-server/mcp_hr_server.go or flask-agent/app.py)
-
-# 3. Rebuild
-cd mcp-server && go build ./...
-# and/or
-cd flask-agent && pip install -r requirements.txt
-
-# 4. Restart services
-.\stop-demo.ps1
-.\start-demo.ps1
+# Option B — local processes (Windows / PowerShell)
+.\start-demo.ps1               # 1. start services
+# 2. edit mcp-server/mcp_hr_server.go or flask-agent/app.py
+cd mcp-server && go build ./... # 3. rebuild Go  (and/or pip install for Python)
+.\stop-demo.ps1; .\start-demo.ps1   # 4. restart
 ```
 
 ---

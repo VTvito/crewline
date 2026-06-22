@@ -71,27 +71,16 @@ Dettagli in `flask-agent/.env.example`.
    generato dal primo messaggio; eventuale auto-compaction.
 8. **Risposta**: JSON con testo, tool usati e `conversation_id`.
 
-## Costi: persistenza ≠ finestra di contesto
+## Costi: persistenza ≠ finestra di contesto (in breve)
 
-Il costo per messaggio = token inviati al modello = system prompt + indice
-contesto MCP + **finestra recente** + messaggio corrente + schema tool. **Non**
-dipende da quanto è salvato su disco.
+Il costo per messaggio = token inviati al modello (system prompt + indice contesto
+MCP + **finestra recente** + messaggio corrente + schema tool); **non** dipende da
+quanto è salvato su disco. La finestra è limitata da `MAX_HISTORY_MESSAGES` e la
+**compaction** (oltre `COMPACT_THRESHOLD`, o `/compact`) riassume i turni più vecchi,
+così i token per turno restano piatti.
 
-- La finestra è limitata da `MAX_HISTORY_MESSAGES`: anche su conversazioni
-  lunghissime al modello vanno solo gli ultimi N messaggi.
-- **Compaction**: oltre `COMPACT_THRESHOLD` (default 30) i messaggi più vecchi
-  vengono riassunti in un `summary` incrementale (anteposto al prompt) al posto
-  dei turni grezzi. Trigger automatico o comando `/compact`. Così la memoria si
-  estende ma i token per turno restano piatti (visibile nei log:
-  `📤 Sending N messages … summary=yes`).
-
-## Ottimizzazioni di costo già in atto (lato server Go)
-
-- **Filtering client-side**: il dispatcher Microcks per i dipendenti ignora i
-  query param, quindi il server Go filtra in locale (skill/disponibilità/ruolo)
-  invece di passare al modello tutti i 44 dipendenti.
-- **Condensazione del contesto**: in sessione si salvano solo i campi essenziali
-  (nome, ruolo, id, top skill), non gli oggetti API completi.
+> Trattazione completa di context-window, compaction e ottimizzazioni di costo
+> (filtering client-side, condensazione del contesto): **[STACK-EVALUATION.md §4](STACK-EVALUATION.md)**.
 
 ## Riferimenti nel codice
 

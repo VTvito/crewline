@@ -6,8 +6,8 @@ per architettura e convenzioni vedi [CLAUDE.md](../CLAUDE.md).
 ## Prima di iniziare
 
 1. Leggi `CLAUDE.md` (architettura, tool, convenzioni, gotcha).
-2. Avvia lo stack (`./start-demo.ps1`) e verifica la baseline con
-   `./test-full-flow.ps1` e `./test-context-retention.ps1`.
+2. Avvia lo stack (`./start-demo.ps1` o `docker compose up --build`) e verifica la
+   baseline con `tests/test-full-flow.ps1` e `tests/test-context-retention.ps1`.
 
 ## Aggiungere un tool MCP
 
@@ -30,7 +30,7 @@ serve modificarlo.
 Vive in `flask-agent/SYSTEM_PROMPT.it.md` e `SYSTEM_PROMPT.en.md` (uno per
 lingua). **Modifica entrambi** tenendoli in sync; dettagli in
 [SYSTEM-PROMPT-EXPLAINED.md](SYSTEM-PROMPT-EXPLAINED.md). Dopo, rigira
-`./test-full-flow.ps1`.
+`tests/test-full-flow.ps1`.
 
 ## Cronologia chat e conversazioni
 
@@ -43,9 +43,10 @@ la compaction. Vedi [ARCHITETTURA-MEMORIE-E-FLUSSO.md](ARCHITETTURA-MEMORIE-E-FL
 
 | Test | Scopo |
 |------|-------|
-| `test-full-flow.ps1` | flusso chat + tool end-to-end |
-| `test-context-retention.ps1` | conversazioni multi-turno |
-| `test-ui-behavior.ps1` | comportamenti UI |
+| `tests/test-full-flow.ps1` | flusso chat + tool end-to-end |
+| `tests/test-context-retention.ps1` | conversazioni multi-turno |
+| `tests/test-ui-behavior.ps1` | comportamenti UI |
+| `tools/ui-eval/eval.mjs` | check UI (Playwright) + screenshot |
 
 Se falliscono: verifica che i servizi rispondano
 (`/health` su 5000/8083, `/api/health` su 8080), guarda i log, poi

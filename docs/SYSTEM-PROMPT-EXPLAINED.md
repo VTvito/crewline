@@ -63,7 +63,7 @@ Meno token in uscita = risposte più rapide e meno costose, a parità di contenu
 
 - Aggiungi un esempio quando un errore si ripete o aggiungi un tool MCP; evita
   esempi per edge case rari (aumentano la confusione).
-- Dopo una modifica, rigira `test-full-flow.ps1` e controlla nei log che la
+- Dopo una modifica, rigira `tests/test-full-flow.ps1` e controlla nei log che la
   dimensione del prompt resti ragionevole.
 
 ## Nota: storage vs API mock

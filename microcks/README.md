@@ -6,12 +6,18 @@ Microcks è una piattaforma open-source per il mocking di API REST/SOAP/GraphQL.
 
 ## 🚀 Avvio
 
+Standalone (solo Microcks):
+
 ```powershell
 cd microcks
 docker-compose up -d
 ```
 
 **UI Microcks**: http://localhost:8080
+
+> In alternativa, `docker compose up` dalla **root** del repo avvia l'intero stack
+> e importa i 4 spec automaticamente (servizio one-shot `microcks-importer`) — non
+> serve lanciare `reimport-apis-clean.ps1` a mano.
 
 ## 📦 API Mock Disponibili
 

@@ -72,11 +72,18 @@ stack (Microcks + a one-shot spec importer + MCP server + Flask) with only Docke
 installed; service-to-service URLs are injected via compose env. See
 `docker-compose.yml` and the per-service `Dockerfile`s.
 
+> Deeper dives live in `docs/`: [STACK-EVALUATION.md](docs/STACK-EVALUATION.md)
+> (per-component verdict, context/cost trade-offs), [ARCHITETTURA-MEMORIE-E-FLUSSO.md](docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md)
+> (the two memories + `/chat` flow), [STRUCTURE.md](docs/STRUCTURE.md) (file layout),
+> [DEVELOPMENT-GUIDE.md](docs/DEVELOPMENT-GUIDE.md) (how to extend it).
+
 ## Key files
 
 - `flask-agent/app.py` — Flask routes, the multi-tool LLM loop (`/chat`), the
   conversation REST routes, and compaction. The tool-call loop is capped by
-  `MAX_TOOL_CALL_ITERATIONS`.
+  `MAX_TOOL_CALL_ITERATIONS`. Other routes: `/health`, `/models`, `/model_health`,
+  `/mcp/status`, `/mcp/context`, `/conversations*`, and `/clear` (legacy reset,
+  superseded by `POST /conversations`).
 - `flask-agent/chat_store.py` — SQLite persistence for conversations/messages
   (durable chat history). `init_db()` runs at import; helpers do CRUD + the
   compaction summary fields. DB path via `CHAT_DB_PATH` (default `data/chat.db`).
@@ -146,17 +153,18 @@ that file for `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MODELS`, `OPENROUTER_*`,
   turns into a running summary; auto-compaction triggers past `COMPACT_THRESHOLD`.
 - **`response_message.content` can be `None`** when the model ends on a tool call
   (e.g. hitting the iteration cap). Coerce before `len()`/storing.
-- **`response_message.content` can be `None`** when the model ends on a tool call
-  (e.g. hitting the iteration cap). Coerce before `len()`/storing.
 - Italian appears in code/comments/docs (`gara` = tender, `competenza` = skill,
   `candidature` = applications). Match the surrounding language when editing.
 
 ## Tests
 
-PowerShell-based smoke/behavior tests live at the repo root and in
-`openapi/tests/`:
+PowerShell-based smoke/behavior tests live in `tests/` (app-level, against
+`:5000`) and in `openapi/tests/` (spec-level, against Microcks):
 
-- `test-full-flow.ps1`, `test-context-retention.ps1`, `test-ui-behavior.ps1`
+- `tests/test-full-flow.ps1`, `tests/test-context-retention.ps1`,
+  `tests/test-ui-behavior.ps1` — drive the running stack via `/chat`. See
+  `tests/README.md`.
+- `tools/ui-eval/eval.mjs` — Playwright UI check + README screenshot capture.
 - `openapi/tests/*.http` and `openapi/tests/Test-ApiHR.ps1` — exercise the mock
   APIs directly against Microcks.
 

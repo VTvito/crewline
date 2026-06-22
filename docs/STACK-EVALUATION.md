@@ -33,8 +33,8 @@ di sessione** (gare/dipendenti/progetti recenti). Il client LLM è **OpenAI-comp
 | **Go MCP server** (`mcp_hr_server.go`) | ✅ Giustificato | Solo stdlib `net/http`, nessun SDK MCP esterno → single binary, deploy semplice. Sessioni protette da `sync.RWMutex`, eviction TTL. |
 | **Microcks** | ⚠️ Pesante ma utile | Vedi §3. |
 | **Frontend** (`static/`) | ✅ Ottimo | Vanilla JS, nessun build step, i18n e model-picker fatti a mano, accessibile (aria-*). |
-| **Orchestrazione** (`*.ps1`) | ⚠️ Solo Windows | Script PowerShell con health-check; non cross-platform; finestre separate fragili. |
-| **Maturità produzione** | ❌ Lacune | No CI, no Dockerfile per Flask/Go, test solo `.ps1` ad-hoc, immagine Microcks su tag `latest`. |
+| **Orchestrazione** | ✅ Migliorata | `docker compose up --build` cross-platform (Microcks + importer + MCP + Flask). Gli script `.ps1` con health-check restano per il dev locale su Windows. |
+| **Maturità produzione** | ⚠️ Lacune residue | Dockerfile per servizio + compose unico ora presenti; restano da fare: CI, test solo `.ps1` ad-hoc, immagine Microcks su tag `latest`. |
 
 ### Punti di forza
 - **Disaccoppiamento netto** dei tre livelli; i tool sono scopribili dinamicamente,
@@ -48,7 +48,8 @@ di sessione** (gare/dipendenti/progetti recenti). Il client LLM è **OpenAI-comp
 - **`FLASK_SECRET_KEY` opzionale**: se non impostata, chiave random per-processo →
   i cookie di sessione si invalidano a ogni restart (`app.py` avvisa nel log).
 - **Nessuna autenticazione**: l'identità è un cookie per-browser (vedi §4).
-- **Produzione**: mancano CI, immagini Docker dell'app, versionamento di Microcks.
+- **Produzione**: mancano CI e il **versionamento di Microcks** (immagine ancora su
+  tag `latest`). Le immagini Docker dell'app e il compose unico sono invece presenti.
 
 ## 3. Cos'è Microcks (e serve davvero?)
 
@@ -59,8 +60,9 @@ stesse YAML*. Non esiste un database HR reale: i dati di esempio vivono nelle sp
 
 **Come gira**: un singolo container `quay.io/microcks/microcks-uber:latest` su
 `:8080`, con Keycloak/Mongo/async **disattivati** (`microcks/docker-compose.yml`).
-Le spec si caricano con POST multipart a `/api/artifact/upload`
-(`reimport-apis-clean.ps1`), non in automatico all'avvio.
+Le spec si caricano con POST multipart a `/api/artifact/upload`: in automatico via
+il servizio one-shot `microcks-importer` (root `docker-compose.yml`), oppure a mano
+con `reimport-apis-clean.ps1` quando si usa lo stack locale.
 
 **Cosa dà in più** rispetto a un mock banale: validazione di conformità alla spec,
 dispatch per scenario via header `X-Scenario`, e una **UI** su `:8080` con gli
@@ -123,19 +125,19 @@ Per ricordare *oltre* la finestra senza far crescere i token in modo lineare:
 
 > Il **RAG semantico** sui messaggi passati è stato valutato e **rinviato**: utile solo
 > su conversazioni molto lunghe o ricerca cross-conversazione; per ora la compaction
-> copre il bisogno. Design pronto in `docs/` (piano) per quando servirà.
+> copre il bisogno.
 
 ## 5. Raccomandazioni prioritizzate
 
 1. **(Fatto)** Cronologia chat persistente multi-conversazione + compaction.
-2. **Sicurezza/identità**: aggiungere autenticazione prima di qualunque deploy
+2. **(Fatto)** Dockerfile per servizio + `docker-compose` unico cross-platform.
+3. **Sicurezza/identità**: aggiungere autenticazione prima di qualunque deploy
    multi-utente (oggi l'identità è un cookie non autenticato).
-3. **Produzione**: pinnare la versione di Microcks; aggiungere Dockerfile per Flask/Go
-   e un `docker-compose` unico; impostare sempre `FLASK_SECRET_KEY`.
-4. **Robustezza Go**: aggiungere un cap di dimensione alla mappa sessioni (oltre al TTL).
-5. **CI**: una pipeline minima (`go build/vet`, `py_compile`/lint, smoke test) per
+4. **Produzione**: **pinnare la versione di Microcks** (oggi `latest`) e impostare
+   sempre `FLASK_SECRET_KEY`.
+5. **Robustezza Go**: aggiungere un cap di dimensione alla mappa sessioni (oltre al TTL).
+6. **CI**: una pipeline minima (`go build/vet`, `py_compile`/lint, smoke test) per
    prevenire regressioni.
-6. **Cross-platform** (opzionale): equivalenti Bash/Python degli script `.ps1`.
 
 ## 6. Riferimenti rapidi nel codice
 
