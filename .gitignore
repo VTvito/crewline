@@ -40,6 +40,7 @@ ENV/
 *.swp
 *.swo
 *~
+*.code-workspace
 
 # OS
 .DS_Store
@@ -47,6 +48,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Test run artifacts
+test-context-retention-results.json
 
 # Chat history store (SQLite, runtime data)
 flask-agent/data/

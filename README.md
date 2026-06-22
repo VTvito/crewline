@@ -217,7 +217,8 @@ AI:   [Azure/AWS courses with dates, costs, duration]
 flask-agent/        # AI orchestrator (Python) — app.py, mcp_client.py, chat_store.py, SYSTEM_PROMPT.{it,en}.md, static/, Dockerfile
 mcp-server/         # Business-logic server (Go) — main.go, mcp_hr_server.go (10 HR tools), Dockerfile
 microcks/           # Mock API server (standalone docker-compose.yml)
-openapi/            # API specifications (4 mock HR APIs)
+openapi/            # API specifications (4 mock HR APIs) + spec-level tests/
+tests/              # App-level PowerShell smoke/behavior tests (against :5000)
 tools/ui-eval/      # Playwright UI quality check + README screenshot capture
 docs/               # Technical documentation + screenshots/
 docker-compose.yml  # One-command full stack (Microcks + importer + MCP + Flask)

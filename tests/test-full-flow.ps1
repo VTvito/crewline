@@ -5,6 +5,9 @@ Full test: Get all future gares and show candidates
 
 $baseUrl = "http://localhost:5000"
 
+# Shared session so the two turns share cookie-based context (simulates a browser).
+$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+
 Write-Host "🧪 Full Integration Test: Future Gares + Best Employees" -ForegroundColor Cyan
 Write-Host "========================================================`n" -ForegroundColor Cyan
 
@@ -12,6 +15,7 @@ Write-Host "========================================================`n" -Foregro
 Write-Host "📝 QUERY 1: Get all future gares with gaps" -ForegroundColor Yellow
 $body = @{
     message = "Mostrami tutte le gare future con qualche gap aperto"
+    lang    = "it"
 } | ConvertTo-Json
 
 try {
@@ -19,11 +23,13 @@ try {
         -Method Post `
         -ContentType "application/json" `
         -Body $body `
+        -WebSession $session `
         -Timeout 30 `
         -ErrorAction Stop
     
     $result = $response.Content | ConvertFrom-Json
-    Write-Host "✅ Got $(($result.response | Select-String -Pattern "GARA-" | Measure-Object).Count) gares" -ForegroundColor Green
+    $gareCount = ($result.response | Select-String -Pattern "TENDER-" -AllMatches).Matches.Count
+    Write-Host "✅ Got $gareCount gare references" -ForegroundColor Green
 } catch {
     Write-Host "❌ Error: $_" -ForegroundColor Red
     exit 1
@@ -35,6 +41,7 @@ Start-Sleep -Seconds 2
 Write-Host "`n📝 QUERY 2: Get best employees for gaps" -ForegroundColor Yellow
 $body = @{
     message = "Mostrami i dipendenti migliori che potrebbero coprire la posizione ed i gap"
+    lang    = "it"
 } | ConvertTo-Json
 
 try {
@@ -42,6 +49,7 @@ try {
         -Method Post `
         -ContentType "application/json" `
         -Body $body `
+        -WebSession $session `
         -Timeout 30 `
         -ErrorAction Stop
     
