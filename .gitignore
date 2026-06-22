@@ -48,6 +48,14 @@ Thumbs.db
 # Logs
 *.log
 
+# Chat history store (SQLite, runtime data)
+flask-agent/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
 # Go binaries
 *.exe
 *.dll

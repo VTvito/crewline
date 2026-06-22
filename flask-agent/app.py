@@ -4,12 +4,14 @@ import json
 import time
 import logging
 import requests
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta, date
-from flask import Flask, request, jsonify, send_from_directory, session, make_response
+from flask import Flask, request, jsonify, send_from_directory, session, make_response, g
 from flask_cors import CORS
 from openai import OpenAI
 from dotenv import load_dotenv
 from mcp_client import MCPClient
+import chat_store
 import uuid
 
 # Configure logging
@@ -33,6 +35,10 @@ if not app.secret_key:
     )
     app.secret_key = os.urandom(32)
 
+# Serve static assets without long-lived caching so UI changes (app.js, style.css,
+# index.html) reach the browser on a normal reload instead of being served stale.
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
+
 # Configure session for same-origin access (localhost)
 # NOTE: SameSite='None' requires Secure=True (HTTPS), which doesn't work on localhost
 # Using 'Lax' allows cookies on same-origin requests (which is our case)
@@ -45,9 +51,152 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=1)  # 1 hour session 
 # Application constants
 MAX_TOOL_CALL_ITERATIONS = 10  # Prevent infinite loops in multi-tool scenarios
 OPENAI_REQUEST_TIMEOUT = 30  # Seconds - typical LLM response time
-MAX_HISTORY_MESSAGES = (
-    20  # Keep last N messages (10 user+assistant pairs) to stay under token limits
-)
+# Size of the recent-history window actually SENT to the LLM each turn. The full
+# history is persisted in SQLite (chat_store); this only bounds the per-message
+# token cost, so a long conversation never inflates the cost of the next reply.
+MAX_HISTORY_MESSAGES = int(os.getenv("MAX_HISTORY_MESSAGES", "20"))
+# When the number of not-yet-summarized messages exceeds this, a compaction pass
+# folds the older ones into a running summary (keeping the last MAX_HISTORY_MESSAGES
+# verbatim). Set to 0 to disable automatic compaction.
+COMPACT_THRESHOLD = int(os.getenv("COMPACT_THRESHOLD", "30"))
+
+# Durable per-browser identity. The app has no login, so conversations are scoped
+# to this cookie. Unlike the signed session cookie (1h, reset on restart without
+# FLASK_SECRET_KEY), this one is long-lived so past chats remain reachable.
+# NOTE: with no auth, anyone who sets this cookie value can read those chats — fine
+# for a localhost demo, but add real auth before any multi-user deployment.
+CLIENT_ID_COOKIE = "hr_client_id"
+CLIENT_ID_MAX_AGE = 60 * 60 * 24 * 365  # 1 year
+
+# ── Language / localization ──────────────────────────────────────────────────
+# The UI sends a `lang` field with each request; it drives both the assistant's
+# reply language (which SYSTEM_PROMPT.<lang>.md is loaded) and the language of the
+# server-side user-facing messages below. Italian is the default; APP_DEFAULT_LANG
+# overrides the server fallback used when a request omits or sends an unknown lang.
+SUPPORTED_LANGS = ("it", "en")
+DEFAULT_LANG = os.getenv("APP_DEFAULT_LANG", "it").strip().lower()
+if DEFAULT_LANG not in SUPPORTED_LANGS:
+    DEFAULT_LANG = "it"
+
+# User-facing strings returned by the API, per language. Prompt-engineering text
+# injected into the system prompt (ordinal/employee reference hints) stays English
+# on purpose — it steers the model, it is not shown to the user.
+MESSAGES = {
+    "it": {
+        "message_required": "Il messaggio è obbligatorio",
+        "connection_error": (
+            "❌ **Errore di connessione al provider LLM**\n\n"
+            "Possibili cause:\n"
+            "1. **Nessuna connessione a internet** - Controlla la rete\n"
+            "2. **Chiave API mancante o non valida** - Controlla la configurazione nel file .env\n"
+            "3. **Firewall/Proxy che blocca il provider** - Controlla le impostazioni di rete\n\n"
+            "💡 **Suggerimento**: verifica credenziali e connessione, poi riprova.\n\n"
+            "Dettagli tecnici: {error_type}"
+        ),
+        "auth_error": (
+            "❌ **Errore di autenticazione**\n\n"
+            "Il provider LLM ha rifiutato la chiave API. Controlla `OPENAI_API_KEY` nel file "
+            "`.env` (e `OPENAI_BASE_URL` se usi un endpoint personalizzato), poi riavvia l'app."
+        ),
+        "timeout_error": (
+            "La richiesta ha impiegato troppo tempo. Il provider LLM potrebbe essere sovraccarico. "
+            "Riprova tra qualche secondo o semplifica la domanda."
+        ),
+        "content_filter": (
+            "Spiacente, la richiesta è stata bloccata dalla policy sui contenuti del provider. "
+            "Prova a riformularla. Puoi anche usare comandi più specifici come 'trova dipendenti "
+            "con competenze AWS' invece di 'mostra tutti i dipendenti'."
+        ),
+        "max_iterations": (
+            "Non sono riuscito a completare la richiesta entro il numero di passaggi consentito. "
+            "Puoi riformularla o restringerla?"
+        ),
+        "model_overloaded": (
+            "Il modello selezionato è momentaneamente sovraccarico o non disponibile. "
+            "Prova di nuovo tra poco oppure scegli un altro modello (cerca un pallino verde 🟢 nel selettore)."
+        ),
+        "clear_success": "Conversazione azzerata. Inizia una nuova chat!",
+        "summary_heading": "Riassunto della conversazione precedente",
+        "compact_done": "🗜️ Conversazione compattata: {count} messaggi più vecchi riassunti. La memoria è preservata ma i token inviati restano contenuti.",
+        "compact_nothing": "Non c'è ancora abbastanza cronologia da compattare.",
+        "compact_error": "Non è stato possibile compattare la conversazione in questo momento.",
+        "conv_default_title": "Nuova conversazione",
+        "conv_not_found": "Conversazione non trovata",
+    },
+    "en": {
+        "message_required": "Message is required",
+        "connection_error": (
+            "❌ **Connection error to the LLM provider**\n\n"
+            "Possible causes:\n"
+            "1. **No internet connection** - Check your network\n"
+            "2. **Invalid or missing API key** - Check your .env configuration\n"
+            "3. **Firewall/Proxy blocking the provider** - Check your network settings\n\n"
+            "💡 **Tip**: Verify your credentials and connection, then try again.\n\n"
+            "Technical details: {error_type}"
+        ),
+        "auth_error": (
+            "❌ **Authentication error**\n\n"
+            "The LLM provider rejected the API key. Check `OPENAI_API_KEY` in your "
+            "`.env` (and `OPENAI_BASE_URL` if you use a custom endpoint), then "
+            "restart the app."
+        ),
+        "timeout_error": (
+            "The request took too long. The LLM provider may be overloaded. "
+            "Try again in a few seconds or simplify your question."
+        ),
+        "content_filter": (
+            "Sorry, the request was blocked by the provider's content policy. Try rephrasing it. "
+            "You can also use more specific commands like 'find employees with AWS skills' instead "
+            "of 'show all employees'."
+        ),
+        "max_iterations": (
+            "I wasn't able to complete that request within the allowed number "
+            "of steps. Could you rephrase or narrow it down?"
+        ),
+        "model_overloaded": (
+            "The selected model is momentarily overloaded or unavailable. "
+            "Try again shortly or pick another model (look for a green dot 🟢 in the picker)."
+        ),
+        "clear_success": "Conversation reset. Start a new one!",
+        "summary_heading": "Summary of the earlier conversation",
+        "compact_done": "🗜️ Conversation compacted: {count} older messages summarized. Memory is preserved while the tokens sent stay small.",
+        "compact_nothing": "There isn't enough history to compact yet.",
+        "compact_error": "Couldn't compact the conversation right now.",
+        "conv_default_title": "New conversation",
+        "conv_not_found": "Conversation not found",
+    },
+}
+
+# Minimal inline prompt used only if no SYSTEM_PROMPT.<lang>.md file is found.
+SYSTEM_PROMPT_FALLBACK = {
+    "it": "Sei un assistente HR AI. Rispondi in modo conciso e utile in italiano.",
+    "en": "You are an HR AI assistant. Answer concisely and helpfully in English.",
+}
+
+
+def resolve_lang(requested):
+    """Return a supported language code, falling back to DEFAULT_LANG."""
+    requested = (requested or "").strip().lower()
+    return requested if requested in SUPPORTED_LANGS else DEFAULT_LANG
+
+
+def load_system_prompt(lang):
+    """Load SYSTEM_PROMPT.<lang>.md, falling back to English then a minimal inline
+    prompt, so a missing/renamed file never breaks /chat."""
+    here = os.path.dirname(__file__)
+    for fname in (f"SYSTEM_PROMPT.{lang}.md", "SYSTEM_PROMPT.en.md"):
+        path = os.path.join(here, fname)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                logger.debug(f"📄 Loaded system prompt from {path}")
+                return f.read()
+        except FileNotFoundError:
+            continue
+        except Exception as e:
+            logger.error(f"⚠️  ERROR loading system prompt {path}: {e}")
+            break
+    logger.warning("⚠️  WARNING: no SYSTEM_PROMPT.<lang>.md found, using inline fallback")
+    return SYSTEM_PROMPT_FALLBACK.get(lang, SYSTEM_PROMPT_FALLBACK[DEFAULT_LANG])
 
 # CORS must specify origins explicitly when using credentials (can't use wildcard *)
 CORS(
@@ -57,6 +206,46 @@ CORS(
     allow_headers=["Content-Type"],
     expose_headers=["Set-Cookie"],
 )
+
+
+# ── Durable client identity ──────────────────────────────────────────────────
+# Resolve a stable client_id from a long-lived cookie on every request, minting
+# one (set on the way out) when absent. Conversations in the chat store are scoped
+# to this id, so past chats survive session-cookie expiry and server restarts.
+@app.before_request
+def _ensure_client_id():
+    cid = request.cookies.get(CLIENT_ID_COOKIE)
+    if not cid:
+        cid = str(uuid.uuid4())
+        g.set_client_cookie = cid  # signal after_request to persist it
+    g.client_id = cid
+
+
+@app.after_request
+def _persist_client_id(response):
+    cid = getattr(g, "set_client_cookie", None)
+    if cid:
+        response.set_cookie(
+            CLIENT_ID_COOKIE,
+            cid,
+            max_age=CLIENT_ID_MAX_AGE,
+            httponly=True,
+            samesite="Lax",
+            secure=False,  # localhost is HTTP; set True behind HTTPS in production
+        )
+    return response
+
+
+def _owned_conversation(conv_id):
+    """Return the conversation dict iff it exists AND belongs to the current
+    client_id; otherwise None. Prevents one browser from reading another's chats
+    by guessing ids."""
+    if not conv_id:
+        return None
+    conv = chat_store.get_conversation(conv_id)
+    if conv and conv.get("client_id") == g.client_id:
+        return conv
+    return None
 
 # ── LLM provider configuration ───────────────────────────────────────────────
 # Both providers are reached through the same OpenAI-compatible SDK:
@@ -190,6 +379,96 @@ def resolve_model(requested):
             return requested
     return DEFAULT_MODEL
 
+# ── Model availability semaphore (OpenRouter live uptime + observed outcomes) ─
+# Free OpenRouter models are frequently overloaded; the picker shows a green/
+# amber/red dot for free models so users avoid unreachable ones. Two signals are
+# combined, per model id, in a short-lived cache:
+#   • live:     OpenRouter's per-model /endpoints API (status + uptime_last_5m)
+#   • observed: the outcome of this app's own /chat calls (an overload/timeout
+#               flips a model red instantly — the live uptime alone can read
+#               "green" while the free pool is actually rate-limited).
+_OPENROUTER_BASE = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
+_MODEL_HEALTH_TTL = int(os.getenv("MODEL_HEALTH_TTL", "120"))  # seconds
+_health_cache = {}  # id -> {state, uptime, latency, reason, ts, observed}
+
+
+def _classify_uptime(up):
+    if up >= 99:
+        return "ok"
+    if up >= 90:
+        return "degraded"
+    return "down"
+
+
+def _fetch_model_health(model_id):
+    """Query OpenRouter's per-model endpoints API and derive a single health
+    state from the best non-deranked provider endpoint. Never raises — failures
+    return an 'unknown' state so the picker degrades gracefully."""
+    base = model_id.split(":", 1)[0]  # strip variant suffix (e.g. ":free")
+    url = f"{_OPENROUTER_BASE}/models/{base}/endpoints"
+    headers = {"Accept": "application/json"}
+    if _api_key and _api_key != "MISSING_API_KEY":
+        headers["Authorization"] = f"Bearer {_api_key}"  # raises rate limits
+    try:
+        resp = requests.get(url, timeout=8, headers=headers)
+        resp.raise_for_status()
+        payload = resp.json().get("data") or {}
+        endpoints = payload.get("endpoints") or []
+        if not endpoints:
+            return {"state": "unknown", "uptime": None, "latency": None, "reason": "no endpoint data"}
+        # status >= 0 means the provider endpoint is not deranked/disabled.
+        healthy = [e for e in endpoints if (e.get("status") or 0) >= 0]
+        if not healthy:
+            return {"state": "down", "uptime": None, "latency": None, "reason": "all providers degraded"}
+
+        def _up(e):
+            v = e.get("uptime_last_5m")
+            if v is None:
+                v = e.get("uptime_last_30m")
+            return v if isinstance(v, (int, float)) else 0.0
+
+        best = max(healthy, key=_up)
+        up = round(_up(best), 1)
+        return {"state": _classify_uptime(up), "uptime": up,
+                "latency": best.get("latency_last_30m"), "reason": f"uptime {up}%"}
+    except Exception as e:
+        logger.debug(f"model health fetch failed for {model_id}: {e}")
+        return {"state": "unknown", "uptime": None, "latency": None, "reason": "fetch error"}
+
+
+def _record_observed_health(model_id, state, reason):
+    """Record the outcome of a real /chat call; takes precedence over the live
+    fetch until its TTL expires."""
+    _health_cache[model_id] = {"state": state, "uptime": None, "latency": None,
+                               "reason": reason, "ts": time.time(), "observed": True}
+
+
+def get_model_health(ids):
+    """Return {id: {state, uptime, latency, reason}} for the given ids, using the
+    TTL cache and fetching only the stale/missing ones (in parallel)."""
+    now = time.time()
+    out, to_fetch = {}, []
+    for mid in ids:
+        c = _health_cache.get(mid)
+        if c and (now - c["ts"] < _MODEL_HEALTH_TTL):
+            out[mid] = {k: c.get(k) for k in ("state", "uptime", "latency", "reason")}
+        else:
+            to_fetch.append(mid)
+    if to_fetch:
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            results = list(ex.map(_fetch_model_health, to_fetch))
+        for mid, res in zip(to_fetch, results):
+            res["ts"] = now
+            res["observed"] = False
+            _health_cache[mid] = res
+            out[mid] = {k: res.get(k) for k in ("state", "uptime", "latency", "reason")}
+    return out
+
+
+# Initialize the persistent chat store (SQLite). Done at import time so it's ready
+# under `python app.py` and any WSGI server alike.
+chat_store.init_db()
+
 # Initialize MCP Client
 MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://localhost:8083")
 mcp_client = MCPClient(MCP_SERVER_URL)
@@ -257,47 +536,164 @@ def test_session():
     )
 
 
+# ── Persistence & compaction helpers ─────────────────────────────────────────
+def _make_title(text, limit=60):
+    """Derive a short conversation title from the first user message."""
+    t = " ".join((text or "").split())
+    return (t[:limit] + "…") if len(t) > limit else (t or "—")
+
+
+def _persist_exchange(conversation_id, conv, user_message, assistant_message, model, lang):
+    """Append the user+assistant turn to the durable store, set the title from the
+    first user message, remember the model/lang used, and auto-compact if long."""
+    first = chat_store.get_message_count(conversation_id) == 0
+    chat_store.append_message(conversation_id, "user", user_message)
+    chat_store.append_message(conversation_id, "assistant", assistant_message)
+    if first and not (conv or {}).get("title"):
+        chat_store.rename_conversation(conversation_id, _make_title(user_message))
+    chat_store.set_conversation_meta(conversation_id, model=model, lang=lang)
+    maybe_autocompact(conversation_id, model, lang)
+
+
+def _summarize(prev_summary, folded_msgs, model, lang):
+    """Ask the LLM for an updated running summary of the folded messages (plus the
+    prior summary). Returns the summary text, or None on failure so the caller can
+    leave the existing summary untouched."""
+    parts = []
+    if prev_summary:
+        parts.append(f"[{MESSAGES[lang]['summary_heading']}]\n{prev_summary}\n")
+    for m in folded_msgs:
+        who = ("Utente" if lang == "it" else "User") if m["role"] == "user" \
+            else ("Assistente" if lang == "it" else "Assistant")
+        parts.append(f"{who}: {m['content']}")
+    convo = "\n".join(parts)
+    sys = (
+        "Sei un compressore di conversazioni. Produci un riassunto conciso ma completo "
+        "della conversazione tra un utente HR e un assistente AI. Conserva i fatti "
+        "chiave: nomi dei dipendenti, gare/tender citati, progetti definiti, decisioni "
+        "e numeri. Scrivi in italiano. Niente preamboli: restituisci solo il riassunto."
+        if lang == "it" else
+        "You compress conversations. Produce a concise but complete summary of the "
+        "conversation between an HR user and an AI assistant. Preserve key facts: "
+        "employee names, tenders mentioned, defined projects, decisions and numbers. "
+        "Write in English. No preamble: return only the summary."
+    )
+    try:
+        resp = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": sys},
+                {"role": "user", "content": convo},
+            ],
+            timeout=OPENAI_REQUEST_TIMEOUT,
+        )
+        return (resp.choices[0].message.content or "").strip() or None
+    except Exception as e:
+        logger.warning(f"⚠️  Compaction summarization failed: {e}")
+        return None
+
+
+def compact_conversation(conversation_id, model, lang, conv=None, force=False):
+    """Fold older messages into the conversation's running summary, keeping the most
+    recent ones verbatim. Returns the number of messages folded (0 if none)."""
+    conv = conv or chat_store.get_conversation(conversation_id)
+    if not conv:
+        return 0
+    after = conv.get("summary_upto") or 0
+    # Manual /compact keeps a shorter live tail so it visibly helps even on a short
+    # chat; auto-compaction keeps the full recent window.
+    keep = min(MAX_HISTORY_MESSAGES, 4) if force else MAX_HISTORY_MESSAGES
+    folded, new_upto = chat_store.get_messages_for_compaction(
+        conversation_id, keep, after_id=after
+    )
+    if not folded:
+        return 0
+    summary = _summarize(conv.get("summary") or "", folded, model, lang)
+    if not summary:
+        return 0
+    chat_store.set_summary(conversation_id, summary, new_upto)
+    logger.info(
+        f"🗜️  Compacted {len(folded)} messages in {conversation_id} (summary_upto={new_upto})"
+    )
+    return len(folded)
+
+
+def maybe_autocompact(conversation_id, model, lang):
+    """Compact only when the count of not-yet-summarized messages exceeds
+    COMPACT_THRESHOLD; otherwise a cheap no-op (no LLM call)."""
+    if COMPACT_THRESHOLD <= 0:
+        return
+    conv = chat_store.get_conversation(conversation_id)
+    if not conv:
+        return
+    after = conv.get("summary_upto") or 0
+    if chat_store.get_message_count(conversation_id, after_id=after) > COMPACT_THRESHOLD:
+        try:
+            compact_conversation(conversation_id, model, lang, conv=conv)
+        except Exception as e:
+            logger.warning(f"⚠️  Auto-compaction failed: {e}")
+
+
 @app.route("/chat", methods=["POST"])
 def chat():
     """Handle chat requests with MCP-based function calling"""
     try:
-        # Debug: Log incoming cookies
-        cookies = request.cookies
-        logger.debug(f"🍪 Received cookies: {list(cookies.keys())}")
+        logger.debug(f"🍪 Received cookies: {list(request.cookies.keys())}")
 
-        # Mark session as permanent (required for cookie persistence)
-        session.permanent = True
-
-        # Get or create persistent session_id for this user
-        if "mcp_session_id" not in session:
-            session["mcp_session_id"] = str(uuid.uuid4())
-            logger.debug(f"🆔 Created new MCP session: {session['mcp_session_id']}")
-            logger.debug(f"   Session object before save: {dict(session)}")
-        else:
-            logger.debug(f"🔄 Using existing MCP session: {session['mcp_session_id']}")
-            logger.debug(f"   Session object: {dict(session)}")
-
-        mcp_session_id = session["mcp_session_id"]
-
-        # Initialize conversation history in Flask session
-        if "conversation_history" not in session:
-            session["conversation_history"] = []
-            logger.debug(f"💬 Created new conversation history")
-
-        conversation_history = session["conversation_history"]
-        logger.debug(
-            f"💬 Conversation has {len(conversation_history)} previous messages"
-        )
-
-        data = request.json
+        data = request.json or {}
         user_message = data.get("message", "")
 
+        # Resolve the UI language for this request (drives prompt + error strings).
+        lang = resolve_lang(data.get("lang"))
+        msg = MESSAGES[lang]
+
         if not user_message:
-            return jsonify({"error": "Message is required"}), 400
+            return jsonify({"error": msg["message_required"]}), 400
 
         # Resolve which model to use for this request (UI picker -> allow-list).
         model_to_use = resolve_model(data.get("model"))
-        logger.info(f"🧠 Using model: {model_to_use} (provider: {LLM_PROVIDER})")
+
+        # Resolve the conversation: reuse the one the client sent (if this client
+        # owns it), otherwise start a fresh one. The conversation id doubles as the
+        # MCP session id, so reopening a chat reuses its server-side tool context.
+        conv = _owned_conversation(data.get("conversation_id"))
+        if conv is None:
+            conversation_id = chat_store.create_conversation(
+                g.client_id, model=model_to_use, lang=lang
+            )
+            conv = chat_store.get_conversation(conversation_id)
+            logger.debug(f"💬 Created new conversation {conversation_id}")
+        else:
+            conversation_id = conv["id"]
+            logger.debug(f"🔄 Using conversation {conversation_id}")
+        mcp_session_id = conversation_id
+
+        logger.info(f"🧠 Using model: {model_to_use} (provider: {LLM_PROVIDER}, lang: {lang})")
+
+        # Slash command: '/compact' folds older history into a running summary so a
+        # long chat keeps its memory without growing the per-turn token cost.
+        if user_message.strip().lower() == "/compact":
+            try:
+                n = compact_conversation(
+                    conversation_id, model_to_use, lang, conv=conv, force=True
+                )
+            except Exception as e:
+                logger.warning(f"⚠️  Manual compaction failed: {e}")
+                n = -1
+            text = (
+                msg["compact_done"].format(count=n) if n > 0
+                else msg["compact_nothing"] if n == 0
+                else msg["compact_error"]
+            )
+            return jsonify(
+                {
+                    "response": text,
+                    "function_calls": [],
+                    "mcp_enabled": True,
+                    "conversation_id": conversation_id,
+                    "compacted": max(n, 0),
+                }
+            )
 
         # Sanitize broad "show everything" requests into more specific phrasing,
         # which some providers' safety filters handle more reliably. Matching and
@@ -418,35 +814,43 @@ def chat():
             context_parts
         )  # O(n) join instead of O(n²) concatenation
 
-        # Load system prompt from file
-        system_prompt_file = os.path.join(os.path.dirname(__file__), "SYSTEM_PROMPT.md")
-        try:
-            with open(system_prompt_file, "r", encoding="utf-8") as f:
-                system_prompt_base = f.read()
-            logger.debug(f"📄 Loaded system prompt from {system_prompt_file}")
-        except FileNotFoundError:
-            logger.warning(f"⚠️  WARNING: SYSTEM_PROMPT.md not found, using fallback")
-            system_prompt_base = "You are an HR AI assistant. Answer concisely and helpfully in English."
-        except Exception as e:
-            logger.error(f"⚠️  ERROR loading system prompt: {e}")
-            system_prompt_base = "You are an HR AI assistant. Answer concisely and helpfully in English."
+        # Load the language-specific system prompt (SYSTEM_PROMPT.<lang>.md).
+        system_prompt_base = load_system_prompt(lang)
 
         # Build messages array with context-aware system prompt.
         # Inject today's date dynamically so the assistant has temporal awareness.
-        today_str = date.today().strftime("%B %d, %Y")
+        # Use a locale-neutral numeric format so English month names don't leak
+        # into a non-English prompt.
+        today_str = date.today().strftime("%d/%m/%Y")
         date_context = f"\n\n📅 CURRENT DATE: Today is {today_str}."
-        system_prompt = f"""{system_prompt_base}{date_context}{context_info}"""
 
-        # Build messages with conversation history
+        # If this conversation was compacted, fold the running summary into the
+        # system prompt. This is the key cost lever: older turns are represented by
+        # a short summary instead of being resent verbatim.
+        summary_upto = conv.get("summary_upto") or 0
+        summary_info = (
+            f"\n\n## {msg['summary_heading']}\n{conv['summary']}"
+            if conv.get("summary")
+            else ""
+        )
+        system_prompt = f"{system_prompt_base}{date_context}{context_info}{summary_info}"
+
+        # Build messages: system prompt, then ONLY the recent window loaded from the
+        # persistent store. Everything older lives in SQLite (and, once compacted, in
+        # the summary above), so the per-turn token cost stays bounded no matter how
+        # long the full conversation grows.
         messages = [{"role": "system", "content": system_prompt}]
-
-        # Add conversation history (last N messages to stay within token limits)
-        # MCP context (last_queried_tenders, last_search_results) is SEPARATE and UNLIMITED
-        for msg in conversation_history[-MAX_HISTORY_MESSAGES:]:
-            messages.append(msg)
+        recent = chat_store.get_recent_messages(
+            conversation_id, MAX_HISTORY_MESSAGES, after_id=summary_upto
+        )
+        messages.extend(recent)
 
         # Add current user message
         messages.append({"role": "user", "content": sanitized_message})
+        logger.info(
+            f"📤 Sending {len(messages)} messages to LLM "
+            f"(recent={len(recent)}, summary={'yes' if summary_info else 'no'})"
+        )
 
         if not tools:
             # No tools available - just return AI response
@@ -454,23 +858,17 @@ def chat():
                 model=model_to_use,
                 messages=messages,
             )
-            assistant_message = response.choices[0].message.content
+            assistant_message = response.choices[0].message.content or ""
 
-            # Save conversation to history
-            conversation_history.append({"role": "user", "content": sanitized_message})
-            conversation_history.append(
-                {"role": "assistant", "content": assistant_message}
-            )
-            session["conversation_history"] = conversation_history
-            logger.debug(
-                f"💾 Saved exchange to history (no tools, now {len(conversation_history)} messages)"
-            )
+            # Persist the exchange to the durable store (full history lives here).
+            _persist_exchange(conversation_id, conv, sanitized_message, assistant_message, model_to_use, lang)
 
             return jsonify(
                 {
                     "response": assistant_message,
                     "function_calls": [],
                     "mcp_enabled": False,
+                    "conversation_id": conversation_id,
                 }
             )
 
@@ -503,13 +901,7 @@ def chat():
                 return (
                     jsonify(
                         {
-                            "response": "❌ **Connection error to the LLM provider**\n\n"
-                            "Possible causes:\n"
-                            "1. **No internet connection** - Check your network\n"
-                            "2. **Invalid or missing API key** - Check your .env configuration\n"
-                            "3. **Firewall/Proxy blocking the provider** - Check your network settings\n\n"
-                            "💡 **Tip**: Verify your credentials and connection, then try again.\n\n"
-                            f"Technical details: {error_type}",
+                            "response": msg["connection_error"].format(error_type=error_type),
                             "function_calls": [],
                             "mcp_enabled": True,
                             "connection_error": True,
@@ -529,10 +921,7 @@ def chat():
                 return (
                     jsonify(
                         {
-                            "response": "❌ **Authentication error**\n\n"
-                            "The LLM provider rejected the API key. Check `OPENAI_API_KEY` in your "
-                            "`.env` (and `OPENAI_BASE_URL` if you use a custom endpoint), then "
-                            "restart the app.",
+                            "response": msg["auth_error"],
                             "function_calls": [],
                             "mcp_enabled": True,
                             "auth_error": True,
@@ -543,16 +932,48 @@ def chat():
 
             if "timeout" in error_str.lower() or "timed out" in error_str.lower():
                 logger.warning("⏱️  LLM provider timeout - request took too long")
+                # A timeout is a strong "this model is slow/overloaded" signal:
+                # flag it red in the picker so the user can switch away.
+                _record_observed_health(model_to_use, "down", "timeout")
                 return (
                     jsonify(
                         {
-                            "response": "The request took too long. The LLM provider may be overloaded. Try again in a few seconds or simplify your question.",
+                            "response": msg["timeout_error"],
                             "function_calls": [],
                             "mcp_enabled": True,
                             "timeout_error": True,
                         }
                     ),
                     504,
+                )
+
+            # Rate limit / overloaded / temporarily unavailable (common on free
+            # OpenRouter models). Flag the model red in the picker and surface a
+            # clear, localized message instead of a generic 500.
+            _low = error_str.lower()
+            if (
+                "rate limit" in _low
+                or "rate_limit" in _low
+                or "ratelimit" in _low
+                or "overloaded" in _low
+                or "temporarily" in _low
+                or "Error code: 429" in error_str
+                or "Error code: 502" in error_str
+                or "Error code: 503" in error_str
+                or "RateLimitError" in error_type
+            ):
+                logger.warning("🚦 LLM provider overloaded/rate-limited for model %s", model_to_use)
+                _record_observed_health(model_to_use, "down", "errore recente")
+                return (
+                    jsonify(
+                        {
+                            "response": msg["model_overloaded"],
+                            "function_calls": [],
+                            "mcp_enabled": True,
+                            "model_overloaded": True,
+                        }
+                    ),
+                    503,
                 )
 
             if (
@@ -562,7 +983,7 @@ def chat():
                 logger.warning("⚠️  Content filter triggered (possible false positive)")
                 return jsonify(
                     {
-                        "response": "Sorry, the request was blocked by the provider's content policy. Try rephrasing it. You can also use more specific commands like 'find employees with AWS skills' instead of 'show all employees'.",
+                        "response": msg["content_filter"],
                         "function_calls": [],
                         "mcp_enabled": True,
                         "content_filter_warning": True,
@@ -665,43 +1086,33 @@ def chat():
         # Final response: Extract the AI's answer from the last response
         logger.info(f"✅ LLM completed all tool calls")
 
+        # The model answered successfully → reflect it as healthy in the picker.
+        if LLM_PROVIDER == "openrouter":
+            _record_observed_health(model_to_use, "ok", "risposta recente OK")
+
         # content is None when the model ends on a tool-call turn (e.g. the loop
         # hit MAX_TOOL_CALL_ITERATIONS); coerce to a string so len()/history and
         # the JSON response stay valid.
         assistant_message = response_message.content or ""
         if not assistant_message:
-            assistant_message = (
-                "I wasn't able to complete that request within the allowed number "
-                "of steps. Could you rephrase or narrow it down?"
-            )
+            assistant_message = msg["max_iterations"]
         logger.debug(f"📝 Assistant response length: {len(assistant_message)} chars")
 
-        # Save conversation to history, keeping only the most recent messages so the
-        # client-side session cookie does not grow unbounded (and silently break
-        # once it exceeds the ~4KB browser limit).
-        conversation_history.append({"role": "user", "content": sanitized_message})
-        conversation_history.append({"role": "assistant", "content": assistant_message})
-        conversation_history = conversation_history[-MAX_HISTORY_MESSAGES:]
-        session["conversation_history"] = conversation_history
-        logger.debug(
-            f"💾 Saved exchange to history (now {len(conversation_history)} messages total)"
-        )
+        # Persist the full exchange to the durable store, then auto-compact if the
+        # conversation has grown past the threshold (keeps token cost flat).
+        _persist_exchange(conversation_id, conv, sanitized_message, assistant_message, model_to_use, lang)
 
-        # Create response with make_response to ensure session cookie is set
+        # Create response with make_response to ensure cookies are set
         response_data = {
             "response": assistant_message,
             "function_calls": function_calls_made,
             "mcp_enabled": True,
             "session_id": mcp_session_id,
+            "conversation_id": conversation_id,
             "model": model_to_use,
             "provider": LLM_PROVIDER,
         }
         response = make_response(jsonify(response_data))
-
-        # Debug: Verify session was saved
-        logger.debug(
-            f"🔒 Session state at response time: mcp_session_id={session.get('mcp_session_id')}, history_len={len(session.get('conversation_history', []))}"
-        )
 
         return response
 
@@ -748,6 +1159,21 @@ def list_models():
     )
 
 
+@app.route("/model_health", methods=["POST"])
+def model_health():
+    """Return availability {id: {state, uptime, latency, reason}} for the given
+    model ids. The picker calls this lazily for the *free* models it shows.
+
+    State source is OpenRouter-specific (live uptime + observed /chat outcomes),
+    so for any other provider every id is reported as 'unknown'.
+    """
+    ids = (request.get_json(silent=True) or {}).get("ids", []) or []
+    ids = [str(i) for i in ids if i][:60]  # cap to avoid abuse
+    if LLM_PROVIDER != "openrouter":
+        return jsonify({mid: {"state": "unknown", "reason": "provider non OpenRouter"} for mid in ids})
+    return jsonify(get_model_health(ids))
+
+
 @app.route("/mcp/status", methods=["GET"])
 def mcp_status():
     """Get MCP server status and available tools"""
@@ -777,42 +1203,100 @@ def mcp_status():
 
 @app.route("/mcp/context", methods=["GET"])
 def mcp_context():
-    """Get the MCP context for THIS user's session.
+    """Get the MCP tool-context for a conversation.
 
-    Tool calls write context keyed by session['mcp_session_id'] (set per browser
-    session), so we must query that id — not the MCPClient's own internal uuid,
-    which no tool call ever uses.
+    Tool calls write context keyed by the conversation id (which doubles as the MCP
+    session id), so pass ?conversation_id=...; only the current client's own
+    conversations are accepted.
     """
-    user_session_id = session.get("mcp_session_id")
-    if not user_session_id:
-        return jsonify({"error": "No active session yet", "session_id": None}), 200
-    context = mcp_client.get_session_context_by_id(user_session_id)
+    conv = _owned_conversation(request.args.get("conversation_id"))
+    if not conv:
+        return jsonify({"error": "No such conversation", "conversation_id": None}), 200
+    context = mcp_client.get_session_context_by_id(conv["id"])
     return jsonify(context)
+
+
+# ── Persistent multi-conversation history ────────────────────────────────────
+@app.route("/conversations", methods=["GET"])
+def conversations_list():
+    """List the current client's conversations, most recently updated first."""
+    return jsonify({"conversations": chat_store.list_conversations(g.client_id)})
+
+
+@app.route("/conversations", methods=["POST"])
+def conversations_create():
+    """Create a new empty conversation owned by the current client."""
+    data = request.get_json(silent=True) or {}
+    lang = resolve_lang(data.get("lang"))
+    model = resolve_model(data.get("model"))
+    conv_id = chat_store.create_conversation(g.client_id, model=model, lang=lang)
+    logger.info(f"🆕 Created conversation {conv_id} for client {g.client_id[:8]}…")
+    return jsonify({"id": conv_id, "title": None, "message_count": 0}), 201
+
+
+@app.route("/conversations/<conv_id>/messages", methods=["GET"])
+def conversations_messages(conv_id):
+    """Return all messages of a conversation, to repopulate the chat UI."""
+    conv = _owned_conversation(conv_id)
+    if not conv:
+        return jsonify({"error": MESSAGES[DEFAULT_LANG]["conv_not_found"]}), 404
+    return jsonify(
+        {
+            "id": conv_id,
+            "title": conv.get("title"),
+            "model": conv.get("model"),
+            "lang": conv.get("lang"),
+            "messages": chat_store.get_messages(conv_id),
+        }
+    )
+
+
+@app.route("/conversations/<conv_id>", methods=["PATCH"])
+def conversations_rename(conv_id):
+    """Rename a conversation."""
+    if not _owned_conversation(conv_id):
+        return jsonify({"error": MESSAGES[DEFAULT_LANG]["conv_not_found"]}), 404
+    title = ((request.get_json(silent=True) or {}).get("title") or "").strip()
+    if not title:
+        return jsonify({"error": "title required"}), 400
+    chat_store.rename_conversation(conv_id, title[:120])
+    return jsonify({"success": True, "id": conv_id, "title": title[:120]})
+
+
+@app.route("/conversations/<conv_id>", methods=["DELETE"])
+def conversations_delete(conv_id):
+    """Delete a conversation and its messages. The MCP server's in-memory
+    tool-context for this id is left to self-evict (it has no delete endpoint and
+    expires on its own idle TTL)."""
+    if not _owned_conversation(conv_id):
+        return jsonify({"error": MESSAGES[DEFAULT_LANG]["conv_not_found"]}), 404
+    chat_store.delete_conversation(conv_id)
+    logger.info(f"🗑️  Deleted conversation {conv_id}")
+    return jsonify({"success": True, "id": conv_id})
+
+
+@app.route("/conversations/<conv_id>/compact", methods=["POST"])
+def conversations_compact(conv_id):
+    """Manually fold a conversation's older turns into its running summary."""
+    conv = _owned_conversation(conv_id)
+    if not conv:
+        return jsonify({"error": MESSAGES[DEFAULT_LANG]["conv_not_found"]}), 404
+    data = request.get_json(silent=True) or {}
+    lang = resolve_lang(data.get("lang") or conv.get("lang"))
+    model = resolve_model(data.get("model") or conv.get("model"))
+    n = compact_conversation(conv_id, model, lang, conv=conv, force=True)
+    return jsonify({"success": n > 0, "compacted": n})
 
 
 @app.route("/clear", methods=["POST"])
 def clear_conversation():
-    """Clear conversation history and start fresh session"""
-    try:
-        # Clear Flask session
-        old_session_id = session.get("mcp_session_id", "none")
-        old_history_len = len(session.get("conversation_history", []))
-
-        session.pop("conversation_history", None)
-        session.pop("mcp_session_id", None)
-
-        logger.info(f"🗑️  Cleared session {old_session_id} ({old_history_len} messages)")
-
-        return jsonify(
-            {
-                "success": True,
-                "message": "Conversation reset. Start a new one!",
-                "cleared_messages": old_history_len,
-            }
-        )
-    except Exception as e:
-        logger.error(f"❌ Error clearing session: {str(e)}")
-        return jsonify({"success": False, "error": str(e)}), 500
+    """Deprecated: history is now persistent and per-conversation. The UI starts a
+    fresh chat via POST /conversations instead. Kept as a harmless no-op so older
+    clients/tests don't break."""
+    lang = resolve_lang((request.get_json(silent=True) or {}).get("lang"))
+    return jsonify(
+        {"success": True, "message": MESSAGES[lang]["clear_success"], "cleared_messages": 0}
+    )
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SkillMatch - AI HR Assistant</title>
+    <title>SkillMatch - Assistente HR AI</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,19 +13,41 @@
             <div class="logo-section">
                 <div class="brand">
                     <span class="brand-name">SkillMatch</span>
-                    <span class="brand-tag">AI HR Assistant</span>
+                    <span class="brand-tag" data-i18n="brandTag">Assistente HR AI</span>
                 </div>
             </div>
             <div class="header-controls">
-                <label class="model-picker" title="Search and choose the language model">
-                    <span class="model-picker-label">🧠 Model</span>
-                    <input id="model-select" class="model-select" list="model-options"
-                           placeholder="Loading…" autocomplete="off" spellcheck="false"
-                           aria-label="Language model" />
-                    <datalist id="model-options"></datalist>
-                </label>
-                <button id="clear-button" class="clear-btn" title="Reset conversation">
-                    🔄 New Conversation
+                <div class="lang-picker">
+                    <span class="lang-picker-label" data-i18n="langLabel">🌐 Lingua</span>
+                    <select id="lang-picker" class="lang-select" aria-label="Lingua / Language">
+                        <option value="it">🇮🇹 Italiano</option>
+                        <option value="en">🇬🇧 English</option>
+                    </select>
+                </div>
+                <div class="model-picker">
+                    <span class="model-picker-label" data-i18n="modelLabel">🧠 Modello</span>
+                    <div class="combo" id="model-combo">
+                        <button type="button" class="combo-toggle" id="combo-toggle"
+                                aria-haspopup="listbox" aria-expanded="false">
+                            <span id="combo-current" data-i18n="comboLoading">Caricamento…</span>
+                            <span class="combo-caret">▾</span>
+                        </button>
+                        <div class="combo-panel" id="combo-panel" hidden>
+                            <input type="search" id="combo-search" class="combo-search"
+                                   data-i18n-placeholder="comboSearchPlaceholder" placeholder="🔍 Cerca…"
+                                   autocomplete="off" spellcheck="false"
+                                   data-i18n-aria-label="searchModelsAria" aria-label="Cerca modelli" />
+                            <div class="combo-filters" id="combo-filters">
+                                <button type="button" class="combo-filter active" data-filter="all" data-i18n="filterAll">Tutti</button>
+                                <button type="button" class="combo-filter" data-filter="free" data-i18n="filterFree">Gratis</button>
+                                <button type="button" class="combo-filter" data-filter="paid" data-i18n="filterPaid">A pagamento</button>
+                            </div>
+                            <ul class="combo-list" id="combo-list" role="listbox"></ul>
+                        </div>
+                    </div>
+                </div>
+                <button id="clear-button" class="clear-btn" data-i18n-title="clearBtnTitle" title="Reimposta conversazione" data-i18n="clearBtn">
+                    🔄 Nuova conversazione
                 </button>
             </div>
         </div>
@@ -33,6 +55,18 @@
 
     <!-- Two-column main layout -->
     <div class="main-layout">
+        <!-- Conversation history sidebar -->
+        <aside class="conv-sidebar" id="conv-sidebar">
+            <div class="conv-sidebar-header">
+                <span class="conv-sidebar-title" data-i18n="convSidebarTitle">Conversazioni</span>
+                <button type="button" id="new-conv-button" class="new-conv-btn"
+                        data-i18n-title="newConvTitle" title="Nuova conversazione"
+                        data-i18n-aria-label="newConvTitle" aria-label="Nuova conversazione">＋</button>
+            </div>
+            <ul class="conv-list" id="conv-list" aria-live="polite"></ul>
+            <div class="conv-empty-hint" id="conv-empty-hint" data-i18n="convEmpty" hidden>Nessuna conversazione</div>
+        </aside>
+
         <!-- Chat section on the left -->
         <div class="chat-section">
             <div class="chat-container" id="chat-container">
@@ -40,17 +74,17 @@
                     <div class="message assistant">
                         <div class="assistant-header">
                             <span class="assistant-icon">🤖</span>
-                            <span class="assistant-label">Assistant:</span>
+                            <span class="assistant-label" data-i18n="assistantLabel">Assistente:</span>
                         </div>
-                        <div class="message-content">Hi! I'm your AI HR assistant. I can help you find the right people for your projects, analyze skill gaps, and suggest training paths. How can I help you today?</div>
+                        <div class="message-content" data-i18n="welcome">Ciao! Sono il tuo assistente HR AI. Posso aiutarti a trovare le persone giuste per i tuoi progetti, analizzare i gap di competenze e suggerire percorsi formativi. Come posso aiutarti oggi?</div>
                     </div>
                 </div>
 
                 <div id="examples" class="examples">
-                    <button class="example-btn" data-message="Find employees with Azure and Kubernetes skills">🚀 Find Azure skills</button>
-                    <button class="example-btn" data-message="Analyze the skill gap for tender TENDER-2025-001">📊 Gap Analysis</button>
-                    <button class="example-btn" data-message="Show me all available tenders">🏁 List Tenders</button>
-                    <button class="example-btn" data-message="Suggest courses for Cloud Computing skills">📚 Training Courses</button>
+                    <button class="example-btn" data-i18n-msg="exFindAzureMsg" data-message="Trova dipendenti con competenze Azure e Kubernetes" data-i18n="exFindAzure">🚀 Competenze Azure</button>
+                    <button class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-message="Analizza il gap di competenze per la gara TENDER-2025-001" data-i18n="exGapAnalysis">📊 Analisi gap</button>
+                    <button class="example-btn" data-i18n-msg="exListTendersMsg" data-message="Mostra tutte le gare disponibili" data-i18n="exListTenders">🏁 Elenca gare</button>
+                    <button class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-message="Suggerisci corsi per competenze di Cloud Computing" data-i18n="exTrainingCourses">📚 Corsi di formazione</button>
                 </div>
             </div>
         </div>
@@ -58,12 +92,12 @@
         <!-- Robot section on the right -->
         <div class="robot-section">
             <div class="robot-info">
-                <h3 class="assistant brand-accent" style="text-align: center;">AI Assistant</h3>
-                <p style="color: #64748b; text-align: center; font-size: 0.9rem;">Always ready to help!</p>
+                <h3 class="assistant brand-accent" style="text-align: center;" data-i18n="robotTitle">Assistente AI</h3>
+                <p style="color: #64748b; text-align: center; font-size: 0.9rem;" data-i18n="robotSubtitle">Sempre pronto ad aiutarti!</p>
             </div>
             <div class="robot-avatar">
                 <div class="robot-face">
-                    <span class="robot-emoji" role="img" aria-label="AI assistant robot">🤖</span>
+                    <span class="robot-emoji" role="img" data-i18n-aria-label="robotAria" aria-label="Robot assistente AI">🤖</span>
                 </div>
             </div>
         </div>
@@ -72,15 +106,16 @@
     <!-- Input area -->
     <div class="input-container">
         <form id="chat-form" class="input-wrapper">
-            <input type="text" id="user-input" class="user-input" placeholder="Type your request here..." autocomplete="off" required />
-            <button type="submit" id="send-button" class="send-button">Send</button>
+            <input type="text" id="user-input" class="user-input" data-i18n-placeholder="inputPlaceholder" placeholder="Scrivi qui la tua richiesta..." autocomplete="off" required />
+            <button type="submit" id="send-button" class="send-button" data-i18n="sendBtn">Invia</button>
             <button class="mobile-send-button">➤</button>
         </form>
         <div class="footer">
-            <p>SkillMatch — AI HR Assistant Demo</p>
+            <p data-i18n="footer">SkillMatch — Demo Assistente HR AI</p>
         </div>
     </div>
 
+    <script src="i18n.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

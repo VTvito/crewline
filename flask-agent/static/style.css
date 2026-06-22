@@ -141,20 +141,23 @@ body {
     gap: 0.75rem;
 }
 
-.model-picker {
+.model-picker,
+.lang-picker {
     display: flex;
     align-items: center;
     gap: 0.4rem;
 }
 
-.model-picker-label {
+.model-picker-label,
+.lang-picker-label {
     font-size: 0.85rem;
     font-weight: 600;
     color: rgba(255, 255, 255, 0.9);
     white-space: nowrap;
 }
 
-.model-select {
+/* Language picker: a plain native select styled to match the model combobox */
+.lang-select {
     background: white;
     border: 2px solid #3730a3;
     color: #3730a3;
@@ -162,21 +165,201 @@ body {
     border-radius: 25px;
     font-size: 0.85rem;
     font-weight: 600;
-    cursor: text;
-    width: 240px;
-    max-width: 40vw;
+    cursor: pointer;
+}
+
+.lang-select:hover {
+    border-color: #1e1b4b;
+}
+
+/* Custom combobox model picker */
+.combo {
+    position: relative;
+}
+
+.combo-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: white;
+    border: 2px solid #3730a3;
+    color: #3730a3;
+    padding: 0.5rem 0.75rem;
+    border-radius: 25px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 260px;
     transition: all 0.3s;
 }
 
-.model-select:hover,
-.model-select:focus {
+.combo-toggle:hover {
     border-color: #1e1b4b;
-    outline: none;
 }
 
-.model-select::placeholder {
+#combo-current {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 210px;
+}
+
+.combo-caret {
+    font-size: 0.7rem;
+    opacity: 0.7;
+}
+
+.combo-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 380px;
+    max-width: 86vw;
+    background: white;
+    border: 1px solid #c7c9e0;
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+    padding: 0.6rem;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+/* The class rule above sets display:flex, which would override the UA
+   [hidden] { display:none }. This higher-specificity rule lets `hidden` win,
+   so the panel actually closes. */
+.combo-panel[hidden] {
+    display: none;
+}
+
+.combo-search {
+    width: 100%;
+    box-sizing: border-box;
+    border: 2px solid #c7c9e0;
+    border-radius: 10px;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.85rem;
+    color: #1e293b;
+}
+
+.combo-search:focus {
+    outline: none;
+    border-color: #3730a3;
+}
+
+.combo-filters {
+    display: flex;
+    gap: 0.35rem;
+}
+
+.combo-filter {
+    flex: 1;
+    padding: 0.35rem 0.5rem;
+    border-radius: 8px;
+    border: 1px solid #c7c9e0;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.combo-filter:hover {
+    background: #e2e8f0;
+}
+
+.combo-filter.active {
+    background: #3730a3;
+    border-color: #3730a3;
+    color: white;
+}
+
+.combo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.combo-item {
+    padding: 0.45rem 0.55rem;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.combo-item .ci-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;   /* allow long ids to wrap/ellipsis inside the row */
+    flex: 1;
+}
+
+/* Availability semaphore dot (model picker rows + toggle button) */
+.ci-status {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #94a3b8;            /* unknown */
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.04);
+}
+
+.ci-status.s-ok { background: #22c55e; }
+.ci-status.s-degraded { background: #f59e0b; }
+.ci-status.s-down { background: #ef4444; }
+.ci-status.s-unknown {
+    background: #94a3b8;
+    animation: ci-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes ci-pulse {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+}
+
+/* Dot shown on the closed toggle for the selected free model */
+#combo-toggle #toggle-status {
+    margin-right: 0.1rem;
+}
+
+.combo-item:hover {
+    background: #eef2ff;
+}
+
+.combo-item.selected {
+    background: #e0e7ff;
+}
+
+.combo-item .ci-id {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #1e293b;
+    word-break: break-all;
+}
+
+.combo-item .ci-meta {
+    font-size: 0.72rem;
+    color: #64748b;
+}
+
+.ci-free {
+    color: #059669;
+    font-weight: 700;
+}
+
+.combo-empty {
+    padding: 0.7rem;
+    text-align: center;
     color: #94a3b8;
-    font-weight: 500;
+    font-size: 0.82rem;
 }
 
 .clear-btn {
@@ -196,6 +379,121 @@ body {
     background: #3730a3;
     color: white;
     transform: translateY(-1px);
+}
+
+/* Conversation history sidebar */
+.conv-sidebar {
+    flex: 0 0 240px;
+    max-width: 240px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 140px);
+    position: sticky;
+    top: 110px;
+}
+
+.conv-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.conv-sidebar-title {
+    font-weight: 700;
+    color: #3730a3;
+    font-size: 0.95rem;
+}
+
+.new-conv-btn {
+    background: #3730a3;
+    color: white;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+}
+
+.new-conv-btn:hover { background: #4f46e5; transform: scale(1.08); }
+
+.conv-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.conv-item {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-bottom: 2px;
+    transition: background 0.15s;
+}
+
+.conv-item:hover { background: #f1f5f9; }
+.conv-item.active { background: #e0e7ff; }
+
+.conv-item-title {
+    flex: 1;
+    font-size: 0.85rem;
+    color: #334155;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.conv-item-actions {
+    display: none;
+    gap: 0.15rem;
+}
+
+.conv-item:hover .conv-item-actions,
+.conv-item.active .conv-item-actions { display: flex; }
+
+.conv-action {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 2px 4px;
+    border-radius: 4px;
+    opacity: 0.7;
+}
+
+.conv-action:hover { opacity: 1; background: #cbd5e1; }
+
+.conv-empty-hint {
+    color: #94a3b8;
+    font-size: 0.82rem;
+    text-align: center;
+    padding: 1rem 0.5rem;
+}
+
+@media (max-width: 1024px) {
+    .conv-sidebar {
+        flex: 1 1 100%;
+        max-width: 100%;
+        position: relative;
+        top: 0;
+        max-height: 32vh;
+        order: 3;
+        margin-top: 1rem;
+    }
 }
 
 /* Chat container - Layout a due colonne */

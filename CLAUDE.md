@@ -40,6 +40,21 @@ Microcks     (:8080, Docker)               ← mocks 4 OpenAPI specs from openap
     from OpenRouter (cached `MODEL_CATALOG_TTL`s); any catalogued id is allowed.
   `resolve_model()` enforces this and falls back to `DEFAULT_MODEL` for unknown
   ids, so a client can't bill a model that isn't on offer.
+- **Model availability semaphore** (OpenRouter only): the picker shows a
+  green/amber/red dot for **free** models so users avoid overloaded ones. The
+  frontend lazily calls `POST /model_health {ids:[...]}` for the free rows it
+  shows; `get_model_health()` combines OpenRouter's per-model `/endpoints` live
+  uptime with an *observed* signal recorded from this app's own `/chat` calls
+  (overload/timeout flips a model red instantly via `_record_observed_health()`),
+  cached `MODEL_HEALTH_TTL`s. Paid models are shown green without probing.
+- **Language** is runtime too, via a UI picker. The browser sends a `lang` field
+  (`it` default, `en`) with `/chat` and `/clear`. It selects which
+  `SYSTEM_PROMPT.<lang>.md` is loaded (so the assistant *replies* in that
+  language) and which `MESSAGES[lang]` server-side error strings are returned.
+  `resolve_lang()` validates it against `SUPPORTED_LANGS`, falling back to
+  `DEFAULT_LANG` (`APP_DEFAULT_LANG`, default `it`). Italian is the default.
+  UI chrome is translated client-side from `flask-agent/static/i18n.js`
+  (`data-i18n*` attributes + `t()`).
 
 ## Ports & services
 
@@ -54,12 +69,20 @@ opens the browser) and `./stop-demo.ps1`.
 
 ## Key files
 
-- `flask-agent/app.py` — Flask routes, the multi-tool LLM loop (`/chat`), session
-  handling. The tool-call loop is capped by `MAX_TOOL_CALL_ITERATIONS`.
+- `flask-agent/app.py` — Flask routes, the multi-tool LLM loop (`/chat`), the
+  conversation REST routes, and compaction. The tool-call loop is capped by
+  `MAX_TOOL_CALL_ITERATIONS`.
+- `flask-agent/chat_store.py` — SQLite persistence for conversations/messages
+  (durable chat history). `init_db()` runs at import; helpers do CRUD + the
+  compaction summary fields. DB path via `CHAT_DB_PATH` (default `data/chat.db`).
 - `flask-agent/mcp_client.py` — HTTP client for the Go server + the
   `convert_to_openai_tools` schema converter.
-- `flask-agent/SYSTEM_PROMPT.md` — the LLM system prompt (ranking rules, response
-  format). Loaded by `app.py` at request time.
+- `flask-agent/SYSTEM_PROMPT.<lang>.md` — the LLM system prompt (ranking rules,
+  response format), one fully-translated file per language (`.it.md`, `.en.md`).
+  `load_system_prompt(lang)` in `app.py` picks one at request time (falls back to
+  `.en.md`, then an inline prompt). Keep both files in sync when editing rules.
+- `flask-agent/static/i18n.js` — client-side UI translation dictionary
+  (`I18N.{it,en}`) + `t()` / `applyTranslations()`. Loaded before `app.js`.
 - `mcp-server/mcp_hr_server.go` — **all** tool logic and HTTP routes
   (`/health`, `/context`, `/list_tools`, `/execute_tool`). ~1.7k lines.
 - `mcp-server/main.go` — entry point; only subcommand is `hrserver`.
@@ -87,7 +110,8 @@ cd flask-agent && python -m venv venv && ./venv/Scripts/Activate.ps1 \
 `flask-agent/.env` is required (copy `.env.example`). At minimum set
 `OPENAI_API_KEY` (or `OPENROUTER_API_KEY` with `LLM_PROVIDER=openrouter`). See
 that file for `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MODELS`, `OPENROUTER_*`,
-`FLASK_SECRET_KEY`, `FLASK_HOST/PORT`, `MCP_SERVER_URL`, `MICROCKS_BASE_URL`.
+`APP_DEFAULT_LANG`, `FLASK_SECRET_KEY`, `FLASK_HOST/PORT`, `MCP_SERVER_URL`,
+`MICROCKS_BASE_URL`.
 
 ## Conventions & gotchas
 
@@ -103,12 +127,20 @@ that file for `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MODELS`, `OPENROUTER_*`,
 - **Guard type assertions on JSON maps.** Always use the comma-ok form
   (`v, ok := m[k].(float64)`); a bare assertion panics the request handler when
   the mock returns an unexpected shape.
-- **Sessions are signed client-side cookies.** Don't store unbounded data in the
-  Flask session — `conversation_history` is trimmed to `MAX_HISTORY_MESSAGES`
-  because a cookie over ~4KB is silently dropped by browsers.
-- **Per-user session id is `session['mcp_session_id']`**, not
-  `MCPClient.session_id` (which is a single process-wide uuid). Tool context is
-  keyed by the former; query it with `get_session_context_by_id(...)`.
+- **Chat history is persistent (SQLite), not in the cookie.** The full history
+  lives in `chat_store` and is scoped to a durable `hr_client_id` cookie (there is
+  no login). Each `/chat` carries an optional `conversation_id`; a fresh one is
+  created if absent. **Persistence ≠ context window:** the model still only gets the
+  last `MAX_HISTORY_MESSAGES` (plus a compaction `summary` once `COMPACT_THRESHOLD`
+  is exceeded), so per-turn token cost stays flat regardless of history length.
+- **The `conversation_id` doubles as the MCP `session_id`.** Tool context in the Go
+  server is keyed by it (query with `get_session_context_by_id(...)`); reopening a
+  conversation reuses its (RAM, TTL-evicted) tool context. `MCPClient.session_id`
+  is a single process-wide uuid no tool call uses.
+- **`/compact`** (typed in chat) or `POST /conversations/<id>/compact` folds older
+  turns into a running summary; auto-compaction triggers past `COMPACT_THRESHOLD`.
+- **`response_message.content` can be `None`** when the model ends on a tool call
+  (e.g. hitting the iteration cap). Coerce before `len()`/storing.
 - **`response_message.content` can be `None`** when the model ends on a tool call
   (e.g. hitting the iteration cap). Coerce before `len()`/storing.
 - Italian appears in code/comments/docs (`gara` = tender, `competenza` = skill,

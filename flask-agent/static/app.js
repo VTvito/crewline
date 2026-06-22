@@ -5,122 +5,462 @@ const chatForm = document.getElementById('chat-form');
 const userInput = document.getElementById('user-input');
 const sendButton = document.getElementById('send-button');
 const clearButton = document.getElementById('clear-button');
-const examplesContainer = document.getElementById('examples');
-const modelSelect = document.getElementById('model-select');
-const modelOptions = document.getElementById('model-options');
+const langPicker = document.getElementById('lang-picker');
+// ── Model picker: a custom combobox (toggle button + panel with search,
+//    Free/Paid filters, and a live-filtered list) ─────────────────────────────
+const comboToggle  = document.getElementById('combo-toggle');
+const comboCurrent = document.getElementById('combo-current');
+const comboPanel   = document.getElementById('combo-panel');
+const comboSearch  = document.getElementById('combo-search');
+const comboList    = document.getElementById('combo-list');
+const comboFilters = document.getElementById('combo-filters');
+const comboWrap    = document.getElementById('model-combo');
 
 const MODEL_STORAGE_KEY = 'skillmatch.selectedModel';
-let knownModelIds = new Set();
+let allModels = [];        // full catalog from /models
+let currentModel = '';     // the id actually sent with /chat
+let activeFilter = 'all';  // 'all' | 'free' | 'paid'
 
-// Format a per-million-tokens price from OpenRouter's per-token string.
+// ── Model availability semaphore ─────────────────────────────────────────────
+// Free OpenRouter models are often overloaded; a colored dot next to each free
+// model shows live availability (green/amber/red). Health is fetched lazily for
+// the free models that actually scroll into view, and cached client-side.
+let modelHealth = {};              // id -> {state, uptime, latency, reason}
+let providerIsOpenRouter = false;  // semaphore only applies to OpenRouter
+const _healthPending = new Set();  // free ids seen but not yet requested
+let _healthTimer = null;           // debounce handle for batched requests
+
+// ── Conversation history ─────────────────────────────────────────────────────
+// Past chats are persisted server-side (SQLite) and listed in the sidebar. The
+// active conversation id is sent with every /chat call and remembered locally so
+// a reload reopens the same chat. Switching conversations only re-renders the UI;
+// the LLM still receives just the bounded recent window (cost stays flat).
+const convList       = document.getElementById('conv-list');
+const convEmptyHint  = document.getElementById('conv-empty-hint');
+const newConvButton  = document.getElementById('new-conv-button');
+const ACTIVE_CONV_KEY = 'skillmatch.activeConversation';
+let conversations = [];                                              // sidebar rows
+let currentConversationId = localStorage.getItem(ACTIVE_CONV_KEY) || null;
+let welcomeHTML = '';  // cached empty-state markup (welcome bubble + example chips)
+
+function isFree(m) {
+    return parseFloat(m.prompt_price) === 0 && parseFloat(m.completion_price) === 0;
+}
+
+// Per-million-tokens price from OpenRouter's per-token string.
 function fmtPrice(perToken) {
     const n = parseFloat(perToken);
     if (!isFinite(n) || n <= 0) return null;
-    return `$${(n * 1e6).toFixed(2)}/Mtok`;
+    return `$${(n * 1e6).toFixed(2)}`;
 }
 
-// Build a human-friendly label for a model option (name + context + pricing).
-function modelLabel(m) {
-    const parts = [m.name || m.id];
+function metaText(m) {
+    const parts = [];
     if (m.context_length) parts.push(`${Math.round(m.context_length / 1000)}k ctx`);
-    const pin = fmtPrice(m.prompt_price), pout = fmtPrice(m.completion_price);
-    if (pin && pout) parts.push(`${pin} in / ${pout} out`);
+    if (!isFree(m)) {
+        const pin = fmtPrice(m.prompt_price), pout = fmtPrice(m.completion_price);
+        if (pin && pout) parts.push(`${pin} / ${pout} per Mtok`);
+    }
     return parts.join(' · ');
 }
 
-// Load the available models from the backend and populate the searchable picker.
-// The choice is persisted in localStorage and sent with every /chat request.
-async function loadModels() {
-    if (!modelSelect || !modelOptions) return;
-    try {
-        const response = await fetch(`${API_BASE_URL}/models`, { credentials: 'include' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        const models = Array.isArray(data.models) ? data.models : [];
-        knownModelIds = new Set(models.map(m => m.id));
+function setCurrent(id) {
+    currentModel = id;
+    if (comboCurrent) comboCurrent.textContent = id || t('modelDefault');
+    if (id) localStorage.setItem(MODEL_STORAGE_KEY, id);
+    updateToggleDot();
+}
 
-        const saved = localStorage.getItem(MODEL_STORAGE_KEY);
-        const selected = (saved && knownModelIds.has(saved)) ? saved : (data.default || (models[0] && models[0].id) || '');
+// ── Availability semaphore helpers ───────────────────────────────────────────
+function healthTooltip(h) {
+    if (!h) return t('healthUnknown');
+    const label = { ok: t('healthOk'), degraded: t('healthDegraded'), down: t('healthDown') }[h.state]
+        || t('healthUnknown');
+    return (h.uptime != null) ? `${label} · ${t('healthUptime', { uptime: h.uptime })}` : label;
+}
 
-        modelOptions.innerHTML = '';
-        models.forEach(m => {
-            const opt = document.createElement('option');
-            opt.value = m.id;             // what gets submitted
-            opt.label = modelLabel(m);    // shown in the dropdown (where supported)
-            modelOptions.appendChild(opt);
+// Build the colored dot for a model row. Paid models are shown green ("reliable")
+// without any network call; free models start 'unknown' until their health loads.
+function makeStatusDot(id, paid) {
+    const dot = document.createElement('span');
+    dot.className = 'ci-status';
+    dot.setAttribute('data-health-id', id);
+    if (paid) {
+        dot.classList.add('s-ok');
+        dot.title = t('healthPaid');
+    } else {
+        const h = modelHealth[id];
+        dot.classList.add('s-' + (h ? h.state : 'unknown'));
+        dot.title = h ? healthTooltip(h) : t('healthUnknown');
+    }
+    return dot;
+}
+
+// Merge fetched health into the cache and recolor any dots already on screen.
+function applyHealth(map) {
+    Object.assign(modelHealth, map);
+    Object.keys(map).forEach(id => {
+        const h = map[id];
+        document.querySelectorAll(`[data-health-id="${id}"]`).forEach(dot => {
+            dot.className = 'ci-status s-' + (h.state || 'unknown');
+            dot.title = healthTooltip(h);
         });
-        modelSelect.value = selected;
-        modelSelect.placeholder = data.live ? `Search ${data.count} models…` : 'Choose a model…';
-        modelSelect.title = `Provider: ${data.provider || 'unknown'}${data.live ? ' (live catalog)' : ''}`;
-    } catch (error) {
-        console.error('Failed to load models:', error);
-        modelSelect.placeholder = '(default model)';
+    });
+    updateToggleDot();
+}
+
+async function requestHealth(ids) {
+    if (!providerIsOpenRouter || !ids || !ids.length) return;
+    try {
+        const resp = await fetch(`${API_BASE_URL}/model_health`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ ids })
+        });
+        if (!resp.ok) return;
+        applyHealth(await resp.json());
+    } catch (e) {
+        // Silent: dots simply stay 'unknown' if availability can't be fetched.
     }
 }
 
-// Persist the chosen model so it survives reloads. Only persist known ids so a
-// half-typed search string isn't saved as the selection.
-if (modelSelect) {
-    modelSelect.addEventListener('change', () => {
-        const v = modelSelect.value.trim();
-        if (v && (knownModelIds.size === 0 || knownModelIds.has(v))) {
-            localStorage.setItem(MODEL_STORAGE_KEY, v);
+// Lazily fetch health for free models as their rows scroll into the panel,
+// batching ids with a short debounce so we never probe the whole catalog.
+const healthObserver = ('IntersectionObserver' in window) ? new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        const id = e.target.getAttribute('data-model-id');
+        healthObserver.unobserve(e.target);
+        if (id && providerIsOpenRouter && !modelHealth[id]) _healthPending.add(id);
+    });
+    if (_healthPending.size) {
+        clearTimeout(_healthTimer);
+        _healthTimer = setTimeout(() => {
+            const ids = [..._healthPending];
+            _healthPending.clear();
+            requestHealth(ids);
+        }, 150);
+    }
+}, { root: comboList, threshold: 0.1 }) : null;
+
+// Reflect the selected free model's availability on the closed toggle button.
+function updateToggleDot() {
+    if (!comboToggle) return;
+    let dot = document.getElementById('toggle-status');
+    const m = allModels.find(x => x.id === currentModel);
+    if (!m || !isFree(m) || !providerIsOpenRouter) {
+        if (dot) dot.remove();
+        return;
+    }
+    if (!dot) {
+        dot = document.createElement('span');
+        dot.id = 'toggle-status';
+        comboToggle.insertBefore(dot, comboToggle.firstChild);
+    }
+    const h = modelHealth[currentModel];
+    dot.className = 'ci-status s-' + (h ? h.state : 'unknown');
+    dot.title = h ? healthTooltip(h) : t('healthUnknown');
+    if (!h) requestHealth([currentModel]);
+}
+
+function filteredModels() {
+    const q = comboSearch ? comboSearch.value.trim().toLowerCase() : '';
+    return allModels.filter(m => {
+        if (activeFilter === 'free' && !isFree(m)) return false;
+        if (activeFilter === 'paid' && isFree(m)) return false;
+        if (q && !(m.id.toLowerCase().includes(q) || (m.name && m.name.toLowerCase().includes(q)))) return false;
+        return true;
+    });
+}
+
+function renderList() {
+    if (!comboList) return;
+    const list = filteredModels();
+    comboList.innerHTML = '';
+    if (!list.length) {
+        const li = document.createElement('li');
+        li.className = 'combo-empty';
+        li.textContent = t('noModelsMatch');
+        comboList.appendChild(li);
+        return;
+    }
+    list.forEach(m => {
+        const free = isFree(m);
+        const li = document.createElement('li');
+        li.className = 'combo-item' + (m.id === currentModel ? ' selected' : '');
+        li.setAttribute('role', 'option');
+        li.setAttribute('data-model-id', m.id);
+
+        // Availability dot (green/amber/red for free, green "reliable" for paid).
+        li.appendChild(makeStatusDot(m.id, !free));
+
+        const body = document.createElement('div');
+        body.className = 'ci-body';
+
+        const idEl = document.createElement('div');
+        idEl.className = 'ci-id';
+        idEl.textContent = m.id;
+
+        const meta = document.createElement('div');
+        meta.className = 'ci-meta';
+        if (free) {
+            const badge = document.createElement('span');
+            badge.className = 'ci-free';
+            badge.textContent = 'FREE';
+            meta.appendChild(badge);
+            const rest = metaText(m);
+            if (rest) meta.appendChild(document.createTextNode(' · ' + rest));
+        } else {
+            meta.textContent = metaText(m);
+        }
+
+        body.appendChild(idEl);
+        body.appendChild(meta);
+        li.appendChild(body);
+        li.addEventListener('click', () => { setCurrent(m.id); closePanel(); });
+        comboList.appendChild(li);
+
+        // Lazily load availability for free models that scroll into view.
+        if (free && healthObserver && providerIsOpenRouter && !modelHealth[m.id]) {
+            healthObserver.observe(li);
         }
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    const examples = document.querySelectorAll('.example-btn');
-    examples.forEach(btn => {
+function openPanel() {
+    if (!comboPanel) return;
+    comboPanel.hidden = false;
+    comboToggle.setAttribute('aria-expanded', 'true');
+    if (comboSearch) { comboSearch.value = ''; }
+    renderList();
+    if (comboSearch) comboSearch.focus();
+}
+function closePanel() {
+    if (!comboPanel) return;
+    comboPanel.hidden = true;
+    comboToggle.setAttribute('aria-expanded', 'false');
+}
+function togglePanel() { comboPanel.hidden ? openPanel() : closePanel(); }
+
+// Load the catalog from the backend and prime the picker.
+async function loadModels() {
+    if (!comboToggle) return;
+    try {
+        const response = await fetch(`${API_BASE_URL}/models`, { credentials: 'include' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        allModels = Array.isArray(data.models) ? data.models : [];
+        providerIsOpenRouter = (data.provider === 'openrouter');
+        const ids = new Set(allModels.map(m => m.id));
+        const saved = localStorage.getItem(MODEL_STORAGE_KEY);
+        setCurrent((saved && ids.has(saved)) ? saved : (data.default || (allModels[0] && allModels[0].id) || ''));
+        const count = data.count || allModels.length;
+        if (comboSearch) comboSearch.placeholder = t('comboSearchCount', { count });
+        if (comboToggle) comboToggle.title = t('modelsCountTitle', { count, provider: data.provider || 'unknown' }) + (data.live ? t('liveCatalogSuffix') : '');
+    } catch (error) {
+        console.error('Failed to load models:', error);
+        if (comboCurrent) comboCurrent.textContent = t('modelDefault');
+    }
+}
+
+if (comboToggle) comboToggle.addEventListener('click', (e) => { e.stopPropagation(); togglePanel(); });
+if (comboSearch) comboSearch.addEventListener('input', renderList);
+if (comboSearch) comboSearch.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePanel(); comboToggle.focus(); } });
+if (comboFilters) comboFilters.addEventListener('click', (e) => {
+    const btn = e.target.closest('.combo-filter');
+    if (!btn) return;
+    activeFilter = btn.dataset.filter;
+    comboFilters.querySelectorAll('.combo-filter').forEach(b => b.classList.toggle('active', b === btn));
+    renderList();
+});
+// Close when clicking outside the picker.
+document.addEventListener('click', (e) => {
+    if (comboPanel && !comboPanel.hidden && comboWrap && !comboWrap.contains(e.target)) closePanel();
+});
+
+// Switch the whole UI language on the fly: persist the choice, re-translate the
+// static chrome, then reload the model picker so its dynamic placeholder/title
+// pick up the new language too. Existing chat bubbles stay as they were written.
+if (langPicker) {
+    langPicker.addEventListener('change', () => {
+        setLang(langPicker.value);
+        loadModels();
+    });
+}
+
+// ── Conversation sidebar logic ───────────────────────────────────────────────
+// (Re)attach click handlers to the example chips. Needed because the empty state
+// is restored by replacing chatContainer's innerHTML, which discards old nodes.
+function bindExamples() {
+    document.querySelectorAll('.example-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             userInput.value = btn.dataset.message;
             userInput.focus();
         });
     });
+}
+
+function hideExamples() {
+    const ex = document.getElementById('examples');
+    if (ex) ex.style.display = 'none';
+}
+
+// Restore the welcome bubble + example chips (a brand-new / empty conversation).
+function showEmptyState() {
+    chatContainer.innerHTML = welcomeHTML;
+    applyTranslations();  // fill data-i18n in the freshly inserted markup
+    bindExamples();
+}
+
+// Render a full conversation's messages into the chat pane.
+function renderMessages(messages) {
+    if (!messages || !messages.length) { showEmptyState(); return; }
+    chatContainer.innerHTML = '';
+    messages.forEach(m => addMessage(m.content, m.role === 'user' ? 'user' : 'assistant'));
+}
+
+function setActiveConversation(id) {
+    currentConversationId = id || null;
+    if (id) localStorage.setItem(ACTIVE_CONV_KEY, id);
+    else localStorage.removeItem(ACTIVE_CONV_KEY);
+}
+
+function renderConvList() {
+    if (!convList) return;
+    convList.innerHTML = '';
+    if (convEmptyHint) convEmptyHint.hidden = conversations.length > 0;
+    conversations.forEach(c => {
+        const li = document.createElement('li');
+        li.className = 'conv-item' + (c.id === currentConversationId ? ' active' : '');
+        li.setAttribute('data-conv-id', c.id);
+
+        const title = document.createElement('span');
+        title.className = 'conv-item-title';
+        title.textContent = c.title || t('convUntitled');
+        title.addEventListener('click', () => openConversation(c.id));
+        li.appendChild(title);
+
+        const actions = document.createElement('span');
+        actions.className = 'conv-item-actions';
+        const renameBtn = document.createElement('button');
+        renameBtn.type = 'button';
+        renameBtn.className = 'conv-action';
+        renameBtn.textContent = '✏️';
+        renameBtn.title = t('convRename');
+        renameBtn.setAttribute('aria-label', t('convRename'));
+        renameBtn.addEventListener('click', (e) => { e.stopPropagation(); renameConversation(c); });
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'conv-action';
+        delBtn.textContent = '🗑️';
+        delBtn.title = t('convDelete');
+        delBtn.setAttribute('aria-label', t('convDelete'));
+        delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteConversation(c); });
+        actions.appendChild(renameBtn);
+        actions.appendChild(delBtn);
+        li.appendChild(actions);
+        convList.appendChild(li);
+    });
+}
+
+async function loadConversations() {
+    try {
+        const resp = await fetch(`${API_BASE_URL}/conversations`, { credentials: 'include' });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        conversations = Array.isArray(data.conversations) ? data.conversations : [];
+        // Drop a stale active id (e.g. the conversation was deleted elsewhere).
+        if (currentConversationId && !conversations.some(c => c.id === currentConversationId)) {
+            setActiveConversation(null);
+        }
+        renderConvList();
+    } catch (e) {
+        // Sidebar simply stays as-is if the list can't be fetched.
+    }
+}
+
+async function openConversation(id) {
+    if (!id) return;
+    try {
+        const resp = await fetch(`${API_BASE_URL}/conversations/${id}/messages`, { credentials: 'include' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        setActiveConversation(id);
+        renderMessages(data.messages);
+        renderConvList();  // refresh the active highlight
+    } catch (e) {
+        addMessage(t('convLoadError'), 'assistant');
+    }
+}
+
+// Start a fresh chat. We DON'T pre-create a server-side conversation here (that
+// would leave empty rows in the sidebar if clicked repeatedly); instead we clear
+// the active id and let the next /chat lazily create the conversation and return
+// its id. POST /conversations still exists for API/explicit use.
+async function startNewConversation() {
+    setActiveConversation(null);
+    showEmptyState();
+    await loadConversations();  // de-highlight the previously active row
+    userInput.focus();
+}
+
+async function renameConversation(c) {
+    const next = prompt(t('convRenamePrompt'), c.title || '');
+    if (next === null) return;
+    const title = next.trim();
+    if (!title) return;
+    try {
+        const resp = await fetch(`${API_BASE_URL}/conversations/${c.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ title })
+        });
+        if (resp.ok) await loadConversations();
+    } catch (e) { /* ignore */ }
+}
+
+async function deleteConversation(c) {
+    if (!confirm(t('convDeleteConfirm'))) return;
+    try {
+        const resp = await fetch(`${API_BASE_URL}/conversations/${c.id}`, {
+            method: 'DELETE',
+            credentials: 'include'
+        });
+        if (resp.ok) {
+            if (c.id === currentConversationId) { setActiveConversation(null); showEmptyState(); }
+            await loadConversations();
+        }
+    } catch (e) { /* ignore */ }
+}
+
+if (newConvButton) newConvButton.addEventListener('click', startNewConversation);
+
+document.addEventListener('DOMContentLoaded', () => {
+    welcomeHTML = chatContainer.innerHTML;  // cache the empty-state markup
+    bindExamples();
+    if (langPicker) langPicker.value = getLang();
+    applyTranslations();  // fill static markup for the active language
     loadModels();
+    // Populate the sidebar, then reopen the last active conversation if it survives.
+    loadConversations().then(() => {
+        if (currentConversationId) openConversation(currentConversationId);
+    });
     userInput.focus();
 });
 
-// Clear conversation handler
+// "New conversation" button: history is now persistent, so this no longer wipes
+// anything — it just starts a fresh conversation (the previous one stays in the
+// sidebar) and clears the chat pane.
 clearButton.addEventListener('click', async () => {
-    if (!confirm('Reset the conversation and start over?')) {
-        return;
-    }
-    
     clearButton.disabled = true;
-    clearButton.textContent = '⏳ Resetting...';
-    
+    clearButton.textContent = t('resetting');
     try {
-        const response = await fetch(`${API_BASE_URL}/clear`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include'  // CRITICAL: Send cookies for session persistence
-        });
-        const data = await response.json();
-        
-        if (data.success) {
-            // Clear UI messages (keep only initial assistant message)
-            const messages = chatContainer.querySelectorAll('.message');
-            messages.forEach((msg, index) => {
-                if (index > 0) msg.remove(); // Keep first message
-            });
-            
-            // Show examples again
-            if (examplesContainer) examplesContainer.style.display = 'flex';
-            
-            // Show success notification
-            addMessage(`✅ ${data.message} (${data.cleared_messages} messages cleared)`, 'assistant');
-            
-            console.log('🗑️ Conversation cleared successfully');
-        } else {
-            addMessage('❌ Error resetting the conversation', 'assistant');
-        }
-    } catch (error) {
-        console.error('Clear error:', error);
-        addMessage('❌ Connection error during reset', 'assistant');
+        await startNewConversation();
     } finally {
         clearButton.disabled = false;
-        clearButton.textContent = '🔄 New Conversation';
+        clearButton.textContent = t('clearBtn');
     }
 });
 
@@ -135,25 +475,30 @@ chatForm.addEventListener('submit', async (e) => {
     
     addMessage(message, 'user');
     userInput.value = '';
-    if (examplesContainer) examplesContainer.style.display = 'none';
+    hideExamples();
     
     // Disable immediately
     sendButton.disabled = true;
     userInput.disabled = true;
     sendButton.textContent = '⏳';
     
-    const loadingId = addMessage('⏳ Processing...', 'assistant', true);
-    
+    const loadingId = addMessage(t('processing'), 'assistant', true);
+
     try {
-        // Only send a model the backend knows about; otherwise let it use the
-        // default (avoids sending a half-typed search string).
-        const typed = modelSelect ? modelSelect.value.trim() : '';
-        const selectedModel = (typed && (knownModelIds.size === 0 || knownModelIds.has(typed))) ? typed : undefined;
+        // Send the actively selected model (a valid catalogue id); if none,
+        // the backend falls back to its default. `lang` drives the assistant's
+        // reply language and the localization of server-side error messages.
+        const selectedModel = currentModel || undefined;
         const response = await fetch(`${API_BASE_URL}/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',  // CRITICAL: Send cookies for session persistence
-            body: JSON.stringify({ message, model: selectedModel })
+            body: JSON.stringify({
+                message,
+                model: selectedModel,
+                lang: getLang(),
+                conversation_id: currentConversationId || undefined
+            })
         });
 
         // Parse the body defensively: error responses may be non-JSON (e.g. a
@@ -176,22 +521,30 @@ chatForm.addEventListener('submit', async (e) => {
             if (data.response) {
                 addMessage(data.response, 'assistant');
             } else {
-                addMessage(`❌ ${data.error || `Server error (${response.status})`}`, 'assistant');
+                addMessage(`❌ ${data.error || t('serverError', { status: response.status })}`, 'assistant');
             }
             return;
         }
 
         // Add the response message with function calls if present
         const functionCalls = data.function_calls ? data.function_calls.map(fc => fc.function || fc.name) : [];
-        addMessage(data.response || '(no response)', 'assistant', false, functionCalls);
+        addMessage(data.response || t('noResponse'), 'assistant', false, functionCalls);
+
+        // Adopt the conversation id the server used/created, then refresh the
+        // sidebar so a newly created chat appears (with its auto-generated title)
+        // and the list re-sorts by most-recent.
+        if (data.conversation_id) {
+            setActiveConversation(data.conversation_id);
+            loadConversations();
+        }
     } catch (error) {
         // Force synchronous removal
         removeLoadingMessage(loadingId);
-        
-        addMessage('❌ Connection error', 'assistant');
+
+        addMessage(t('connError'), 'assistant');
     } finally {
         sendButton.disabled = false;
-        sendButton.textContent = 'Send';
+        sendButton.textContent = t('sendBtn');
         userInput.disabled = false;
         userInput.focus();
     }
@@ -229,7 +582,7 @@ function addMessage(text, sender, isLoading = false, functionCalls = []) {
         
         const assistantLabel = document.createElement('span');
         assistantLabel.className = 'assistant-label';
-        assistantLabel.textContent = 'Assistant:';
+        assistantLabel.textContent = t('assistantLabel');
         
         assistantHeader.appendChild(assistantIcon);
         assistantHeader.appendChild(assistantLabel);
@@ -247,7 +600,7 @@ function addMessage(text, sender, isLoading = false, functionCalls = []) {
     if (functionCalls && functionCalls.length > 0) {
         const mcpBadge = document.createElement('div');
         mcpBadge.className = 'mcp-tools';
-        mcpBadge.textContent = `MCP Tools used: ${functionCalls.join(', ')}`;
+        mcpBadge.textContent = t('mcpToolsUsed', { tools: functionCalls.join(', ') });
         messageDiv.appendChild(mcpBadge);
     }
     

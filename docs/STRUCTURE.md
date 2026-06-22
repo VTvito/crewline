@@ -16,13 +16,13 @@
 
 ## 📚 `/docs` folder
 
+- **`STACK-EVALUATION.md`** — Stack evaluation, Microcks explained, history/cost trade-offs.
+- **`ARCHITETTURA-MEMORIE-E-FLUSSO.md`** (Italian) — The two memories (persistent
+  SQLite history + MCP in-memory context) and the `/chat` flow.
+- **`SYSTEM-PROMPT-EXPLAINED.md`** — System-prompt design (externalized per language).
 - **`DEVELOPMENT-GUIDE.md`** — Contributor workflow.
 - **`ROADMAP.md`** — Possible future directions.
 - **`STRUCTURE.md`** — This file (project layout).
-- **`ARCHITETTURA-MEMORIE-E-FLUSSO.md`** ⭐ — Deep dive (in Italian) on session
-  management, data flow, and performance optimizations.
-- **`SYSTEM-PROMPT-EXPLAINED.md`** — Prompt-engineering notes: candidate ranking rules,
-  response formatting, proactive execution.
 
 ---
 
@@ -30,12 +30,15 @@
 
 ```
 flask-agent/          # Python Flask AI agent (orchestrator + web UI)
-├── app.py            # Main Flask application
-├── mcp_client.py     # MCP server client
-├── SYSTEM_PROMPT.md  # LLM system prompt
-├── requirements.txt  # Python dependencies
-├── .env.example      # Configuration template
-└── static/           # Frontend (HTML/CSS/JS)
+├── app.py             # Main Flask application (chat loop, conversation routes, compaction)
+├── mcp_client.py      # MCP server client
+├── chat_store.py      # SQLite persistence for conversations/messages
+├── SYSTEM_PROMPT.it.md # LLM system prompt (Italian, default)
+├── SYSTEM_PROMPT.en.md # LLM system prompt (English)
+├── requirements.txt   # Python dependencies
+├── .env.example       # Configuration template
+├── data/              # SQLite chat DB (gitignored, created at runtime)
+└── static/            # Frontend (HTML/CSS/JS — incl. i18n.js)
 
 mcp-server/           # Go MCP server (business logic / tools)
 ├── main.go           # Server entry point
@@ -81,5 +84,6 @@ Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → Microc
 ```
 
 The Flask agent discovers tools dynamically from the MCP server and orchestrates an
-OpenAI-compatible LLM. The MCP server keeps server-side session context (last queried
-tenders, last search results) so the assistant retains context across turns.
+OpenAI-compatible LLM. It persists chat history in SQLite (`chat_store.py`) while the
+MCP server keeps in-memory session context (last queried tenders, last search results)
+so the assistant retains context across turns.

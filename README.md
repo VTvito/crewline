@@ -18,6 +18,7 @@ skill gaps, and recommend training — using an OpenAI-compatible LLM and realis
 | **Training recommendations** | Suggest courses to close skill gaps |
 | **Project planning** | Define requirements and reuse them across the conversation |
 | **Job positions** | Manage open positions and applications |
+| **Conversation history** | Persistent multi-conversation history (sidebar) with `/compact` |
 
 ---
 
@@ -27,8 +28,8 @@ skill gaps, and recommend training — using an OpenAI-compatible LLM and realis
 Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → Microcks (mock APIs)
 ```
 
-- **Flask Agent** (Python) — serves the web UI, orchestrates the LLM, and discovers/executes
-  tools dynamically from the MCP server.
+- **Flask Agent** (Python) — serves the web UI, orchestrates the LLM, discovers/executes
+  tools dynamically from the MCP server, and persists chat history (SQLite).
 - **MCP Server** (Go) — exposes 10 HR tools and keeps server-side session context
   (last queried tenders, last search results) so the assistant retains context across turns.
 - **Microcks** — serves 4 mock HR APIs from OpenAPI specs, so the demo runs without any real
@@ -157,14 +158,16 @@ AI:   [Azure/AWS courses with dates, costs, duration]
 | **Job Positions** | Open positions | 15 positions + applications |
 
 > ℹ️ The mock dataset is Italian-localized: some field names and values (e.g. skill levels)
-> appear in Italian. The assistant always responds to the user in English.
+> appear in Italian. The UI and the assistant default to Italian; a header picker
+> switches to English. The chosen language drives both the interface and the
+> assistant's reply language.
 
 ---
 
 ## 📁 Repository structure
 
 ```
-flask-agent/   # AI orchestrator (Python) — app.py, mcp_client.py, SYSTEM_PROMPT.md, static/
+flask-agent/   # AI orchestrator (Python) — app.py, mcp_client.py, chat_store.py, SYSTEM_PROMPT.{it,en}.md, static/
 mcp-server/    # Business-logic server (Go) — main.go, mcp_hr_server.go (10 HR tools)
 microcks/      # Mock API server (docker-compose.yml)
 openapi/       # API specifications (4 mock HR APIs)
@@ -178,7 +181,16 @@ docs/          # Technical documentation
 - **LLM**: two providers via `LLM_PROVIDER` — `openai` (OpenAI / Azure / any
   compatible endpoint) or `openrouter` (multi-model gateway). The model is
   selectable at runtime from the UI picker; on OpenRouter the picker is loaded
-  live from the catalog. See [`flask-agent/.env.example`](flask-agent/.env.example).
+  live from the catalog, and **free models show a live availability dot**
+  (🟢/🟡/🔴) so you can avoid overloaded ones. See
+  [`flask-agent/.env.example`](flask-agent/.env.example).
+- **Language**: bilingual UI and assistant — **Italian by default, English via a
+  header picker** (`APP_DEFAULT_LANG` sets the server fallback). The chosen
+  language drives the interface, the assistant's replies, and server messages.
+- **History**: conversations persist in SQLite (`CHAT_DB_PATH`) and are listed in
+  a sidebar. The model only receives the last `MAX_HISTORY_MESSAGES`; past
+  `COMPACT_THRESHOLD` (or on `/compact`) older turns are summarized, so token cost
+  per turn stays flat as a chat grows.
 - **Ports** (configurable via env): Flask `5000` (`FLASK_HOST`/`FLASK_PORT`,
   bound to `127.0.0.1` by default), MCP Server `MCP_PORT` (8083),
   Microcks `MICROCKS_BASE_URL` (8080).
@@ -188,9 +200,11 @@ docs/          # Technical documentation
 
 ## 📚 Documentation
 
-- **[docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md](docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md)** — Deep dive
-  (Italian) on architecture, session management, and design decisions.
-- **[docs/SYSTEM-PROMPT-EXPLAINED.md](docs/SYSTEM-PROMPT-EXPLAINED.md)** — System-prompt analysis.
+- **[docs/STACK-EVALUATION.md](docs/STACK-EVALUATION.md)** — Stack evaluation: per-component
+  verdict, what Microcks does, history/cost trade-offs.
+- **[docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md](docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md)** — Memories
+  (persistent history + MCP context) and the `/chat` flow (Italian).
+- **[docs/SYSTEM-PROMPT-EXPLAINED.md](docs/SYSTEM-PROMPT-EXPLAINED.md)** — System-prompt design.
 - **[docs/DEVELOPMENT-GUIDE.md](docs/DEVELOPMENT-GUIDE.md)** — Contributor workflow.
 - **[docs/ROADMAP.md](docs/ROADMAP.md)** — Possible future directions.
 - **[docs/STRUCTURE.md](docs/STRUCTURE.md)** — Project layout.
@@ -206,6 +220,7 @@ docs/          # Technical documentation
 | **Microcks not responding** | `cd microcks && docker-compose restart && cd .. && .\reimport-apis-clean.ps1` |
 | **LLM errors** | Check the key for your `LLM_PROVIDER` (`OPENAI_API_KEY` or `OPENROUTER_API_KEY`), rate limits, and (if used) `OPENAI_BASE_URL`. An auth failure shows a clear in-chat message. |
 | **Model picker empty (OpenRouter)** | The catalog is fetched from OpenRouter; check network access. It falls back to the static list and re-tries after `MODEL_CATALOG_TTL`. |
+| **Free model slow / overloaded** | Pick a model with a green availability dot 🟢 in the picker (free models often get rate-limited). A model that just failed is flagged red until `MODEL_HEALTH_TTL` elapses. |
 
 ---
 
