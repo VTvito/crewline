@@ -75,7 +75,7 @@ The LLM is provider-agnostic. First configure your key, then pick **Docker**
 ### 1. Configure your API key
 
 ```bash
-git clone <YOUR-REPO-URL> && cd skillmatch
+git clone https://github.com/VTvito/skillmatch.git && cd skillmatch
 cp flask-agent/.env.example flask-agent/.env   # then edit it (see below)
 ```
 
