@@ -289,15 +289,80 @@ if (langPicker) {
     });
 }
 
+// ── Help / onboarding ────────────────────────────────────────────────────────
+// A "?" header button opens an opt-in guide (capability cards + clickable example
+// prompts + tips). A one-time hint nudges first-time visitors toward it. Both are
+// non-invasive: the guide is on-demand and the hint never returns once dismissed.
+const helpButton    = document.getElementById('help-button');
+const helpModal     = document.getElementById('help-modal');
+const helpModalCard = helpModal ? helpModal.querySelector('.help-modal') : null;
+const helpClose     = document.getElementById('help-modal-close');
+const helpGotIt     = document.getElementById('help-gotit');
+const onboardHint   = document.getElementById('onboard-hint');
+const onboardOpen   = document.getElementById('onboard-hint-open');
+const onboardClose  = document.getElementById('onboard-hint-close');
+const ONBOARDED_KEY = 'skillmatch.onboarded';
+let _lastFocusBeforeHelp = null;
+
+// Shared by the empty-state chips and the guide examples: drop the prompt into the
+// input, focus it (ready to send), and close the guide if it was the entry point.
+function usePrompt(msg) {
+    if (!msg) return;
+    userInput.value = msg;
+    closeHelp();
+    userInput.focus();
+}
+
+function openHelp() {
+    if (!helpModal) return;
+    dismissHint();  // opening the guide satisfies the first-visit nudge
+    _lastFocusBeforeHelp = document.activeElement;
+    helpModal.hidden = false;
+    if (helpModalCard) helpModalCard.focus();
+}
+
+function closeHelp() {
+    if (!helpModal || helpModal.hidden) return;
+    helpModal.hidden = true;
+    if (_lastFocusBeforeHelp && document.contains(_lastFocusBeforeHelp)) {
+        _lastFocusBeforeHelp.focus();
+    }
+    _lastFocusBeforeHelp = null;
+}
+
+// Persist that the user has seen the nudge so it never shows again.
+function dismissHint() {
+    if (onboardHint) onboardHint.hidden = true;
+    try { localStorage.setItem(ONBOARDED_KEY, '1'); } catch (e) { /* ignore */ }
+}
+
+function maybeShowHint() {
+    if (!onboardHint) return;
+    let seen = false;
+    try { seen = localStorage.getItem(ONBOARDED_KEY) === '1'; } catch (e) { seen = true; }
+    if (!seen) onboardHint.hidden = false;
+}
+
+if (helpButton) helpButton.addEventListener('click', openHelp);
+if (helpClose) helpClose.addEventListener('click', closeHelp);
+if (helpGotIt) helpGotIt.addEventListener('click', closeHelp);
+if (onboardOpen) onboardOpen.addEventListener('click', openHelp);
+if (onboardClose) onboardClose.addEventListener('click', dismissHint);
+// Close on backdrop click (but not when clicking inside the dialog card).
+if (helpModal) helpModal.addEventListener('click', (e) => { if (e.target === helpModal) closeHelp(); });
+// ESC closes the guide.
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && helpModal && !helpModal.hidden) closeHelp(); });
+// Guide example buttons reuse the chip behavior.
+document.querySelectorAll('.help-example').forEach(btn => {
+    btn.addEventListener('click', () => usePrompt(btn.dataset.message));
+});
+
 // ── Conversation sidebar logic ───────────────────────────────────────────────
 // (Re)attach click handlers to the example chips. Needed because the empty state
 // is restored by replacing chatContainer's innerHTML, which discards old nodes.
 function bindExamples() {
     document.querySelectorAll('.example-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            userInput.value = btn.dataset.message;
-            userInput.focus();
-        });
+        btn.addEventListener('click', () => usePrompt(btn.dataset.message));
     });
 }
 
@@ -447,6 +512,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadConversations().then(() => {
         if (currentConversationId) openConversation(currentConversationId);
     });
+    maybeShowHint();  // first-visit nudge toward the guide (once, then never again)
     userInput.focus();
 });
 

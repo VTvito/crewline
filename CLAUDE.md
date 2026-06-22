@@ -67,6 +67,11 @@ Microcks     (:8080, Docker)               ← mocks 4 OpenAPI specs from openap
 One-shot orchestration: `./start-demo.ps1` (starts all three, waits for health,
 opens the browser) and `./stop-demo.ps1`.
 
+Cross-platform: `docker compose up --build` from the repo root runs the whole
+stack (Microcks + a one-shot spec importer + MCP server + Flask) with only Docker
+installed; service-to-service URLs are injected via compose env. See
+`docker-compose.yml` and the per-service `Dockerfile`s.
+
 ## Key files
 
 - `flask-agent/app.py` — Flask routes, the multi-tool LLM loop (`/chat`), the

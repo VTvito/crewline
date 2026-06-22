@@ -1,0 +1,82 @@
+# SkillMatch — full stack in one command.
+#
+#   1. cp flask-agent/.env.example flask-agent/.env   # then set your API key
+#   2. docker compose up --build
+#   3. open http://localhost:5000
+#
+# Services talk to each other by name on the default compose network, so no host
+# ports are hard-coded between them. Only Flask (5000) and Microcks (8080) are
+# published to the host.
+
+services:
+  # Mock HR REST APIs (4 OpenAPI specs, imported by microcks-importer below).
+  microcks:
+    image: quay.io/microcks/microcks-uber:latest
+    environment:
+      - KEYCLOAK_ENABLED=false
+      - CORS_ENABLED=true
+      - CORS_ALLOWED_ORIGINS=*
+      - ASYNC_MINION_ENABLED=false
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  # One-shot: waits for Microcks, uploads the 4 specs, then exits. Mirrors
+  # reimport-apis-clean.ps1 (multipart upload, field "file").
+  microcks-importer:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      microcks:
+        condition: service_healthy
+    volumes:
+      - ./openapi:/openapi:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        for f in hr-employees training-catalog tender-planning job-positions; do
+          echo "Importing $$f.yaml ..."
+          curl -sf -F "file=@/openapi/$$f.yaml" http://microcks:8080/api/artifact/upload \
+            && echo " OK" || echo " FAILED"
+        done
+        echo "Import complete."
+    restart: "no"
+
+  # Go MCP server — tool implementations + per-session context.
+  mcp-server:
+    build: ./mcp-server
+    environment:
+      - MICROCKS_BASE_URL=http://microcks:8080
+      - MCP_PORT=8083
+    depends_on:
+      microcks:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Flask agent — web UI + LLM orchestration. Reads provider/keys from
+  # flask-agent/.env; the overrides below point it at the in-network services.
+  flask-agent:
+    build: ./flask-agent
+    env_file:
+      - ./flask-agent/.env
+    environment:
+      - FLASK_HOST=0.0.0.0
+      - FLASK_PORT=5000
+      - MCP_SERVER_URL=http://mcp-server:8083
+      - MICROCKS_BASE_URL=http://microcks:8080
+      - CHAT_DB_PATH=/app/data/chat.db
+    ports:
+      - "5000:5000"
+    volumes:
+      - chat-data:/app/data
+    depends_on:
+      - mcp-server
+    restart: unless-stopped
+
+volumes:
+  chat-data:

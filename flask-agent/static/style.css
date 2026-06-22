@@ -381,6 +381,268 @@ body {
     transform: translateY(-1px);
 }
 
+/* Help "?" button — round icon button matching the header control style */
+.help-btn {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid #3730a3;
+    color: #3730a3;
+    font-size: 1.1rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.help-btn:hover {
+    background: #3730a3;
+    color: white;
+    transform: translateY(-1px);
+}
+
+/* One-time onboarding hint: a small, non-blocking popover under the header */
+.onboard-hint {
+    position: fixed;
+    top: 76px;
+    right: 16px;
+    z-index: 1500;
+    max-width: 320px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: white;
+    border: 1px solid #c7c9e0;
+    border-left: 4px solid #4f46e5;
+    border-radius: 12px;
+    padding: 0.6rem 0.75rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    font-size: 0.85rem;
+    color: #334155;
+    animation: hint-in 0.25s ease-out;
+}
+
+.onboard-hint[hidden] { display: none; }
+
+.onboard-hint::before {
+    content: "";
+    position: absolute;
+    top: -7px;
+    right: 22px;
+    width: 12px;
+    height: 12px;
+    background: white;
+    border-left: 1px solid #c7c9e0;
+    border-top: 1px solid #c7c9e0;
+    transform: rotate(45deg);
+}
+
+.onboard-hint-text { flex: 1; line-height: 1.3; }
+
+.onboard-hint-open {
+    flex: 0 0 auto;
+    background: #3730a3;
+    color: white;
+    border: none;
+    border-radius: 20px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.onboard-hint-open:hover { background: #4f46e5; }
+
+.onboard-hint-close {
+    flex: 0 0 auto;
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.15rem;
+}
+
+.onboard-hint-close:hover { color: #475569; }
+
+@keyframes hint-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Help / guide modal */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    background: rgba(15, 23, 42, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    animation: overlay-in 0.18s ease-out;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.help-modal {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+    width: 100%;
+    max-width: 760px;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 1.5rem;
+    outline: none;
+    animation: modal-in 0.2s ease-out;
+}
+
+.help-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.help-modal-title {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: #3730a3;
+}
+
+.help-modal-close {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 1.3rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.help-modal-close:hover { background: #e2e8f0; }
+
+.help-modal-intro {
+    margin-top: 0.4rem;
+    color: #475569;
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+
+.help-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1.2rem;
+}
+
+.help-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    background: #fafbff;
+}
+
+.help-card-title {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.help-card-desc {
+    font-size: 0.84rem;
+    color: #64748b;
+    line-height: 1.35;
+    flex: 1;
+}
+
+.help-example {
+    align-self: flex-start;
+    background: white;
+    border: 1.5px solid #4f46e5;
+    color: #3730a3;
+    border-radius: 20px;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.help-example:hover {
+    background: #4f46e5;
+    color: white;
+    transform: translateY(-1px);
+}
+
+.help-tips {
+    margin-top: 1.3rem;
+    background: #f5f3ff;
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+}
+
+.help-tips-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #3730a3;
+    margin-bottom: 0.4rem;
+}
+
+.help-tips-list {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: #475569;
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
+.help-modal-footer {
+    margin-top: 1.3rem;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.help-gotit {
+    background: #3730a3;
+    color: white;
+    border: none;
+    border-radius: 25px;
+    padding: 0.6rem 1.6rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.help-gotit:hover { background: #4f46e5; transform: translateY(-1px); }
+
+@keyframes overlay-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+@keyframes modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .onboard-hint, .modal-overlay, .help-modal { animation: none; }
+}
+
 /* Conversation history sidebar */
 .conv-sidebar {
     flex: 0 0 240px;
@@ -796,19 +1058,38 @@ body {
 }
 
 @media (max-width: 768px) {
+    /* On phones the controls don't fit one fixed-height row, so let the header
+       grow and scroll with the page (keeps every control — incl. the ? help
+       button — reachable instead of overflowing off-screen). */
     .header {
         padding: .5rem;
+        position: static;
     }
 
     .footer {
         margin: 0;
         padding-bottom: 0;
     }
-    
+
     .header-content {
         flex-direction: row;
-        gap: 1rem;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.6rem;
         text-align: center;
+    }
+
+    .header-controls {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem;
+    }
+
+    /* Drop the verbose "🌐 Lingua" / "🧠 Modello" labels to save width; the
+       select and combobox stay self-explanatory. */
+    .model-picker-label,
+    .lang-picker-label {
+        display: none;
     }
 
     .send-button {
@@ -849,8 +1130,9 @@ body {
     .main-layout {
         padding: 1rem;
         flex-direction: column;
+        margin-top: 1rem;  /* header is static on mobile, so no fixed offset */
     }
-    
+
     .chat-section {
         order: 1;
         padding-right: 0;
@@ -899,4 +1181,23 @@ body {
     .examples {
         grid-template-columns: 1fr;
     }
+
+    /* Header is static (and may wrap) on mobile, so float the hint into normal
+       flow right below it instead of overlapping the wrapped controls. */
+    .onboard-hint {
+        position: static;
+        margin: 0.5rem 12px 0;
+        max-width: none;
+    }
+
+    .onboard-hint::before { display: none; }
+
+    .modal-overlay { padding: 0.75rem; }
+
+    .help-modal {
+        padding: 1.1rem;
+        max-height: 92vh;
+    }
+
+    .help-grid { grid-template-columns: 1fr; }
 }

@@ -61,3 +61,9 @@ flask-agent/data/
 *.dll
 *.so
 *.dylib
+
+# Node / Playwright UI eval tool
+node_modules/
+tools/ui-eval/node_modules/
+tools/ui-eval/test-results/
+playwright-report/

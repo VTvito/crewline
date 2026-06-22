@@ -49,8 +49,21 @@
                 <button id="clear-button" class="clear-btn" data-i18n-title="clearBtnTitle" title="Reimposta conversazione" data-i18n="clearBtn">
                     🔄 Nuova conversazione
                 </button>
+                <button type="button" id="help-button" class="help-btn"
+                        data-i18n-title="helpBtnTitle" title="Guida e suggerimenti"
+                        data-i18n-aria-label="helpBtnTitle" aria-label="Guida e suggerimenti"
+                        aria-haspopup="dialog">?</button>
             </div>
         </div>
+    </div>
+
+    <!-- One-time onboarding hint (first visit only, dismissible forever) -->
+    <div class="onboard-hint" id="onboard-hint" role="note" hidden>
+        <span class="onboard-hint-text" data-i18n="onboardHintText">👋 Nuovo qui? Apri la guida per vedere cosa posso fare.</span>
+        <button type="button" class="onboard-hint-open" id="onboard-hint-open" data-i18n="onboardHintOpen">Apri la guida</button>
+        <button type="button" class="onboard-hint-close" id="onboard-hint-close"
+                data-i18n-title="onboardHintDismiss" title="Chiudi suggerimento"
+                data-i18n-aria-label="onboardHintDismiss" aria-label="Chiudi suggerimento">×</button>
     </div>
 
     <!-- Two-column main layout -->
@@ -112,6 +125,66 @@
         </form>
         <div class="footer">
             <p data-i18n="footer">SkillMatch — Demo Assistente HR AI</p>
+        </div>
+    </div>
+
+    <!-- Help / guide modal (opt-in, reachable any time from the ? button) -->
+    <div class="modal-overlay" id="help-modal" hidden>
+        <div class="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" tabindex="-1">
+            <div class="help-modal-header">
+                <h2 class="help-modal-title" id="help-modal-title" data-i18n="helpTitle">Cosa posso fare per te</h2>
+                <button type="button" class="help-modal-close" id="help-modal-close"
+                        data-i18n-title="helpClose" title="Chiudi"
+                        data-i18n-aria-label="helpClose" aria-label="Chiudi">×</button>
+            </div>
+            <p class="help-modal-intro" data-i18n="helpIntro">Sono il tuo assistente HR. Scrivi in linguaggio naturale, oppure usa uno di questi spunti per iniziare.</p>
+
+            <div class="help-grid">
+                <div class="help-card">
+                    <h3 class="help-card-title" data-i18n="helpCardSearchTitle">🔎 Ricerca dipendenti</h3>
+                    <p class="help-card-desc" data-i18n="helpCardSearchDesc">Trova le persone giuste filtrando per competenze.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExSearchMsg" data-message="Trova dipendenti con competenze Azure e Kubernetes" data-i18n="helpExSearch">Prova: competenze Azure</button>
+                </div>
+                <div class="help-card">
+                    <h3 class="help-card-title" data-i18n="helpCardGapTitle">📊 Analisi gap di competenze</h3>
+                    <p class="help-card-desc" data-i18n="helpCardGapDesc">Confronta i requisiti di una gara con i profili disponibili.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExGapMsg" data-message="Analizza il gap di competenze per la gara TENDER-2025-001" data-i18n="helpExGap">Prova: analisi gap</button>
+                </div>
+                <div class="help-card">
+                    <h3 class="help-card-title" data-i18n="helpCardTrainingTitle">📚 Formazione</h3>
+                    <p class="help-card-desc" data-i18n="helpCardTrainingDesc">Suggerisco corsi per colmare le competenze mancanti.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExTrainingMsg" data-message="Suggerisci corsi per competenze di Cloud Computing" data-i18n="helpExTraining">Prova: corsi cloud</button>
+                </div>
+                <div class="help-card">
+                    <h3 class="help-card-title" data-i18n="helpCardProjectTitle">🗂️ Pianificazione progetti</h3>
+                    <p class="help-card-desc" data-i18n="helpCardProjectDesc">Definisci i requisiti una volta e riusali nella conversazione.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExProjectMsg" data-message="Sto pianificando il Progetto Apollo: mi serve uno Sviluppatore Senior con AWS, Go e Kubernetes" data-i18n="helpExProject">Prova: pianifica un progetto</button>
+                </div>
+                <div class="help-card">
+                    <h3 class="help-card-title" data-i18n="helpCardJobsTitle">💼 Posizioni aperte</h3>
+                    <p class="help-card-desc" data-i18n="helpCardJobsDesc">Esplora posizioni e candidature collegate alle gare.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExJobsMsg" data-message="Mostra le posizioni aperte" data-i18n="helpExJobs">Prova: posizioni aperte</button>
+                </div>
+                <div class="help-card">
+                    <h3 class="help-card-title" data-i18n="helpCardHistoryTitle">🕘 Cronologia e contesto</h3>
+                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc">Le conversazioni restano salvate; “/compact” riassume quelle lunghe.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-message="/compact" data-i18n="helpExHistory">Prova: riassumi la chat</button>
+                </div>
+            </div>
+
+            <div class="help-tips">
+                <h3 class="help-tips-title" data-i18n="helpTipsTitle">💡 Consigli rapidi</h3>
+                <ul class="help-tips-list">
+                    <li data-i18n-html="helpTip1">Cambia modello e lingua dai selettori in alto a destra.</li>
+                    <li data-i18n-html="helpTip2">Per i modelli gratuiti, il pallino indica la disponibilità.</li>
+                    <li data-i18n-html="helpTip3">Scrivi /compact per riassumere una conversazione lunga.</li>
+                    <li data-i18n-html="helpTip4">Le conversazioni sono salvate: ritrovale nella barra laterale.</li>
+                </ul>
+            </div>
+
+            <div class="help-modal-footer">
+                <button type="button" class="help-gotit" id="help-gotit" data-i18n="helpGotIt">Ho capito</button>
+            </div>
         </div>
     </div>
 

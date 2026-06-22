@@ -1,11 +1,18 @@
 # 🤖 SkillMatch — AI HR Assistant (MCP)
 
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Stack](https://img.shields.io/badge/stack-Flask%20%2B%20Go%20%2B%20Microcks-4f46e5)
+![LLM](https://img.shields.io/badge/LLM-OpenAI%20%7C%20OpenRouter-10a37f)
+![Run with Docker](https://img.shields.io/badge/run-docker%20compose-2496ed)
+
 A conversational AI assistant for HR resource management, built around the **Model Context
 Protocol (MCP)**. It helps managers find the right people for projects and tenders, analyze
 skill gaps, and recommend training — using an OpenAI-compatible LLM and realistic mock APIs.
 
 > A personal research project exploring advanced patterns in AI agent design: MCP-based tool
 > discovery/execution, server-side session memory, and production-grade LLM orchestration.
+
+![SkillMatch chat UI](docs/screenshots/01-home.png)
 
 ---
 
@@ -19,6 +26,19 @@ skill gaps, and recommend training — using an OpenAI-compatible LLM and realis
 | **Project planning** | Define requirements and reuse them across the conversation |
 | **Job positions** | Manage open positions and applications |
 | **Conversation history** | Persistent multi-conversation history (sidebar) with `/compact` |
+| **In-app guide** | A `?` button opens a built-in guide (capabilities + one-click example prompts), plus a one-time onboarding hint for first-time users |
+
+---
+
+## 📸 Screenshots
+
+| One-time onboarding hint | In-app guide (`?`) |
+|---|---|
+| ![Onboarding hint](docs/screenshots/02-onboarding-hint.png) | ![Guide](docs/screenshots/03-help-guide.png) |
+
+| Live model picker (OpenRouter) | Mobile |
+|---|---|
+| ![Model picker](docs/screenshots/04-model-picker.png) | ![Mobile](docs/screenshots/05-home-mobile.png) |
 
 ---
 
@@ -26,6 +46,14 @@ skill gaps, and recommend training — using an OpenAI-compatible LLM and realis
 
 ```
 Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → Microcks (mock APIs)
+```
+
+```mermaid
+flowchart LR
+    B["🌐 Browser<br/>:5000"] -->|"/chat (cookies)"| F["🐍 Flask Agent<br/>web UI + LLM orchestrator"]
+    F -->|"/list_tools · /execute_tool"| M["⚙️ MCP Server (Go)<br/>10 HR tools + session memory"]
+    M -->|"REST"| K["🧪 Microcks<br/>:8080 — 4 mock HR APIs"]
+    F -.->|"OpenAI-compatible"| L["🧠 LLM<br/>OpenAI / OpenRouter"]
 ```
 
 - **Flask Agent** (Python) — serves the web UI, orchestrates the LLM, discovers/executes
@@ -39,25 +67,19 @@ Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → Microc
 
 ---
 
-## ⚡ Quick start (5 min)
+## ⚡ Quick start
 
-### Prerequisites
-| Software | Min version | Check |
-|----------|-------------|-------|
-| Docker | Latest | `docker --version` |
-| Python | 3.8+ | `python --version` |
-| Go | 1.21+ | `go version` |
-| An OpenAI-compatible **or** OpenRouter API key | — | — |
+The LLM is provider-agnostic. First configure your key, then pick **Docker**
+(recommended, cross-platform) or **local processes**.
 
-### Setup
+### 1. Configure your API key
 
-**1. Clone & configure**
-```pwsh
+```bash
 git clone <YOUR-REPO-URL> && cd skillmatch
-cd flask-agent && cp .env.example .env   # then set your provider + API key (see below)
+cp flask-agent/.env.example flask-agent/.env   # then edit it (see below)
 ```
 
-The LLM is provider-agnostic. Pick one of the two setups in `flask-agent/.env`:
+Pick one of the two setups in `flask-agent/.env`:
 
 **OpenAI (or any OpenAI-compatible endpoint)**
 ```
@@ -77,32 +99,57 @@ With OpenRouter the model picker in the header is populated **live** from the
 OpenRouter catalog (searchable). See `.env.example` for all options
 (`LLM_MODELS`, `OPENROUTER_LIVE_MODELS`, attribution headers, etc.).
 
-**2. Install Python dependencies**
-```pwsh
-cd flask-agent
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-cd ..
+### 2a. Run with Docker (recommended)
+
+Only **Docker** is required — no local Python/Go toolchain. From the repo root:
+
+```bash
+docker compose up --build
 ```
 
-**3. Pull mock API infrastructure**
-```pwsh
-cd microcks && docker-compose pull && cd ..
+This starts all four pieces (Microcks, an importer that auto-loads the 4 mock
+specs, the Go MCP server, and the Flask agent) and serves the UI at
+**http://localhost:5000**. First boot pulls images and may take a couple of
+minutes; subsequent starts are fast. Stop with `Ctrl-C`, or:
+
+```bash
+docker compose down          # stop
+docker compose down -v       # stop and wipe the chat-history volume
 ```
 
-**4. Launch**
+### 2b. Run locally (alternative)
+
+Needs **Python 3.8+**, **Go 1.21+**, and **Docker** (for Microcks only).
+
 ```pwsh
+# Windows / PowerShell — starts all three services and opens the browser
 .\start-demo.ps1
+.\stop-demo.ps1               # stop
 ```
-Opens http://localhost:5000 (Flask), with Microcks @ 8080 and the MCP Server @ 8083.
 
-**Stop services:** `.\stop-demo.ps1`
+<details>
+<summary>Manual steps (any OS)</summary>
+
+```bash
+# 1. Python deps
+cd flask-agent && python -m venv venv
+.\venv\Scripts\Activate.ps1        # (Linux/Mac: source venv/bin/activate)
+pip install -r requirements.txt && cd ..
+
+# 2. Microcks + import the mock specs
+cd microcks && docker-compose up -d && cd ..
+./reimport-apis-clean.ps1          # uploads the 4 OpenAPI specs
+
+# 3. MCP server (own terminal) and Flask agent (own terminal)
+cd mcp-server && go run . hrserver
+cd flask-agent && python app.py
+```
+</details>
 
 ### Verify
-```pwsh
-curl http://localhost:5000/health
-curl http://localhost:8083/health
+```bash
+curl http://localhost:5000/health     # Flask (also checks MCP reachability)
+curl http://localhost:8083/health     # MCP server
 # Then try in the UI: "Find employees with Kubernetes skills"
 ```
 
@@ -167,11 +214,13 @@ AI:   [Azure/AWS courses with dates, costs, duration]
 ## 📁 Repository structure
 
 ```
-flask-agent/   # AI orchestrator (Python) — app.py, mcp_client.py, chat_store.py, SYSTEM_PROMPT.{it,en}.md, static/
-mcp-server/    # Business-logic server (Go) — main.go, mcp_hr_server.go (10 HR tools)
-microcks/      # Mock API server (docker-compose.yml)
-openapi/       # API specifications (4 mock HR APIs)
-docs/          # Technical documentation
+flask-agent/        # AI orchestrator (Python) — app.py, mcp_client.py, chat_store.py, SYSTEM_PROMPT.{it,en}.md, static/, Dockerfile
+mcp-server/         # Business-logic server (Go) — main.go, mcp_hr_server.go (10 HR tools), Dockerfile
+microcks/           # Mock API server (standalone docker-compose.yml)
+openapi/            # API specifications (4 mock HR APIs)
+tools/ui-eval/      # Playwright UI quality check + README screenshot capture
+docs/               # Technical documentation + screenshots/
+docker-compose.yml  # One-command full stack (Microcks + importer + MCP + Flask)
 ```
 
 ---

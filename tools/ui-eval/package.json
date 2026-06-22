@@ -1,0 +1,13 @@
+{
+  "name": "skillmatch-ui-eval",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright-based UI quality check + README screenshot capture for SkillMatch.",
+  "scripts": {
+    "eval": "node eval.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.0"
+  }
+}
