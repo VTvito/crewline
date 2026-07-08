@@ -15,9 +15,9 @@ Flask Agent (flask-agent/, Python)   ← orchestratore + UI + client LLM + stora
    │  GET /list_tools, POST /execute_tool   (HTTP JSON)
    ▼
 MCP Server (mcp-server/, Go)         ← implementazione tool + memoria di sessione (RAM)
-   │  GET <endpoint REST HR mock>
+   │  GET/POST/PUT <endpoint REST hr-api>
    ▼
-Microcks (:8080, Docker)             ← mock di 4 spec OpenAPI da openapi/
+hr-api (:8080, Go + SQLite)          ← implementa le 4 spec OpenAPI, seed dagli esempi, durevole
 ```
 
 Tre livelli ben separati. Il Flask agent **scopre i tool a runtime** dal server Go
@@ -31,10 +31,10 @@ di sessione** (gare/dipendenti/progetti recenti). Il client LLM è **OpenAI-comp
 |---|---|---|
 | **Flask agent** (`app.py`, `mcp_client.py`) | ✅ Giustificato | Dipendenze minime (`requirements.txt`: Flask 3, `openai` 2.6, requests, pydantic). Nessun ORM, nessun framework pesante. Adatto a un orchestratore single-process. |
 | **Go MCP server** (`mcp_hr_server.go`) | ✅ Giustificato | Solo stdlib `net/http`, nessun SDK MCP esterno → single binary, deploy semplice. Sessioni protette da `sync.RWMutex`, eviction TTL. |
-| **Microcks** | ⚠️ Pesante ma utile | Vedi §3. |
+| **hr-api** (`hr-api/`) | ✅ Giustificato | Vedi §3. |
 | **Frontend** (`static/`) | ✅ Ottimo | Vanilla JS, nessun build step, i18n e model-picker fatti a mano, accessibile (aria-*). |
-| **Orchestrazione** | ✅ Migliorata | `docker compose up --build` cross-platform (Microcks + importer + MCP + Flask). Gli script `.ps1` con health-check restano per il dev locale su Windows. |
-| **Maturità produzione** | ⚠️ Lacune residue | Dockerfile per servizio + compose unico ora presenti; restano da fare: CI, test solo `.ps1` ad-hoc, immagine Microcks su tag `latest`. |
+| **Orchestrazione** | ✅ Migliorata | `docker compose up --build` cross-platform (hr-api + MCP + Flask). Gli script `.ps1` con health-check restano per il dev locale su Windows. |
+| **Maturità produzione** | ⚠️ Lacune residue | Dockerfile per servizio + compose unico ora presenti; restano da fare: CI, test solo `.ps1` ad-hoc, immagini su tag mobili. |
 
 ### Punti di forza
 - **Disaccoppiamento netto** dei tre livelli; i tool sono scopribili dinamicamente,
@@ -48,33 +48,35 @@ di sessione** (gare/dipendenti/progetti recenti). Il client LLM è **OpenAI-comp
 - **`FLASK_SECRET_KEY` opzionale**: se non impostata, chiave random per-processo →
   i cookie di sessione si invalidano a ogni restart (`app.py` avvisa nel log).
 - **Nessuna autenticazione**: l'identità è un cookie per-browser (vedi §4).
-- **Produzione**: mancano CI e il **versionamento di Microcks** (immagine ancora su
-  tag `latest`). Le immagini Docker dell'app e il compose unico sono invece presenti.
+- **Produzione**: mancano CI e il **pinning delle versioni delle immagini** (tag
+  mobili). Le immagini Docker dell'app e il compose unico sono invece presenti.
 
-## 3. Cos'è Microcks (e serve davvero?)
+## 3. Cos'è hr-api (e perché ha sostituito il mock stateless)
 
-**Cosa fa**: è un **mock server guidato da contratto**. Prende le spec OpenAPI in
-`openapi/*.yaml` (employees, training-catalog, tender-planning, job-positions) ed
-espone **endpoint REST finti** che rispondono con gli `examples` scritti *dentro le
-stesse YAML*. Non esiste un database HR reale: i dati di esempio vivono nelle spec.
+**Cosa fa**: è un piccolo **servizio REST stateful** (Go + `net/http` +
+`modernc.org/sqlite`, pure-Go) in `hr-api/` che implementa le 4 spec OpenAPI in
+`openapi/*.yaml` (employees, training-catalog, tender-planning, job-positions) sotto
+path puliti `/api/...`. All'avvio, su DB vuoto, fa **seed** dagli `examples` delle
+spec (estratti in `hr-api/seed/*.json`); poi il file SQLite (`HR_DB_PATH`, su volume)
+è la **fonte di verità**.
 
-**Come gira**: un singolo container `quay.io/microcks/microcks-uber:latest` su
-`:8080`, con Keycloak/Mongo/async **disattivati** (`microcks/docker-compose.yml`).
-Le spec si caricano con POST multipart a `/api/artifact/upload`: in automatico via
-il servizio one-shot `microcks-importer` (root `docker-compose.yml`), oppure a mano
-con `reimport-apis-clean.ps1` quando si usa lo stack locale.
+**Perché non più il mock precedente**: il POC ora è *agentico* — espone tool di
+**scrittura** (crea posizione/gara, iscrivi a corso, aggiorna disponibilità,
+candidatura). Il mock precedente era **stateless**: una `POST`/`PUT` tornava
+`200/201` ma non persisteva, quindi il loop "crea → poi compare in lista" non si
+chiudeva. Inoltre il suo dispatcher ignorava i query param, costringendo a filtri
+client-side nel server Go. `hr-api` **persiste le write** e **filtra lato server**,
+eliminando entrambi i problemi.
 
-**Cosa dà in più** rispetto a un mock banale: validazione di conformità alla spec,
-dispatch per scenario via header `X-Scenario`, e una **UI** su `:8080` con gli
-endpoint e lo storico delle chiamate.
+**Come gira**: `cd hr-api && go run .` (porta `HR_API_PORT`, default 8080), oppure
+come servizio nel `docker-compose.yml` root con volume `hr-api-data`. Nessun import:
+le spec sono contratto + seed; il seed si rigenera con `python hr-api/seed/_extract.py`.
 
-**Si può semplificare?** Sì. Per una demo gli stessi mock si servono con:
-- **Prism** (`@stoplight/prism`): un comando, genera il mock dalla OpenAPI, niente Docker;
-- un mini-server statico (~100 righe) che restituisce JSON fissi.
-
-**Trade-off**: perdi UI, validazione e scenari. **Raccomandazione**: tienilo se ti
-servono UI/validazione/scenari; altrimenti Prism riduce molto il footprint. In ogni
-caso **pinna la versione** dell'immagine invece di `latest`.
+**Cosa si è perso**: la UI del vecchio mock e il dispatch per scenario via header
+`X-Scenario`. Per questo POC non servono; in cambio si ottengono persistenza reale,
+filtri veri e zero dipendenze infrastrutturali pesanti. Per agganciare **sistemi
+aziendali reali** si sostituisce/affianca `hr-api` dietro lo stesso contratto OpenAPI
+(vedi [ROADMAP.md](ROADMAP.md)).
 
 ## 4. Context, chat e cronologia
 
@@ -133,8 +135,8 @@ Per ricordare *oltre* la finestra senza far crescere i token in modo lineare:
 2. **(Fatto)** Dockerfile per servizio + `docker-compose` unico cross-platform.
 3. **Sicurezza/identità**: aggiungere autenticazione prima di qualunque deploy
    multi-utente (oggi l'identità è un cookie non autenticato).
-4. **Produzione**: **pinnare la versione di Microcks** (oggi `latest`) e impostare
-   sempre `FLASK_SECRET_KEY`.
+4. **Produzione**: **pinnare le versioni delle immagini** (oggi tag mobili) e
+   impostare sempre `FLASK_SECRET_KEY`.
 5. **Robustezza Go**: aggiungere un cap di dimensione alla mappa sessioni (oltre al TTL).
 6. **CI**: una pipeline minima (`go build/vet`, `py_compile`/lint, smoke test) per
    prevenire regressioni.
@@ -147,4 +149,4 @@ Per ricordare *oltre* la finestra senza far crescere i token in modo lineare:
 - Compaction: `compact_conversation`, `maybe_autocompact`, `_summarize` in `app.py`.
 - Route conversazioni: `GET/POST /conversations`, `…/messages`, `PATCH/DELETE`,
   `…/compact` in `app.py`.
-- Microcks: `microcks/docker-compose.yml`, `reimport-apis-clean.ps1`, `openapi/*.yaml`.
+- hr-api: `hr-api/` (Go + SQLite: `handlers.go`, `store.go`, `seed.go`), `openapi/*.yaml` (contratto + seed).

@@ -38,17 +38,21 @@ if ($mcpProcesses) {
 }
 Write-Host ""
 
-# Stop Microcks
-Write-Host "3️⃣ Stopping Microcks..." -ForegroundColor Yellow
-cd microcks
-$microcksRunning = docker ps --filter "name=microcks" --filter "status=running" -q
-if ($microcksRunning) {
-    docker-compose down
-    Write-Host "   ✅ Stopped Microcks" -ForegroundColor Green
+# Stop hr-api (port 8080)
+Write-Host "3️⃣ Stopping hr-api..." -ForegroundColor Yellow
+$hrProcesses = Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
+if ($hrProcesses) {
+    foreach ($processId in $hrProcesses) {
+        try {
+            Stop-Process -Id $processId -Force
+            Write-Host "   ✅ Stopped hr-api (PID: $processId)" -ForegroundColor Green
+        } catch {
+            Write-Host "   ⚠️  Could not stop PID $processId" -ForegroundColor Yellow
+        }
+    }
 } else {
-    Write-Host "   ℹ️  Microcks not running" -ForegroundColor Gray
+    Write-Host "   ℹ️  hr-api not running" -ForegroundColor Gray
 }
-cd ..
 Write-Host ""
 
 Write-Host "✅ All services stopped!" -ForegroundColor Green

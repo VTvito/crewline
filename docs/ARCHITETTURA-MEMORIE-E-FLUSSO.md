@@ -66,7 +66,7 @@ Dettagli in `flask-agent/.env.example`.
 5. **Prompt**: system prompt per lingua + data + contesto + eventuale summary di
    compaction + **finestra recente** dal DB + messaggio corrente.
 6. **Loop tool**: il modello può chiamare tool (eseguiti dal server Go contro le
-   API mock Microcks); cap a `MAX_TOOL_CALL_ITERATIONS`.
+   API hr-api); cap a `MAX_TOOL_CALL_ITERATIONS`.
 7. **Persistenza**: messaggio utente + risposta salvati su SQLite; titolo
    generato dal primo messaggio; eventuale auto-compaction.
 8. **Risposta**: JSON con testo, tool usati e `conversation_id`.

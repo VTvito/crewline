@@ -1,13 +1,13 @@
 ---
 name: run-e2e
-description: Bring up the whole stack with docker compose and run end-to-end smoke checks (Microcks health, spec import, Flask /health, /models, a real /chat), then tear down. Use to validate that the Docker stack starts and works.
+description: Bring up the whole stack with docker compose and run end-to-end smoke checks (hr-api health, Flask /health, /models, a real /chat), then tear down. Use to validate that the Docker stack starts and works.
 ---
 
 # End-to-end smoke test of the Docker stack
 
-Validates that `docker compose up --build` produces a working stack: Microcks
-imports the 4 specs, Flask reaches the MCP server, and a real `/chat` flows all
-the way to the mock APIs.
+Validates that `docker compose up --build` produces a working stack: hr-api seeds
+its SQLite from the OpenAPI examples, Flask reaches the MCP server, and a real
+`/chat` flows all the way to hr-api.
 
 ## Preconditions
 - Docker Desktop running.
@@ -17,43 +17,47 @@ the way to the mock APIs.
 
 ## Steps
 
-1. **Build & start** from the repo root (the first build pulls Microcks and may
-   take a few minutes):
+1. **Build & start** from the repo root (the first build compiles the Go
+   services and may take a few minutes):
    ```
    docker compose up --build -d
    ```
 
-2. **Wait for health & import.** Confirm Microcks is healthy and the one-shot
-   importer loaded all four specs:
+2. **Wait for services.** Confirm the three services are up:
    ```
-   docker compose ps                      # microcks should be (healthy)
-   docker compose logs microcks-importer  # expect 4x "... OK" + "Import complete."
+   docker compose ps                # hr-api, mcp-server, flask-agent
+   docker compose logs hr-api       # expect "seed: loaded N rows ..." then "listening"
    ```
 
 3. **Smoke-check the endpoints:**
    - `GET http://localhost:5000/health` → `{"status":"healthy","mcp_healthy":true}`.
-   - `GET http://localhost:8080/api/services` → at least 4 services (the HR APIs).
+   - `GET http://localhost:8080/api/gare` → `{"tenders":[...],"totale":15}` (seeded).
    - `GET http://localhost:5000/models` → provider, default model, and the list.
 
-4. **Real `/chat` (end-to-end LLM → MCP tool → Microcks):**
+4. **Real `/chat` (end-to-end LLM → MCP tool → hr-api):**
    ```
    curl -s -X POST http://localhost:5000/chat \
      -H 'Content-Type: application/json' \
      -d '{"message":"Quante gare ci sono in totale?","lang":"it"}'
    ```
    Expect a non-error reply citing real tender ids (e.g. `TENDER-2025-001`), which
-   proves the tool call reached the mock data.
+   proves the tool call reached hr-api's data.
 
-5. **(Optional) app-level scripts** against the running stack:
+5. **(Optional) streaming + write/HITL checks:**
+   - `POST http://localhost:5000/chat/stream` returns `text/event-stream` (SSE).
+   - A write request (e.g. "apri una posizione per Data Engineer…") returns
+     `requires_confirmation`; confirm via `POST /chat/confirm`.
+
+6. **(Optional) app-level scripts** against the running stack:
    `pwsh tests/test-full-flow.ps1`, `tests/test-context-retention.ps1`.
 
-6. **Tear down** (keep the chat-history volume):
+7. **Tear down** (keep the data volumes):
    ```
-   docker compose down            # add -v to also wipe the chat-data volume
+   docker compose down            # add -v to also wipe chat-data + hr-api-data
    ```
 
 ## Notes
-- If the importer logged a FAILED, Microcks likely wasn't healthy yet — re-run
-  the importer service or `reimport-apis-clean.ps1`, or restart the stack.
+- hr-api seeds only an empty DB; on restart it keeps the durable `hr-api-data`
+  volume, so writes from a previous run persist.
 - `/chat` errors with a clear in-chat message when the LLM key is missing/invalid;
   that means the stack is fine but the provider isn't configured.

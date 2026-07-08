@@ -37,8 +37,8 @@ tags:
     description: Sistema di raccomandazione corsi basato su gap competenze
 
 servers:
-  - url: http://localhost:8080/rest/Training+Catalog+API/1.0.0
-    description: Microcks Mock Server
+  - url: http://localhost:8080/api
+    description: hr-api (local dev server)
 
 paths:
   /corsi:
@@ -592,30 +592,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 100
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          
-          // Gestione scenari
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "empty": 
-                  return "empty"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /corsi/{id_corso}:
     get:
       summary: Dettaglio corso specifico
@@ -724,35 +700,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          def idCorso = mockRequest.getPath().tokenize('/')[2]
-          
-          // Logica basata su ID corso se non specificato scenario
-          if (scenario == "success" && idCorso == "CORSO-99999") {
-              return "notfound"
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "notfound": 
-                  return "notfound"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /corsi/{id_corso}/iscrizioni:
     post:
       summary: Iscrive dipendenti a corso
@@ -886,45 +833,6 @@ paths:
                   value:
                     error: "Errore durante l'iscrizione"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 150
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          def requestBody = mockRequest.getRequestContent()
-          
-          // Validazione body se presente
-          if (requestBody && requestBody != "") {
-              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
-              
-              // Validazione lista dipendenti
-              if (!jsonBody.id_dipendenti || jsonBody.id_dipendenti.size() == 0) {
-                  return "empty_list"
-              }
-              
-              // Massimo 10 partecipanti per iscrizione
-              if (jsonBody.id_dipendenti.size() > 10) {
-                  return "too_many_participants"
-              }
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "notfound": 
-                  return "notfound"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /corsi/raccomandazioni:
     get:
       summary: Suggerimenti corsi basati su gap
@@ -1176,54 +1084,6 @@ paths:
                   value:
                     error: "Errore durante la generazione delle raccomandazioni"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 100
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          
-          // Se scenario esplicito, usalo
-          if (scenario != "success") {
-              return scenario
-          }
-          
-          // Altrimenti, routing basato su competenza_mancante
-          def queryParams = mockRequest.getRequest().getParameterMap()
-          def competenza = queryParams.get("competenza_mancante")
-          
-          if (competenza != null && competenza.size() > 0) {
-              def comp = competenza[0].toLowerCase()
-              
-              // Pattern matching per competenze comuni
-              if (comp.contains("power") || comp.contains("bi") || comp.contains("powerbi")) {
-                  return "powerbi"
-              } else if (comp.contains("python")) {
-                  return "python"
-              } else if (comp.contains("sql")) {
-                  return "sql"
-              } else if (comp.contains("java")) {
-                  return "java"  // Specific Java courses
-              } else if (comp.contains("scrum") || comp.contains("agile")) {
-                  return "scrum"  // Specific Scrum/Agile courses
-              } else if (comp.contains("cloud") || comp.contains("azure")) {
-                  return "success"  // Azure courses cover Cloud Computing
-              } else if (comp.contains("kubernetes") || comp.contains("k8s")) {
-                  return "success_alt"
-              } else if (comp.contains("devops") || comp.contains("ci/cd") || comp.contains("cicd")) {
-                  return "devops"  // NEW: DevOps courses
-              } else {
-                  // Default: return success instead of empty for unknown competenze
-                  return "success"
-              }
-          }
-          
-          // Default: Azure courses
-          return "success"
-
 components:
   schemas:
     Corso:

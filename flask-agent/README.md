@@ -1,6 +1,6 @@
 # Flask Agent - AI Orchestrator
 
-AI Agent per HR Skills Platform. Orchestra LLM + MCP Server + Microcks.
+AI Agent per HR Skills Platform. Orchestra LLM + MCP Server + hr-api.
 Supporta due provider via `LLM_PROVIDER`: **openai** (OpenAI / Azure / endpoint
 compatibili) e **openrouter** (gateway multi-modello con model picker live in UI).
 
@@ -24,7 +24,7 @@ python app.py         # http://127.0.0.1:5000
 | `GET/POST/PATCH/DELETE /conversations…` | Storico conversazioni persistenti (+ `/compact`) |
 | `POST /clear` | Reset (legacy, sostituito da `POST /conversations`) |
 
-**Prerequisiti:** MCP Server (:8083) e Microcks (:8080) devono essere attivi.
+**Prerequisiti:** MCP Server (:8083) e hr-api (:8080) devono essere attivi.
 
 ## Variabili d'ambiente (estratto)
 

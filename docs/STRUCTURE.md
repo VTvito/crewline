@@ -3,16 +3,16 @@
 ## Root-level files
 
 ### 🚀 Scripts (automation)
-- `start-demo.ps1` - Start all services (Microcks + MCP Server + Flask Agent)
+- `start-demo.ps1` - Start all services (hr-api + MCP Server + Flask Agent)
 - `stop-demo.ps1` - Stop all services gracefully
-- `reimport-apis-clean.ps1` - Re-import the OpenAPI specs into Microcks after updates
+- `hr-api/seed/_extract.py` - Regenerate the hr-api seed JSON from the OpenAPI examples
 
 ### 🐳 Stack
-- `docker-compose.yml` - One-command full stack (Microcks + importer + MCP + Flask)
+- `docker-compose.yml` - One-command full stack (hr-api + MCP + Flask)
 
 ### 🧪 Tests
 - `tests/` - App-level PowerShell smoke/behavior tests (run against `:5000`)
-- `openapi/tests/` - Spec-level tests (`.http` + `Test-ApiHR.ps1`) against Microcks
+- `openapi/tests/` - Spec-level tests (`.http` + `Test-ApiHR.ps1`) against hr-api
 - `tools/ui-eval/` - Playwright UI check + README screenshot capture
 
 ### 📖 Documentation
@@ -24,7 +24,7 @@
 
 ## 📚 `/docs` folder
 
-- **`STACK-EVALUATION.md`** — Stack evaluation, Microcks explained, history/cost trade-offs.
+- **`STACK-EVALUATION.md`** — Stack evaluation, hr-api explained, history/cost trade-offs.
 - **`ARCHITETTURA-MEMORIE-E-FLUSSO.md`** (Italian) — The two memories (persistent
   SQLite history + MCP in-memory context) and the `/chat` flow.
 - **`SYSTEM-PROMPT-EXPLAINED.md`** — System-prompt design (externalized per language).
@@ -55,8 +55,10 @@ mcp-server/           # Go MCP server (business logic / tools)
 ├── mcp_hr_server.go  # Tool implementations (10 HR tools)
 └── Dockerfile        # MCP server container image
 
-microcks/             # Mock API infrastructure
-├── docker-compose.yml  # Standalone Microcks (also started by the root compose)
+hr-api/               # Stateful HR REST API (Go + SQLite)
+├── handlers.go          # REST routes + filters
+├── store.go             # SQLite document store
+├── seed.go + seed/*.json # data seeded from the OpenAPI examples
 └── README.md
 
 openapi/              # API specifications (4 mock HR APIs)
@@ -92,7 +94,7 @@ cd mcp-server && go build ./... # 3. rebuild Go  (and/or pip install for Python)
 ## 🧩 Architecture at a glance
 
 ```
-Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → Microcks (mock APIs)
+Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → hr-api (SQLite)
 ```
 
 The Flask agent discovers tools dynamically from the MCP server and orchestrates an

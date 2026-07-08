@@ -5,7 +5,7 @@ Smoke/behavior test a livello applicativo: guidano lo stack già avviato via
 
 ## Prerequisiti
 
-Lo stack deve essere attivo su `:5000` (e quindi MCP `:8083` + Microcks `:8080`):
+Lo stack deve essere attivo su `:5000` (e quindi MCP `:8083` + hr-api `:8080`):
 
 ```powershell
 docker compose up --build      # dalla root del repo
@@ -31,6 +31,6 @@ pwsh tests/test-ui-behavior.ps1
 
 ## Test correlati
 
-- `openapi/tests/` — test a livello di spec (`.http` + `Test-ApiHR.ps1`) contro Microcks.
+- `openapi/tests/` — test a livello di spec (`.http` + `Test-ApiHR.ps1`) contro hr-api.
 - `tools/ui-eval/eval.mjs` — check UI con Playwright + cattura screenshot del README
   (`node tools/ui-eval/eval.mjs`, richiede `npm install` in `tools/ui-eval/`).

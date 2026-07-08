@@ -60,9 +60,9 @@ Se falliscono: verifica che i servizi rispondano
 ## Deployment (checklist produzione)
 
 - [ ] `FLASK_SECRET_KEY` impostata (random) e `SESSION_COOKIE_SECURE=True` (HTTPS).
-- [ ] `MCP_SERVER_URL`/`MICROCKS_BASE_URL` puntati agli ambienti reali.
+- [ ] `MCP_SERVER_URL`/`HR_API_URL` puntati agli ambienti reali.
 - [ ] Chiavi API da un secret store, non da `.env` in chiaro.
-- [ ] Immagine Microcks pinnata a una versione; monitoring/log attivi.
+- [ ] Immagini pinnate a una versione; monitoring/log attivi.
 - [ ] Backup del file SQLite (`CHAT_DB_PATH`) se la cronologia va conservata.
 
 ## Formato dei commit

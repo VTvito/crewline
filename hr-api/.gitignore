@@ -1,0 +1,5 @@
+# Local SQLite data (durable store lives on a Docker volume in prod)
+/data/
+# Build artifacts
+*.exe
+hr-api

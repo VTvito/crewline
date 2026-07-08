@@ -37,8 +37,8 @@ tags:
     description: Monitoraggio disponibilità e allocazioni
 
 servers:
-  - url: http://localhost:8080/rest/HR+Employees+API/1.0.0
-    description: Microcks Mock Server
+  - url: http://localhost:8080/api
+    description: hr-api (local dev server)
 
 paths:
   /dipendenti:
@@ -2147,31 +2147,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 100
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "success_alt":
-                  return "success_alt"
-              case "empty": 
-                  return "empty"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-    
     post:
       summary: Crea nuovo profilo dipendente
       tags:
@@ -2250,24 +2225,6 @@ paths:
                   value:
                     error: "Errore durante la creazione del dipendente"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /dipendenti/{id_dipendente}:
     get:
       summary: Dettaglio dipendente singolo
@@ -2417,41 +2374,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          def idDipendente = mockRequest.getPath().tokenize('/')[2]
-          
-          // Validazione formato ID
-          if (!idDipendente.startsWith("EMP-")) {
-              return "invalid_id"
-          }
-          
-          // Logica basata su ID se non specificato scenario
-          if (scenario == "success" && idDipendente == "EMP-99999") {
-              return "notfound"
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "notfound": 
-                  return "notfound"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-          }
-
   /dipendenti/{id_dipendente}/competenze:
     put:
       summary: Aggiorna competenze dipendente
@@ -2578,62 +2500,6 @@ paths:
                   value:
                     error: "Errore durante l'aggiornamento"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 150
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          def idDipendente = mockRequest.getPath().tokenize('/')[2]
-          def requestBody = mockRequest.getRequestContent()
-          
-          // Validazione formato ID
-          if (!idDipendente.startsWith("EMP-")) {
-              return "invalid_id"
-          }
-          
-          // Validazione body
-          if (requestBody && requestBody != "") {
-              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
-              
-              // Verifica che almeno un array sia presente e non vuoto
-              def hasAggiunte = jsonBody.competenze_da_aggiungere && jsonBody.competenze_da_aggiungere.size() > 0
-              def hasRimosse = jsonBody.competenze_da_rimuovere && jsonBody.competenze_da_rimuovere.size() > 0
-              
-              if (!hasAggiunte && !hasRimosse) {
-                  return "empty_request"
-              }
-              
-              // Validazione livelli
-              if (hasAggiunte) {
-                  for (comp in jsonBody.competenze_da_aggiungere) {
-                      if (comp.livello && !["junior", "intermedio", "esperto"].contains(comp.livello)) {
-                          return "invalid_level"
-                      }
-                      // Simula duplicato se competenza è "Java"
-                      if (comp.nome == "Java") {
-                          return "duplicate_skill"
-                      }
-                  }
-              }
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "notfound": 
-                  return "notfound"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /dipendenti/{id_dipendente}/disponibilita:
     put:
       summary: Aggiorna disponibilità dipendente
@@ -2748,46 +2614,6 @@ paths:
                   value:
                     error: "Errore durante l'aggiornamento"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 100
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          def idDipendente = mockRequest.getPath().tokenize('/')[2]
-          def requestBody = mockRequest.getRequestContent()
-          
-          // Validazione formato ID
-          if (!idDipendente.startsWith("EMP-")) {
-              return "invalid_id"
-          }
-          
-          // Validazione body
-          if (requestBody && requestBody != "") {
-              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
-              
-              // Campo disponibile è obbligatorio
-              if (!jsonBody.containsKey("disponibile")) {
-                  return "missing_field"
-              }
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "notfound": 
-                  return "notfound"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
 components:
   schemas:
     Dipendente:

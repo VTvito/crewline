@@ -1,12 +1,12 @@
-# Test Suite Automatizzata per API HR Microcks
+# Test Suite Automatizzata per API HR hr-api
 # Esegue test su tutte le 4 API e genera report
 
 param(
-    [string]$MicrocksUrl = "http://localhost:8080",
+    [string]$HrApiUrl = "http://localhost:8080",
     [switch]$Verbose
 )
 
-Write-Host "🧪 Test Suite API HR - Microcks" -ForegroundColor Cyan
+Write-Host "🧪 Test Suite API HR - hr-api" -ForegroundColor Cyan
 Write-Host "=================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -70,7 +70,7 @@ function Test-ApiEndpoint {
 Write-Host "📍 Testing Training Catalog API..." -ForegroundColor Yellow
 Write-Host ""
 
-$baseUrl = "$MicrocksUrl/rest/Training+Catalog+API/1.0.0"
+$baseUrl = "$HrApiUrl/api"
 
 Test-ApiEndpoint `
     -Name "Lista corsi - success" `
@@ -123,7 +123,7 @@ Write-Host ""
 Write-Host "📍 Testing API HR Employees Dipendenti..." -ForegroundColor Yellow
 Write-Host ""
 
-$baseUrl = "$MicrocksUrl/rest/HR+Employees+API/1.0.0"
+$baseUrl = "$HrApiUrl/api"
 
 Test-ApiEndpoint `
     -Name "Lista dipendenti - success" `
@@ -173,7 +173,7 @@ Write-Host ""
 Write-Host "📍 Testing Job Positions API..." -ForegroundColor Yellow
 Write-Host ""
 
-$baseUrl = "$MicrocksUrl/rest/Job+Positions+API/1.0.0"
+$baseUrl = "$HrApiUrl/api"
 
 Test-ApiEndpoint `
     -Name "Lista job positions - success" `
@@ -245,7 +245,7 @@ Write-Host ""
 Write-Host "📍 Testing Tender Planning API..." -ForegroundColor Yellow
 Write-Host ""
 
-$baseUrl = "$MicrocksUrl/rest/Tender+Planning+API/1.0.0"
+$baseUrl = "$HrApiUrl/api"
 
 Test-ApiEndpoint `
     -Name "Lista gare - success" `
@@ -315,6 +315,6 @@ if ($failedTests -eq 0) {
     exit 0
 } else {
     Write-Host "⚠️  Alcuni test sono falliti" -ForegroundColor Yellow
-    Write-Host "Verifica la configurazione di Microcks e le API importate" -ForegroundColor Yellow
+    Write-Host "Verifica la configurazione di hr-api e le API importate" -ForegroundColor Yellow
     exit 1
 }

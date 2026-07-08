@@ -47,56 +47,39 @@ try {
 
 Write-Host ""
 
-# Step 1: Start Microcks
-Write-Host "1️⃣ Starting Microcks (Mock APIs)..." -ForegroundColor Yellow
-cd microcks
-$microcksRunning = docker ps --filter "name=microcks" --filter "status=running" -q
-if ($microcksRunning) {
-    Write-Host "   ⚠️  Microcks already running" -ForegroundColor Yellow
-} else {
-    docker-compose up -d
-    Start-Sleep -Seconds 5
-    
-    # Wait for Microcks to be healthy
+# Step 1: Start hr-api (stateful HR REST API backed by SQLite)
+Write-Host "1️⃣ Starting hr-api (HR REST API + SQLite)..." -ForegroundColor Yellow
+Write-Host "   Port: :8080" -ForegroundColor Gray
+
+try {
+    $null = Invoke-RestMethod -Uri "http://localhost:8080/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
+    Write-Host "   ⚠️  hr-api already running" -ForegroundColor Yellow
+} catch {
+    Write-Host "   Starting hr-api in background..." -ForegroundColor Gray
+    $hrProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\hr-api'; go run ." -PassThru -WindowStyle Normal
+    Start-Sleep -Seconds 3
+
     $maxAttempts = 12
     $attempt = 0
     $healthy = $false
-    
-    Write-Host "   Waiting for Microcks to be healthy..." -ForegroundColor Gray
+    Write-Host "   Waiting for hr-api to be healthy..." -ForegroundColor Gray
     while ($attempt -lt $maxAttempts -and -not $healthy) {
         try {
-            $response = Invoke-RestMethod -Uri "http://localhost:8080" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
+            $null = Invoke-RestMethod -Uri "http://localhost:8080/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
             $healthy = $true
-            Write-Host "   ✅ Microcks is healthy" -ForegroundColor Green
+            Write-Host "   ✅ hr-api is healthy (seeded from the OpenAPI examples)" -ForegroundColor Green
         } catch {
             $attempt++
             Write-Host "   ⏳ Attempt $attempt/$maxAttempts..." -ForegroundColor Gray
-            Start-Sleep -Seconds 5
+            Start-Sleep -Seconds 2
         }
     }
-    
+
     if (-not $healthy) {
-        Write-Host "   ❌ Microcks failed to start" -ForegroundColor Red
+        Write-Host "   ❌ hr-api failed to start" -ForegroundColor Red
         exit 1
     }
-    
-    # Verify APIs are loaded
-    Write-Host "   Verifying API imports..." -ForegroundColor Gray
-    try {
-        $apis = Invoke-RestMethod -Uri "http://localhost:8080/api/services" -Method Get -TimeoutSec 5 -ErrorAction SilentlyContinue
-        $apiCount = ($apis | Measure-Object).Count
-        
-        if ($apiCount -lt 4) {
-            Write-Host "   ⚠️  Only $apiCount APIs loaded (expected 4+)" -ForegroundColor Yellow
-            Write-Host "   Run: .\reimport-apis-clean.ps1 to import the HR APIs" -ForegroundColor Yellow
-        } else {
-            Write-Host "   ✅ $apiCount APIs loaded" -ForegroundColor Green
-        }
-    } catch {
-        Write-Host "   ⚠️  Could not verify API count (Microcks may still be initializing)" -ForegroundColor Yellow
-    }
 }
-cd ..
 Write-Host ""
 
 # Step 2: Start MCP Server
@@ -153,8 +136,8 @@ try {
         $tools = Invoke-RestMethod -Uri "http://localhost:8083/list_tools" -Method Get -TimeoutSec 3 -ErrorAction SilentlyContinue
         $toolCount = $tools.tools.Count
         
-        if ($toolCount -lt 10) {
-            Write-Host "   ⚠️  Only $toolCount tools loaded (expected 10)" -ForegroundColor Yellow
+        if ($toolCount -lt 15) {
+            Write-Host "   ⚠️  Only $toolCount tools loaded (expected 15)" -ForegroundColor Yellow
         } else {
             Write-Host "   ✅ All $toolCount tools loaded" -ForegroundColor Green
         }
@@ -245,7 +228,7 @@ Write-Host ""
 Write-Host "✅ All services are running!" -ForegroundColor Green
 Write-Host ""
 Write-Host "📊 Service Status:" -ForegroundColor Cyan
-Write-Host "   🎭 Microcks:    http://localhost:8080" -ForegroundColor White
+Write-Host "   🗄️  hr-api:      http://localhost:8080" -ForegroundColor White
 Write-Host "   🔧 MCP Server:  http://localhost:8083" -ForegroundColor White
 Write-Host "   🌐 Flask Agent: http://localhost:5000" -ForegroundColor White
 Write-Host ""

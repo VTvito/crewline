@@ -14,7 +14,7 @@ edit that argument to narrow or widen it.
 
 ### `fetch` (`uvx mcp-server-fetch`)
 Lets the assistant call the running HTTP services while developing/testing:
-- Microcks: `http://localhost:8080/api/health`, `.../api/services`, and the
+- hr-api: `http://localhost:8080/health`, and the
   mocked HR endpoints.
 - Go MCP server: `http://localhost:8083/health`, `.../list_tools`.
 - Flask agent: `http://localhost:5000/mcp/status`.

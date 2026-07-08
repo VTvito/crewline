@@ -235,6 +235,11 @@ class MCPClient:
                         "type": "boolean",
                         "description": f"Boolean flag for {param_name}",
                     }
+                elif param_type in ("number", "integer"):
+                    properties[param_name] = {
+                        "type": param_type,
+                        "description": f"Numeric value for {param_name}",
+                    }
                 else:
                     properties[param_name] = {
                         "type": "string",
@@ -262,6 +267,15 @@ class MCPClient:
 
         logger.debug(f"✅ Converted {len(openai_tools)} MCP tools to OpenAI format")
         return openai_tools
+
+    @staticmethod
+    def mutating_tool_names(mcp_tools: List[Dict[str, Any]]) -> set:
+        """Return the names of tools flagged as mutating (create/modify data).
+
+        Used by the chat loop to require human-in-the-loop confirmation before
+        these tools run.
+        """
+        return {t.get("name") for t in mcp_tools if t.get("mutating")}
 
     def reset_session(self):
         """Generate a new session ID"""

@@ -68,8 +68,7 @@ Meno token in uscita = risposte più rapide e meno costose, a parità di contenu
 
 ## Nota: storage vs API mock
 
-`define_project_requirements` salva in sessione (lato Go), non nelle API: i mock
-Microcks sono stateless (una `PUT` torna `200` ma la `GET` successiva restituisce
-ancora lo YAML originale). Principio generale: le **API mock** sono dati master
-statici (dipendenti, gare, corsi); lo **storage di sessione** tiene i dati
-dinamici della conversazione (progetti, contesto, cache).
+`define_project_requirements` salva in sessione (lato Go), non in `hr-api`.
+Principio generale: **hr-api** (SQLite) tiene i dati di business — dipendenti,
+gare, corsi, posizioni — e le write persistono; lo **storage di sessione** del
+server Go tiene i dati dinamici della conversazione (progetti, contesto, cache).

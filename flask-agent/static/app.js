@@ -551,11 +551,9 @@ chatForm.addEventListener('submit', async (e) => {
     const loadingId = addMessage(t('processing'), 'assistant', true);
 
     try {
-        // Send the actively selected model (a valid catalogue id); if none,
-        // the backend falls back to its default. `lang` drives the assistant's
-        // reply language and the localization of server-side error messages.
+        // Stream the turn over SSE so the answer renders token-by-token.
         const selectedModel = currentModel || undefined;
-        const response = await fetch(`${API_BASE_URL}/chat`, {
+        const response = await fetch(`${API_BASE_URL}/chat/stream`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',  // CRITICAL: Send cookies for session persistence
@@ -567,46 +565,90 @@ chatForm.addEventListener('submit', async (e) => {
             })
         });
 
-        // Parse the body defensively: error responses may be non-JSON (e.g. a
-        // proxy 502 HTML page), and we must not let that mask the real status.
-        let data = {};
-        try {
-            data = await response.json();
-        } catch (parseError) {
-            data = {};
-        }
+        const ctype = response.headers.get('Content-Type') || '';
 
-        // Force synchronous removal - find and remove immediately
-        removeLoadingMessage(loadingId);
-
-        if (!response.ok) {
-            // The backend sends a user-facing `response` for handled cases (auth,
-            // timeout, content filter) — show it verbatim. Otherwise fall back to
-            // the `error` field, then a generic message, so failures are never
-            // silently swallowed as a blank or "Connection error".
-            if (data.response) {
-                addMessage(data.response, 'assistant');
-            } else {
-                addMessage(`❌ ${data.error || t('serverError', { status: response.status })}`, 'assistant');
+        // Non-streaming fallback (validation errors, /compact): plain JSON.
+        if (!ctype.includes('text/event-stream')) {
+            let data = {};
+            try { data = await response.json(); } catch (e) {}
+            removeLoadingMessage(loadingId);
+            if (!response.ok) {
+                addMessage(data.response || `❌ ${data.error || t('serverError', { status: response.status })}`, 'assistant');
+                return;
             }
+            if (data.conversation_id) { setActiveConversation(data.conversation_id); loadConversations(); }
+            addMessage(data.response || t('noResponse'), 'assistant');
             return;
         }
 
-        // Add the response message with function calls if present
-        const functionCalls = data.function_calls ? data.function_calls.map(fc => fc.function || fc.name) : [];
-        addMessage(data.response || t('noResponse'), 'assistant', false, functionCalls);
+        // Streaming path: parse SSE frames and update one assistant bubble live.
+        removeLoadingMessage(loadingId);
+        const msgId = addMessage('…', 'assistant');
+        const contentEl = document.getElementById(msgId).querySelector('.message-content');
+        let acc = '', toolNames = [], confirmation = null, finalData = null;
 
-        // Adopt the conversation id the server used/created, then refresh the
-        // sidebar so a newly created chat appears (with its auto-generated title)
-        // and the list re-sorts by most-recent.
-        if (data.conversation_id) {
-            setActiveConversation(data.conversation_id);
-            loadConversations();
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let sep;
+            while ((sep = buffer.indexOf('\n\n')) !== -1) {
+                const raw = buffer.slice(0, sep);
+                buffer = buffer.slice(sep + 2);
+                let ev = 'message', dataStr = '';
+                raw.split('\n').forEach(line => {
+                    if (line.startsWith('event:')) ev = line.slice(6).trim();
+                    else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+                });
+                let payload = {};
+                try { payload = dataStr ? JSON.parse(dataStr) : {}; } catch (e) {}
+
+                if (ev === 'delta') {
+                    acc += payload.text || '';
+                    contentEl.textContent = acc;
+                    contentEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else if (ev === 'status') {
+                    if (!acc) contentEl.textContent = `⚙️ ${payload.tool}…`;
+                } else if (ev === 'tools') {
+                    toolNames = toolNames.concat(payload.tools || []);
+                    if (!acc) contentEl.textContent = `⚙️ ${toolNames.join(', ')}…`;
+                } else if (ev === 'confirmation') {
+                    confirmation = payload;
+                } else if (ev === 'error') {
+                    contentEl.textContent = payload.response || `❌ ${payload.error || t('serverError', { status: 0 })}`;
+                } else if (ev === 'done') {
+                    finalData = payload;
+                }
+            }
+        }
+
+        // HITL: a mutating tool needs explicit confirmation before it runs.
+        if (confirmation) {
+            if (confirmation.conversation_id) setActiveConversation(confirmation.conversation_id);
+            contentEl.textContent = confirmation.response || acc || '';
+            renderConfirmation(confirmation);
+            return;
+        }
+
+        if (finalData) {
+            if (!acc && finalData.response) contentEl.textContent = finalData.response;
+            const fcalls = (finalData.function_calls || []).map(fc => fc.function || fc.name);
+            if (fcalls.length) {
+                const badge = document.createElement('div');
+                badge.className = 'mcp-tools';
+                badge.textContent = t('mcpToolsUsed', { tools: fcalls.join(', ') });
+                document.getElementById(msgId).appendChild(badge);
+            }
+            if (finalData.conversation_id) { setActiveConversation(finalData.conversation_id); loadConversations(); }
+        } else if (!acc) {
+            contentEl.textContent = t('noResponse');
         }
     } catch (error) {
-        // Force synchronous removal
         removeLoadingMessage(loadingId);
-
         addMessage(t('connError'), 'assistant');
     } finally {
         sendButton.disabled = false;
@@ -615,6 +657,87 @@ chatForm.addEventListener('submit', async (e) => {
         userInput.focus();
     }
 });
+
+// Render an inline confirm/cancel card for a pending mutating action (HITL).
+function renderConfirmation(data) {
+    const action = data.pending_action || {};
+    const card = document.createElement('div');
+    card.className = 'message assistant confirm-card';
+    const cardId = `confirm-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
+    card.id = cardId;
+
+    const title = document.createElement('div');
+    title.className = 'confirm-title';
+    title.textContent = t('confirmTitle');
+    card.appendChild(title);
+
+    const summary = document.createElement('div');
+    summary.className = 'confirm-summary';
+    summary.textContent = action.summary || '';
+    card.appendChild(summary);
+
+    const note = document.createElement('div');
+    note.className = 'confirm-note';
+    note.textContent = t('confirmSimNote');
+    card.appendChild(note);
+
+    const actions = document.createElement('div');
+    actions.className = 'confirm-actions';
+    const yes = document.createElement('button');
+    yes.className = 'confirm-yes';
+    yes.textContent = t('confirmYes');
+    const no = document.createElement('button');
+    no.className = 'confirm-no';
+    no.textContent = t('confirmNo');
+    actions.appendChild(yes);
+    actions.appendChild(no);
+    card.appendChild(actions);
+
+    chatContainer.appendChild(card);
+    setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100);
+
+    const lock = () => { yes.disabled = true; no.disabled = true; };
+    yes.addEventListener('click', () => { lock(); submitConfirmation(true, data, cardId); });
+    no.addEventListener('click', () => { lock(); submitConfirmation(false, data, cardId); });
+}
+
+// Send the user's decision (confirm/cancel) to /chat/confirm and render the outcome.
+async function submitConfirmation(confirmed, data, cardId) {
+    const card = document.getElementById(cardId);
+    if (card) card.remove();
+    const loadingId = addMessage(t('processing'), 'assistant', true);
+    try {
+        const response = await fetch(`${API_BASE_URL}/chat/confirm`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+                confirmed,
+                action: data.pending_action,
+                user_message: data.user_message,
+                conversation_id: data.conversation_id,
+                model: currentModel || undefined,
+                lang: getLang()
+            })
+        });
+        let res = {};
+        try { res = await response.json(); } catch (e) { res = {}; }
+        removeLoadingMessage(loadingId);
+        if (!response.ok) {
+            addMessage(`❌ ${res.error || t('serverError', { status: response.status })}`, 'assistant');
+            return;
+        }
+        const fcalls = res.function_calls ? res.function_calls.map(fc => fc.function || fc.name) : [];
+        addMessage(res.response || t('noResponse'), 'assistant', false, fcalls);
+        if (res.conversation_id) {
+            setActiveConversation(res.conversation_id);
+            loadConversations();
+        }
+    } catch (e) {
+        removeLoadingMessage(loadingId);
+        addMessage(t('connError'), 'assistant');
+    }
+}
 
 function removeLoadingMessage(loadingId) {
     // Try multiple times with increasing delays to ensure removal

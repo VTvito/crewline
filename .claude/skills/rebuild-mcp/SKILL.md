@@ -24,7 +24,7 @@ Run this after any edit under `mcp-server/`.
    - `GET http://localhost:8083/health` → expect healthy.
    - `GET http://localhost:8083/list_tools` → confirm the tool you changed appears
      with the expected parameters.
-   - For a tool that calls Microcks, exercise it via
+   - For a tool that calls hr-api, exercise it via
      `POST http://localhost:8083/execute_tool` with
      `{"tool":"<name>","parameters":{...,"session_id":"test"}}` and confirm
      `success: true`.

@@ -26,11 +26,14 @@ curl "http://localhost:8080/rest/API+HR Employees+-+Gestione+Dipendenti/1.0.0/di
 
 Vedi `openapi/tests/` per file `.http` (VS Code REST Client) e `Test-ApiHR.ps1` (PowerShell).
 
-## ⚠️ Le API mock sono stateless (PUT/POST non persistono)
+## Contratto + seed per `hr-api`
 
-Microcks fa **contract testing**, non da database: una `PUT`/`POST` torna `200/201`
-ma la `GET` successiva restituisce sempre gli `examples` definiti nello YAML. I dati
-dinamici della conversazione (progetti, contesto) vivono nello **storage di sessione**
-del server Go (`define_project_requirements` → `Session.Projects`).
+Queste spec sono il **contratto** implementato dal servizio `hr-api/` (Go + SQLite)
+e la fonte del **seed**: all'avvio, su DB vuoto, `hr-api` carica gli `examples`
+delle spec (estratti in `hr-api/seed/*.json` da `hr-api/seed/_extract.py`). Da quel
+momento il DB (`HR_DB_PATH`, su volume) è la fonte di verità e **le write
+(`POST`/`PUT`) persistono**.
 
-📖 Dettagli, esempi e workaround: **[`microcks/README.md`](../microcks/README.md)**.
+I dati dinamici della conversazione (progetti, contesto) restano invece nello
+**storage di sessione** del server Go (`define_project_requirements` →
+`Session.Projects`), separato dal datastore di `hr-api`.

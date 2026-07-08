@@ -1,7 +1,7 @@
 ### Job Positions API - Test Requests
 
 ### 1. Crea job position alta urgenza
-POST http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions
+POST http://localhost:8080/api/job-positions
 Content-Type: application/json
 X-Scenario: success
 
@@ -40,7 +40,7 @@ X-Scenario: success
 ###
 
 ### 2. Crea job position media priorità
-POST http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions
+POST http://localhost:8080/api/job-positions
 Content-Type: application/json
 X-Scenario: success
 
@@ -79,43 +79,43 @@ X-Scenario: success
 ###
 
 ### 3. Lista tutte le job positions
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions
+GET http://localhost:8080/api/job-positions
 X-Scenario: success
 
 ###
 
 ### 4. Lista job positions filtrate per urgenza alta
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions?urgenza=alta
+GET http://localhost:8080/api/job-positions?urgenza=alta
 X-Scenario: success
 
 ###
 
 ### 5. Lista job positions filtrate per stato
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions?stato=aperta
+GET http://localhost:8080/api/job-positions?stato=aperta
 X-Scenario: success
 
 ###
 
 ### 6. Lista job positions vuota
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions
+GET http://localhost:8080/api/job-positions
 X-Scenario: empty
 
 ###
 
 ### 7. Dettaglio job position specifica
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-2025-042
+GET http://localhost:8080/api/job-positions/JP-2025-042
 X-Scenario: success
 
 ###
 
 ### 8. Dettaglio job position non trovata
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-9999-999
+GET http://localhost:8080/api/job-positions/JP-9999-999
 X-Scenario: notfound
 
 ###
 
 ### 9. Aggiungi candidatura con alto match score
-POST http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-2025-042/candidature
+POST http://localhost:8080/api/job-positions/JP-2025-042/candidature
 Content-Type: application/json
 X-Scenario: success
 
@@ -136,7 +136,7 @@ X-Scenario: success
 ###
 
 ### 10. Aggiungi candidatura con match parziale
-POST http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-2025-042/candidature
+POST http://localhost:8080/api/job-positions/JP-2025-042/candidature
 Content-Type: application/json
 X-Scenario: success
 
@@ -157,7 +157,7 @@ X-Scenario: success
 ###
 
 ### 11. Aggiungi candidatura a job inesistente
-POST http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-9999-999/candidature
+POST http://localhost:8080/api/job-positions/JP-9999-999/candidature
 Content-Type: application/json
 X-Scenario: notfound
 
@@ -173,19 +173,19 @@ X-Scenario: notfound
 ###
 
 ### 12. Lista candidature per job position
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-2025-042/candidature
+GET http://localhost:8080/api/job-positions/JP-2025-042/candidature
 X-Scenario: success
 
 ###
 
 ### 13. Lista candidature vuota
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-2025-043/candidature
+GET http://localhost:8080/api/job-positions/JP-2025-043/candidature
 X-Scenario: empty
 
 ###
 
 ### 14. Lista candidature per job inesistente
-GET http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions/JP-9999-999/candidature
+GET http://localhost:8080/api/job-positions/JP-9999-999/candidature
 X-Scenario: notfound
 
 ###

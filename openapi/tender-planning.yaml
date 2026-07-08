@@ -34,8 +34,8 @@ tags:
     description: Analisi gap competenze per gare
 
 servers:
-  - url: http://localhost:8080/rest/Tender+Planning+API/1.0.0
-    description: Microcks Mock Server
+  - url: http://localhost:8080/api
+    description: hr-api (local dev server)
 
 paths:
   /gare:
@@ -179,43 +179,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 200
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          def requestBody = mockRequest.getRequestContent()
-          
-          // Validazione body
-          if (requestBody && requestBody != "") {
-              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
-              
-              // Validazione data prevista (semplificata - in produzione usare Date parsing)
-              if (jsonBody.data_prevista && jsonBody.data_prevista < "2025-11-01") {
-                  return "past_date"
-              }
-              
-              // Validazione requisiti
-              if (!jsonBody.requisiti || jsonBody.requisiti.size() == 0) {
-                  return "missing_requirements"
-              }
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-    
     get:
       summary: Lista tutte le gare
       tags:
@@ -479,26 +442,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "empty": 
-                  return "empty"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /gare/{tender_id}:
     get:
       summary: Dettaglio gara specifica
@@ -588,26 +531,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "notfound": 
-                  return "notfound"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-    
     put:
       summary: Aggiorna gara esistente
       description: |
@@ -687,26 +610,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "notfound": 
-                  return "notfound"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /gare/{tender_id}/gap:
     get:
       summary: Analisi dettagliata gap di competenze
@@ -802,26 +705,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "notfound": 
-                  return "notfound"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
 components:
   schemas:
     GaraRequest:

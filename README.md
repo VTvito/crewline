@@ -1,7 +1,7 @@
 # 🤖 SkillMatch — AI HR Assistant (MCP)
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
-![Stack](https://img.shields.io/badge/stack-Flask%20%2B%20Go%20%2B%20Microcks-4f46e5)
+![Stack](https://img.shields.io/badge/stack-Flask%20%2B%20Go%20%2B%20SQLite-4f46e5)
 ![LLM](https://img.shields.io/badge/LLM-OpenAI%20%7C%20OpenRouter-10a37f)
 ![Run with Docker](https://img.shields.io/badge/run-docker%20compose-2496ed)
 
@@ -45,14 +45,14 @@ skill gaps, and recommend training — using an OpenAI-compatible LLM and realis
 ## 🏗️ Architecture
 
 ```
-Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → Microcks (mock APIs)
+Browser (5000) → Flask Agent (orchestration) → MCP Server (tools) → hr-api (SQLite)
 ```
 
 ```mermaid
 flowchart LR
     B["🌐 Browser<br/>:5000"] -->|"/chat (cookies)"| F["🐍 Flask Agent<br/>web UI + LLM orchestrator"]
     F -->|"/list_tools · /execute_tool"| M["⚙️ MCP Server (Go)<br/>10 HR tools + session memory"]
-    M -->|"REST"| K["🧪 Microcks<br/>:8080 — 4 mock HR APIs"]
+    M -->|"REST"| K["🗄️ hr-api<br/>:8080 — SQLite, 4 HR APIs"]
     F -.->|"OpenAI-compatible"| L["🧠 LLM<br/>OpenAI / OpenRouter"]
 ```
 
@@ -60,7 +60,7 @@ flowchart LR
   tools dynamically from the MCP server, and persists chat history (SQLite).
 - **MCP Server** (Go) — exposes 10 HR tools and keeps server-side session context
   (last queried tenders, last search results) so the assistant retains context across turns.
-- **Microcks** — serves 4 mock HR APIs from OpenAPI specs, so the demo runs without any real
+- **hr-api** — a Go + SQLite service implementing the 4 HR OpenAPI specs (seeded from their examples), so the demo runs without any real
   backend.
 
 **MCP vs. classic function calling:** decoupled, scalable, and context-aware across turns.
@@ -107,7 +107,7 @@ Only **Docker** is required — no local Python/Go toolchain. From the repo root
 docker compose up --build
 ```
 
-This starts all four pieces (Microcks, an importer that auto-loads the 4 mock
+This starts all three pieces (hr-api with its seeded SQLite, the MCP
 specs, the Go MCP server, and the Flask agent) and serves the UI at
 **http://localhost:5000**. First boot pulls images and may take a couple of
 minutes; subsequent starts are fast. Stop with `Ctrl-C`, or:
@@ -119,7 +119,7 @@ docker compose down -v       # stop and wipe the chat-history volume
 
 ### 2b. Run locally (alternative)
 
-Needs **Python 3.8+**, **Go 1.21+**, and **Docker** (for Microcks only).
+Needs **Python 3.8+** and **Go 1.21+** (Docker is optional, for the one-command stack).
 
 ```pwsh
 # Windows / PowerShell — starts all three services and opens the browser
@@ -136,8 +136,8 @@ cd flask-agent && python -m venv venv
 .\venv\Scripts\Activate.ps1        # (Linux/Mac: source venv/bin/activate)
 pip install -r requirements.txt && cd ..
 
-# 2. Microcks + import the mock specs
-cd microcks && docker-compose up -d && cd ..
+# 2. hr-api (HR REST API + SQLite)
+cd hr-api && go run . &
 ./reimport-apis-clean.ps1          # uploads the 4 OpenAPI specs
 
 # 3. MCP server (own terminal) and Flask agent (own terminal)
@@ -216,12 +216,12 @@ AI:   [Azure/AWS courses with dates, costs, duration]
 ```
 flask-agent/        # AI orchestrator (Python) — app.py, mcp_client.py, chat_store.py, SYSTEM_PROMPT.{it,en}.md, static/, Dockerfile
 mcp-server/         # Business-logic server (Go) — main.go, mcp_hr_server.go (10 HR tools), Dockerfile
-microcks/           # Mock API server (standalone docker-compose.yml)
+hr-api/             # Stateful HR REST API (Go + SQLite)
 openapi/            # API specifications (4 mock HR APIs) + spec-level tests/
 tests/              # App-level PowerShell smoke/behavior tests (against :5000)
 tools/ui-eval/      # Playwright UI quality check + README screenshot capture
 docs/               # Technical documentation + screenshots/
-docker-compose.yml  # One-command full stack (Microcks + importer + MCP + Flask)
+docker-compose.yml  # One-command full stack (hr-api + MCP + Flask)
 ```
 
 ---
@@ -243,15 +243,15 @@ docker-compose.yml  # One-command full stack (Microcks + importer + MCP + Flask)
   per turn stays flat as a chat grows.
 - **Ports** (configurable via env): Flask `5000` (`FLASK_HOST`/`FLASK_PORT`,
   bound to `127.0.0.1` by default), MCP Server `MCP_PORT` (8083),
-  Microcks `MICROCKS_BASE_URL` (8080).
-- **Stack**: Python/Flask, Go (stdlib), Microcks, Docker.
+  hr-api `HR_API_URL` (8080).
+- **Stack**: Python/Flask, Go (stdlib + SQLite), Docker.
 
 ---
 
 ## 📚 Documentation
 
 - **[docs/STACK-EVALUATION.md](docs/STACK-EVALUATION.md)** — Stack evaluation: per-component
-  verdict, what Microcks does, history/cost trade-offs.
+  verdict, what hr-api does, history/cost trade-offs.
 - **[docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md](docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md)** — Memories
   (persistent history + MCP context) and the `/chat` flow (Italian).
 - **[docs/SYSTEM-PROMPT-EXPLAINED.md](docs/SYSTEM-PROMPT-EXPLAINED.md)** — System-prompt design.
@@ -267,7 +267,7 @@ docker-compose.yml  # One-command full stack (Microcks + importer + MCP + Flask)
 |-------|----------|
 | **Docker not started** | Open Docker Desktop, wait for startup, then `.\start-demo.ps1` |
 | **Port already in use** | `Get-NetTCPConnection -LocalPort 5000,8080,8083` → find & stop the process |
-| **Microcks not responding** | `cd microcks && docker-compose restart && cd .. && .\reimport-apis-clean.ps1` |
+| **hr-api not responding** | restart the stack: `.\stop-demo.ps1` then `.\start-demo.ps1` |
 | **LLM errors** | Check the key for your `LLM_PROVIDER` (`OPENAI_API_KEY` or `OPENROUTER_API_KEY`), rate limits, and (if used) `OPENAI_BASE_URL`. An auth failure shows a clear in-chat message. |
 | **Model picker empty (OpenRouter)** | The catalog is fetched from OpenRouter; check network access. It falls back to the static list and re-tries after `MODEL_CATALOG_TTL`. |
 | **Free model slow / overloaded** | Pick a model with a green availability dot 🟢 in the picker (free models often get rate-limited). A model that just failed is flagged red until `MODEL_HEALTH_TTL` elapses. |

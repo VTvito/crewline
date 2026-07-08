@@ -1,0 +1,253 @@
+[
+  {
+    "tender_id": "TENDER-2025-001",
+    "tender_name": "Digital Transformation 2025",
+    "data_prevista": "2025-03-15",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Cloud Computing",
+      "Azure",
+      "Kubernetes",
+      "DevOps"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 2
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-002",
+    "tender_name": "Cybersecurity 2025",
+    "data_prevista": "2025-04-20",
+    "priorita": "alta",
+    "stato": "in_corso",
+    "required_skills": [
+      "Security Assessment",
+      "Penetration Testing",
+      "SIEM"
+    ],
+    "stato_copertura": {
+      "coperto": true,
+      "gap_totali": 0
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-003",
+    "tender_name": "Data Analytics 2025",
+    "data_prevista": "2025-05-10",
+    "priorita": "media",
+    "stato": "pianificata",
+    "required_skills": [
+      "Python",
+      "Power BI",
+      "SQL"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 1
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-004",
+    "tender_name": "Machine Learning Platform 2025",
+    "data_prevista": "2025-06-15",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Machine Learning",
+      "Python",
+      "TensorFlow",
+      "MLOps"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 3
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-005",
+    "tender_name": "Mobile App Development 2025",
+    "data_prevista": "2025-07-01",
+    "priorita": "media",
+    "stato": "pianificata",
+    "required_skills": [
+      "React",
+      "TypeScript",
+      "UI Design",
+      "UX Design"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 2
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-006",
+    "tender_name": "Network Modernization 2025",
+    "data_prevista": "2025-08-10",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Network Design",
+      "SD-WAN",
+      "Cisco",
+      "Network Security"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 2
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-007",
+    "tender_name": "Cloud FinOps Optimization 2025",
+    "data_prevista": "2025-09-05",
+    "priorita": "media",
+    "stato": "pianificata",
+    "required_skills": [
+      "FinOps",
+      "Cloud Cost Optimization",
+      "Azure"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 2
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-008",
+    "tender_name": "Test Automation Framework 2025",
+    "data_prevista": "2025-10-12",
+    "priorita": "media",
+    "stato": "pianificata",
+    "required_skills": [
+      "Test Automation",
+      "Selenium",
+      "Quality Assurance",
+      "CI/CD"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 3
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-009",
+    "tender_name": "Platform Engineering 2025",
+    "data_prevista": "2025-11-20",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Kubernetes",
+      "Platform Engineering",
+      "DevOps",
+      "Monitoring"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 4
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-010",
+    "tender_name": "Data Engineering Pipeline 2025",
+    "data_prevista": "2025-12-15",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Data Engineering",
+      "Apache Kafka",
+      "Apache Spark",
+      "Python"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 3
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-011",
+    "tender_name": "Agile Transformation 2025",
+    "data_prevista": "2026-01-10",
+    "priorita": "media",
+    "stato": "pianificata",
+    "required_skills": [
+      "Scrum",
+      "Agile Coaching",
+      "Team Facilitation"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 2
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-012",
+    "tender_name": "Business Intelligence Platform 2025",
+    "data_prevista": "2026-02-05",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Business Intelligence",
+      "Data Strategy",
+      "Analytics",
+      "Power BI"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 3
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-013",
+    "tender_name": "Microservices Migration 2025",
+    "data_prevista": "2026-03-12",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Java",
+      "Spring Framework",
+      "Microservices",
+      "Docker"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 4
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-014",
+    "tender_name": "Service Quality Management 2025",
+    "data_prevista": "2026-04-20",
+    "priorita": "media",
+    "stato": "pianificata",
+    "required_skills": [
+      "Quality Management",
+      "ITIL",
+      "Service Improvement",
+      "KPI Management"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 2
+    }
+  },
+  {
+    "tender_id": "TENDER-2025-015",
+    "tender_name": "Solution Architecture Review 2025",
+    "data_prevista": "2026-05-15",
+    "priorita": "alta",
+    "stato": "pianificata",
+    "required_skills": [
+      "Solution Design",
+      "Azure",
+      "Solution Architecture",
+      "Business Analysis"
+    ],
+    "stato_copertura": {
+      "coperto": false,
+      "gap_totali": 3
+    }
+  }
+]

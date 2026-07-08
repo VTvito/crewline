@@ -1,0 +1,29 @@
+[
+  {
+    "id_candidatura": "CAND-2025-128",
+    "nome_completo": "Laura Verdi",
+    "email": "laura.verdi@example.com",
+    "match_score": 92,
+    "stato": "colloquio_programmato",
+    "data_candidatura": "2025-10-20T10:30:00Z",
+    "anni_esperienza": 7
+  },
+  {
+    "id_candidatura": "CAND-2025-125",
+    "nome_completo": "Alessandro Romano",
+    "email": "alessandro.romano@example.com",
+    "match_score": 88,
+    "stato": "da_valutare",
+    "data_candidatura": "2025-10-18T15:20:00Z",
+    "anni_esperienza": 6
+  },
+  {
+    "id_candidatura": "CAND-2025-129",
+    "nome_completo": "Marco Bianchi",
+    "email": "marco.bianchi@example.com",
+    "match_score": 65,
+    "stato": "da_valutare",
+    "data_candidatura": "2025-10-22T09:15:00Z",
+    "anni_esperienza": 4
+  }
+]

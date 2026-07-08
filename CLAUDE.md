@@ -5,27 +5,39 @@ Guidance for working in this repo. Read this before editing or running anything.
 ## What this is
 
 SkillMatch is a demo "AI HR Assistant". A natural-language chat UI lets HR users
-plan projects, search employees by skills, analyze tender skill gaps, and get
-training recommendations. The LLM reaches business data through an **MCP-style
-tool server**, which in turn calls **mock HR REST APIs** served by Microcks.
+plan projects, search employees by skills, analyze tender skill gaps, get
+training recommendations, and **take actions** (open job positions, create
+tenders, enroll employees, update availability) with human-in-the-loop
+confirmation. The LLM reaches business data through an **MCP-style tool server**,
+which in turn calls a **stateful HR REST API (`hr-api`)** backed by SQLite.
 
 ## Architecture
 
 ```
 Browser (:5000)
-   │  fetch /chat (cookies = session)
+   │  fetch /chat/stream (SSE) or /chat (cookies = session)
    ▼
 Flask Agent  (flask-agent/, Python)        ← orchestrator + web UI + LLM client
    │  GET /list_tools, POST /execute_tool   (HTTP JSON, NOT raw MCP protocol)
    ▼
 MCP Server   (mcp-server/, Go)             ← tool implementations + session memory
-   │  GET <mock HR REST endpoints>
+   │  GET/POST/PUT <hr-api REST endpoints>
    ▼
-Microcks     (:8080, Docker)               ← mocks 4 OpenAPI specs from openapi/
+hr-api       (:8080, Go + SQLite)          ← implements the 4 OpenAPI specs,
+                                             seeded from their examples, durable
 ```
 
+- **hr-api** (`hr-api/`) is a standalone Go REST service backed by SQLite that
+  implements the 4 OpenAPI contracts in `openapi/`. On first start it seeds an
+  empty DB from the specs' examples (`hr-api/seed/*.json`); thereafter the DB file
+  (`HR_DB_PATH`, on a Docker volume) is the source of truth, so **writes persist**
+  across restarts. It honours real query-param filtering (no client-side
+  workarounds needed). It replaces the former stateless mock.
 - The Flask agent **discovers tools dynamically** from the MCP server at request
-  time (`/list_tools`) and converts them to OpenAI tool schemas.
+  time (`/list_tools`) and converts them to OpenAI tool schemas. Tools flagged
+  `mutating` (writes) require **human-in-the-loop confirmation** before they run.
+- Responses **stream** to the UI over SSE via `POST /chat/stream` (token-by-token);
+  the non-streaming `POST /chat` is kept for compatibility/tests.
 - The Go MCP server holds **server-side session context** (last queried tenders,
   last search results, defined projects) keyed by a `session_id`, so the
   assistant can resolve references like "the third tender" across turns.
@@ -62,15 +74,15 @@ Microcks     (:8080, Docker)               ← mocks 4 OpenAPI specs from openap
 |-------------|-------|----------------------------------------|
 | Flask agent | 5000  | `cd flask-agent && python app.py`      |
 | MCP server  | 8083  | `cd mcp-server && go run . hrserver`   |
-| Microcks    | 8080  | `cd microcks && docker-compose up -d`  |
+| hr-api      | 8080  | `cd hr-api && go run .`                 |
 
 One-shot orchestration: `./start-demo.ps1` (starts all three, waits for health,
 opens the browser) and `./stop-demo.ps1`.
 
 Cross-platform: `docker compose up --build` from the repo root runs the whole
-stack (Microcks + a one-shot spec importer + MCP server + Flask) with only Docker
-installed; service-to-service URLs are injected via compose env. See
-`docker-compose.yml` and the per-service `Dockerfile`s.
+stack (hr-api + MCP server + Flask) with only Docker installed; service-to-service
+URLs are injected via compose env. See `docker-compose.yml` and the per-service
+`Dockerfile`s.
 
 > Deeper dives live in `docs/`: [STACK-EVALUATION.md](docs/STACK-EVALUATION.md)
 > (per-component verdict, context/cost trade-offs), [ARCHITETTURA-MEMORIE-E-FLUSSO.md](docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md)
@@ -98,8 +110,12 @@ installed; service-to-service URLs are injected via compose env. See
 - `mcp-server/mcp_hr_server.go` — **all** tool logic and HTTP routes
   (`/health`, `/context`, `/list_tools`, `/execute_tool`). ~1.7k lines.
 - `mcp-server/main.go` — entry point; only subcommand is `hrserver`.
-- `openapi/*.yaml` — the 4 mock API specs (employees, training-catalog,
-  tender-planning, job-positions). Edit these, then re-import into Microcks.
+- `hr-api/` — the stateful HR REST service: `handlers.go` (routes + filters),
+  `store.go` (SQLite document store), `seed.go` (+`seed/*.json`, embedded).
+- `flask-agent/guardrails.py` — prompt-injection detection + tool-output fencing.
+- `openapi/*.yaml` — the 4 API specs (employees, training-catalog,
+  tender-planning, job-positions). They are the **contract** `hr-api` implements
+  and the **seed** source (`hr-api/seed/_extract.py` regenerates `seed/*.json`).
 
 ## Running & developing
 
@@ -108,11 +124,12 @@ installed; service-to-service URLs are injected via compose env. See
 ./start-demo.ps1
 ./stop-demo.ps1
 
-# Re-import the OpenAPI specs after editing them in openapi/
-./reimport-apis-clean.ps1
-
-# Go MCP server — after editing mcp_hr_server.go
+# Go services — after editing them
+cd hr-api     && go build ./... && go vet ./...
 cd mcp-server && go build ./... && go vet ./...
+
+# Regenerate hr-api seed after editing the OpenAPI examples
+python hr-api/seed/_extract.py
 
 # Python agent — first-time setup
 cd flask-agent && python -m venv venv && ./venv/Scripts/Activate.ps1 \
@@ -122,8 +139,9 @@ cd flask-agent && python -m venv venv && ./venv/Scripts/Activate.ps1 \
 `flask-agent/.env` is required (copy `.env.example`). At minimum set
 `OPENAI_API_KEY` (or `OPENROUTER_API_KEY` with `LLM_PROVIDER=openrouter`). See
 that file for `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MODELS`, `OPENROUTER_*`,
-`APP_DEFAULT_LANG`, `FLASK_SECRET_KEY`, `FLASK_HOST/PORT`, `MCP_SERVER_URL`,
-`MICROCKS_BASE_URL`.
+`APP_DEFAULT_LANG`, `FLASK_SECRET_KEY`, `FLASK_HOST/PORT`, `MCP_SERVER_URL`.
+The MCP server reads `HR_API_URL` (default `http://localhost:8080`); `hr-api`
+reads `HR_API_PORT` and `HR_DB_PATH`.
 
 ## Conventions & gotchas
 
@@ -133,12 +151,16 @@ that file for `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MODELS`, `OPENROUTER_*`,
 - **Array-of-objects params:** the schema converter defaults array params to
   array-of-strings. For structured arrays (e.g. `roles`), set the `Items` JSON
   schema on the Go `Param` so `convert_to_openai_tools` forwards the real shape.
-- **Escape untrusted values in URLs.** Microcks query params use
-  `url.QueryEscape`; path segments built from tool arguments must use
-  `url.PathEscape` (an unescaped id allows path traversal).
+- **Write tools need a `Mutating: true` flag.** The MCP server exposes it via
+  `/list_tools`; Flask uses it to require **human-in-the-loop confirmation**
+  (`/chat/confirm`) before the tool runs. Tool output is fenced as untrusted data
+  by `guardrails.wrap_tool_output` before being fed back to the model.
+- **Escape untrusted values in URLs.** hr-api query params use `url.QueryEscape`;
+  path segments built from tool arguments must use `url.PathEscape` (an unescaped
+  id allows path traversal).
 - **Guard type assertions on JSON maps.** Always use the comma-ok form
   (`v, ok := m[k].(float64)`); a bare assertion panics the request handler when
-  the mock returns an unexpected shape.
+  the API returns an unexpected shape.
 - **Chat history is persistent (SQLite), not in the cookie.** The full history
   lives in `chat_store` and is scoped to a durable `hr_client_id` cookie (there is
   no login). Each `/chat` carries an optional `conversation_id`; a fresh one is
@@ -159,22 +181,22 @@ that file for `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MODELS`, `OPENROUTER_*`,
 ## Tests
 
 PowerShell-based smoke/behavior tests live in `tests/` (app-level, against
-`:5000`) and in `openapi/tests/` (spec-level, against Microcks):
+`:5000`) and in `openapi/tests/` (spec-level, against `hr-api`):
 
 - `tests/test-full-flow.ps1`, `tests/test-context-retention.ps1`,
   `tests/test-ui-behavior.ps1` — drive the running stack via `/chat`. See
   `tests/README.md`.
 - `tools/ui-eval/eval.mjs` — Playwright UI check + README screenshot capture.
-- `openapi/tests/*.http` and `openapi/tests/Test-ApiHR.ps1` — exercise the mock
-  APIs directly against Microcks.
+- `openapi/tests/*.http` and `openapi/tests/Test-ApiHR.ps1` — exercise the
+  `hr-api` REST endpoints directly (`/api/...`).
 
 There is no Go/Python unit-test suite; verify changes by running the stack and
 the PowerShell flows. After editing Go, always `go build ./... && go vet ./...`.
 
 ## Claude Code helpers in this repo
 
-- **Skills** (`.claude/skills/`): `start-demo`, `stop-demo`, `reimport-apis`,
-  `rebuild-mcp`. Invoke with `/start-demo` etc.
+- **Skills** (`.claude/skills/`): `start-demo`, `stop-demo`, `rebuild-mcp`.
+  Invoke with `/start-demo` etc.
 - **MCP config** (`.mcp.json`): project-scoped dev MCP servers. See
   `.claude/MCP.md` for what's configured and how to expose the HR server itself
   as a true MCP server.

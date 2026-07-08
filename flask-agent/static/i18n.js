@@ -57,6 +57,11 @@ const I18N = {
         connError: '❌ Errore di connessione',
         noResponse: '(nessuna risposta)',
         mcpToolsUsed: 'Strumenti MCP usati: {tools}',
+        // HITL confirmation card
+        confirmTitle: '⚠️ Conferma azione',
+        confirmYes: '✅ Conferma',
+        confirmNo: '✖️ Annulla',
+        confirmSimNote: 'ℹ️ Demo: l\'azione viene salvata nel servizio hr-api (dati di prova).',
         // Model availability semaphore (tooltips)
         healthOk: 'Disponibile',
         healthDegraded: 'Lento / instabile',
@@ -157,6 +162,10 @@ const I18N = {
         serverError: 'Server error ({status})',
         connError: '❌ Connection error',
         noResponse: '(no response)',
+        confirmTitle: '⚠️ Confirm action',
+        confirmYes: '✅ Confirm',
+        confirmNo: '✖️ Cancel',
+        confirmSimNote: 'ℹ️ Demo: the action is saved to the hr-api service (sample data).',
         mcpToolsUsed: 'MCP Tools used: {tools}',
         // Model availability semaphore (tooltips)
         healthOk: 'Available',

@@ -35,8 +35,8 @@ tags:
     description: Gestione candidature e matching
 
 servers:
-  - url: http://localhost:8080/rest/Job+Positions+API/1.0.0
-    description: Microcks Mock Server
+  - url: http://localhost:8080/api
+    description: hr-api (local dev server)
 
 paths:
   /job-positions:
@@ -182,43 +182,6 @@ paths:
                   value:
                     error: "Errore durante la creazione della job position"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 150
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          def requestBody = mockRequest.getRequestContent()
-          
-          // Validazione body
-          if (requestBody && requestBody != "") {
-              def jsonBody = new groovy.json.JsonSlurper().parseText(requestBody)
-              
-              // Validazione RAL
-              if (jsonBody.ral_min && jsonBody.ral_max && jsonBody.ral_min >= jsonBody.ral_max) {
-                  return "invalid_salary_range"
-              }
-              
-              // Validazione anni esperienza
-              if (jsonBody.anni_esperienza_min && jsonBody.anni_esperienza_min < 0) {
-                  return "invalid_experience"
-              }
-          }
-          
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "unauthorized":
-                  return "unauthorized"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-    
     get:
       summary: Lista posizioni aperte
       tags:
@@ -442,26 +405,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "empty": 
-                  return "empty"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /job-positions/{id_job_position}:
     get:
       summary: Dettaglio posizione specifica
@@ -551,26 +494,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "notfound": 
-                  return "notfound"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
   /job-positions/{id_job_position}/candidature:
     post:
       summary: Aggiungi candidatura
@@ -691,26 +614,6 @@ paths:
                   value:
                     error: "Errore durante la creazione della candidatura"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return Math.random() > 0.5 ? "success" : "success_alt"
-              case "notfound": 
-                  return "notfound"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-    
     get:
       summary: Lista candidature per posizione
       description: |
@@ -795,28 +698,6 @@ paths:
                   value:
                     error: "Errore interno del sistema"
                     code: "INTERNAL_ERROR"
-      x-microcks-operation:
-        delay: 50
-        dispatcher: SCRIPT
-        dispatcherRules: |
-          def headers = mockRequest.getRequestHeaders()
-          def scenario = "success"
-          if (headers.hasValues("X-Scenario")) {
-             scenario = headers.get("X-Scenario", "success")
-          }
-          switch(scenario) {
-              case "success": 
-                  return "success"
-              case "empty": 
-                  return "empty"
-              case "notfound": 
-                  return "notfound"
-              case "error": 
-                  return "error"
-              default: 
-                  return "success"
-          }
-
 components:
   schemas:
     JobPositionRequest:

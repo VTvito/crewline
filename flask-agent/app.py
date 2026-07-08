@@ -6,12 +6,13 @@ import logging
 import requests
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta, date
-from flask import Flask, request, jsonify, send_from_directory, session, make_response, g
+from flask import Flask, request, jsonify, send_from_directory, session, make_response, g, Response
 from flask_cors import CORS
 from openai import OpenAI
 from dotenv import load_dotenv
 from mcp_client import MCPClient
 import chat_store
+import guardrails
 import uuid
 
 # Configure logging
@@ -122,6 +123,10 @@ MESSAGES = {
         "compact_error": "Non è stato possibile compattare la conversazione in questo momento.",
         "conv_default_title": "Nuova conversazione",
         "conv_not_found": "Conversazione non trovata",
+        "confirm_prompt": "⚠️ Sto per **{summary}**. Confermi l'operazione?",
+        "action_cancelled": "Operazione annullata. Non è stata apportata alcuna modifica.",
+        "confirm_invalid": "Operazione non valida o non più disponibile.",
+        "action_done": "✅ Operazione completata.",
     },
     "en": {
         "message_required": "Message is required",
@@ -164,6 +169,10 @@ MESSAGES = {
         "compact_error": "Couldn't compact the conversation right now.",
         "conv_default_title": "New conversation",
         "conv_not_found": "Conversation not found",
+        "confirm_prompt": "⚠️ I'm about to **{summary}**. Do you confirm this action?",
+        "action_cancelled": "Action cancelled. No changes were made.",
+        "confirm_invalid": "Invalid or no longer available action.",
+        "action_done": "✅ Action completed.",
     },
 }
 
@@ -197,6 +206,47 @@ def load_system_prompt(lang):
             break
     logger.warning("⚠️  WARNING: no SYSTEM_PROMPT.<lang>.md found, using inline fallback")
     return SYSTEM_PROMPT_FALLBACK.get(lang, SYSTEM_PROMPT_FALLBACK[DEFAULT_LANG])
+
+
+def _summarize_action(tool_name, args, lang):
+    """Human-readable one-line summary of a mutating action, for the HITL prompt."""
+    it = lang == "it"
+    if tool_name == "create_job_position":
+        ruolo = args.get("ruolo", "?")
+        return (
+            f"creare una posizione aperta per il ruolo '{ruolo}'" if it
+            else f"create a job position for role '{ruolo}'"
+        )
+    if tool_name == "enroll_employees_in_course":
+        corso = args.get("id_corso", "?")
+        deps = args.get("dipendenti") or []
+        n = len(deps) if isinstance(deps, list) else 0
+        return (
+            f"iscrivere {n} dipendente/i al corso {corso}" if it
+            else f"enroll {n} employee(s) in course {corso}"
+        )
+    if tool_name == "update_employee_availability":
+        emp = args.get("id_dipendente", "?")
+        disp = args.get("disponibile")
+        stato = (
+            ("disponibile" if disp else "non disponibile") if it
+            else ("available" if disp else "unavailable")
+        )
+        return (
+            f"aggiornare la disponibilità del dipendente {emp} a '{stato}'" if it
+            else f"update employee {emp} availability to '{stato}'"
+        )
+    if tool_name == "create_tender":
+        name = args.get("tender_name", "?")
+        return f"creare la gara '{name}'" if it else f"create tender '{name}'"
+    if tool_name == "submit_candidature":
+        jp = args.get("id_job_position", "?")
+        nome = args.get("nome_completo", "?")
+        return (
+            f"registrare la candidatura di {nome} per la posizione {jp}" if it
+            else f"submit {nome}'s application for position {jp}"
+        )
+    return f"eseguire l'azione {tool_name}" if it else f"run action {tool_name}"
 
 # CORS must specify origins explicitly when using credentials (can't use wildcard *)
 CORS(
@@ -634,6 +684,338 @@ def maybe_autocompact(conversation_id, model, lang):
             logger.warning(f"⚠️  Auto-compaction failed: {e}")
 
 
+def _fetch_context_info(mcp_session_id):
+    """Build the condensed MCP context index (projects / tenders / employees) that is
+    appended to the system prompt. Returns a string (possibly empty)."""
+    context_parts = []
+    try:
+        context = mcp_client.get_session_context_by_id(mcp_session_id)
+
+        if context and context.get("projects"):
+            projects = context.get("projects", {})
+            if projects:
+                project_list = [
+                    f"- {name}: {proj.get('description', 'N/A')}"
+                    for name, proj in projects.items()
+                ]
+                context_parts.append(
+                    "\n\n📋 IMPORTANT - Projects already defined in this session:\n"
+                    + "\n".join(project_list)
+                )
+                context_parts.append(
+                    "\n\nIf the user refers to 'this project' or 'the project', use the skills from these saved projects."
+                )
+
+        if context and context.get("last_queried_tenders"):
+            tenders_list = context.get("last_queried_tenders", [])
+            if tenders_list:
+                context_parts.append(
+                    f"\n\n🎯 TENDER REFERENCE INDEX ({len(tenders_list)} total):\n"
+                )
+                for idx, tender in enumerate(tenders_list[:10], 1):
+                    context_parts.append(f"[TENDER {idx}] = {tender.get('tender_id', 'N/A')}\n")
+                context_parts.append("\n⚠️ ORDINAL REFERENCE INSTRUCTIONS:\n")
+                context_parts.append("- User says 'the third tender' → use tender_id from [TENDER 3]\n")
+                context_parts.append("- ALWAYS use ID field for tool calls, NEVER index numbers\n")
+                context_parts.append("- Full tender details are in conversation history (don't duplicate)\n")
+
+        if context and context.get("last_search_results"):
+            search_results = context.get("last_search_results", [])
+            if search_results:
+                context_parts.append(
+                    f"\n\n👥 EMPLOYEE REFERENCE INDEX ({len(search_results)} total):\n"
+                )
+                for idx, emp in enumerate(search_results[:10], 1):
+                    context_parts.append(
+                        f"[EMP {idx}] {emp.get('nome', '')} {emp.get('cognome', '')} - {emp.get('ruolo', 'N/A')}\n"
+                    )
+                context_parts.append("\n⚠️ INSTRUCTIONS:\n")
+                context_parts.append("- User asks 'details of the first one' → refer to [EMP 1] from conversation history\n")
+                context_parts.append("- Full employee details already shown in previous messages\n")
+                context_parts.append("- Use search_employees tool ONLY for NEW search criteria\n")
+    except Exception as e:
+        logger.warning(f"⚠️  Could not retrieve context: {e}")
+    return "".join(context_parts)
+
+
+def _classify_provider_error(openai_error, model_to_use, lang, msg):
+    """Map a provider exception to (payload, status_code). Returns None for an
+    unclassified error so the caller can surface a generic 500."""
+    error_str = str(openai_error)
+    error_type = type(openai_error).__name__
+
+    if ("ConnectError" in error_type or "getaddrinfo failed" in error_str
+            or "Connection error" in error_str):
+        logger.error("🌐 LLM provider connection error")
+        return ({"response": msg["connection_error"].format(error_type=error_type),
+                 "function_calls": [], "mcp_enabled": True, "connection_error": True}, 503)
+
+    if ("invalid_api_key" in error_str or "Incorrect API key" in error_str
+            or "AuthenticationError" in error_type or "Error code: 401" in error_str):
+        logger.error("🔑 LLM provider authentication error")
+        return ({"response": msg["auth_error"], "function_calls": [],
+                 "mcp_enabled": True, "auth_error": True}, 401)
+
+    if "timeout" in error_str.lower() or "timed out" in error_str.lower():
+        logger.warning("⏱️  LLM provider timeout")
+        _record_observed_health(model_to_use, "down", "timeout")
+        return ({"response": msg["timeout_error"], "function_calls": [],
+                 "mcp_enabled": True, "timeout_error": True}, 504)
+
+    _low = error_str.lower()
+    if ("rate limit" in _low or "rate_limit" in _low or "ratelimit" in _low
+            or "overloaded" in _low or "temporarily" in _low
+            or "Error code: 429" in error_str or "Error code: 502" in error_str
+            or "Error code: 503" in error_str or "RateLimitError" in error_type):
+        logger.warning("🚦 LLM provider overloaded/rate-limited for model %s", model_to_use)
+        _record_observed_health(model_to_use, "down", "errore recente")
+        return ({"response": msg["model_overloaded"], "function_calls": [],
+                 "mcp_enabled": True, "model_overloaded": True}, 503)
+
+    if "content_filter" in error_str or "ResponsibleAIPolicyViolation" in error_str:
+        logger.warning("⚠️  Content filter triggered")
+        return ({"response": msg["content_filter"], "function_calls": [],
+                 "mcp_enabled": True, "content_filter_warning": True}, 200)
+
+    return None
+
+
+def _prepare_turn(data):
+    """Shared setup for a chat turn (used by the streaming /chat/stream route).
+    Returns ("respond", (payload, status)) for immediate replies (validation,
+    /compact) or ("turn", ctx) with everything _run_turn needs."""
+    user_message = data.get("message", "")
+    lang = resolve_lang(data.get("lang"))
+    msg = MESSAGES[lang]
+    if not user_message:
+        return ("respond", ({"error": msg["message_required"]}, 400))
+
+    model_to_use = resolve_model(data.get("model"))
+
+    conv = _owned_conversation(data.get("conversation_id"))
+    if conv is None:
+        conversation_id = chat_store.create_conversation(g.client_id, model=model_to_use, lang=lang)
+        conv = chat_store.get_conversation(conversation_id)
+    else:
+        conversation_id = conv["id"]
+    mcp_session_id = conversation_id
+
+    if user_message.strip().lower() == "/compact":
+        try:
+            n = compact_conversation(conversation_id, model_to_use, lang, conv=conv, force=True)
+        except Exception as e:
+            logger.warning(f"⚠️  Manual compaction failed: {e}")
+            n = -1
+        text = (msg["compact_done"].format(count=n) if n > 0
+                else msg["compact_nothing"] if n == 0 else msg["compact_error"])
+        return ("respond", ({"response": text, "function_calls": [], "mcp_enabled": True,
+                             "conversation_id": conversation_id, "compacted": max(n, 0)}, 200))
+
+    sanitized_message = user_message
+    lowered = user_message.lower()
+    if any(p in lowered for p in ("show all", "show me all", "list all employees")):
+        sanitized_message = re.sub(r"show me all", "list the available employees", sanitized_message, flags=re.IGNORECASE)
+        sanitized_message = re.sub(r"show all", "list the available employees", sanitized_message, flags=re.IGNORECASE)
+
+    try:
+        mcp_tools = mcp_client.discover_tools()
+        tools = mcp_client.convert_to_openai_tools(mcp_tools)
+        mutating_tools = mcp_client.mutating_tool_names(mcp_tools)
+    except Exception as e:
+        logger.warning(f"⚠️  Failed to discover MCP tools: {e}")
+        tools = []
+        mutating_tools = set()
+
+    context_info = _fetch_context_info(mcp_session_id)
+    system_prompt_base = load_system_prompt(lang)
+    date_context = f"\n\n📅 CURRENT DATE: Today is {date.today().strftime('%d/%m/%Y')}."
+    summary_upto = conv.get("summary_upto") or 0
+    summary_info = (f"\n\n## {msg['summary_heading']}\n{conv['summary']}" if conv.get("summary") else "")
+    system_prompt = f"{system_prompt_base}{date_context}{context_info}{summary_info}"
+
+    messages = [{"role": "system", "content": system_prompt}]
+    messages.extend(chat_store.get_recent_messages(conversation_id, MAX_HISTORY_MESSAGES, after_id=summary_upto))
+    messages.append({"role": "user", "content": sanitized_message})
+
+    # Guardrail: if the user message looks like a prompt-injection attempt, append
+    # a defensive reminder. The HITL gate on writes remains the real backstop.
+    inj = guardrails.detect_injection(sanitized_message)
+    if inj:
+        logger.warning(f"🛡️  Possible prompt injection in user input: {inj}")
+        messages.append({"role": "system", "content": guardrails.injection_system_note(lang)})
+
+    return ("turn", {
+        "conv": conv, "conversation_id": conversation_id, "mcp_session_id": mcp_session_id,
+        "messages": messages, "tools": tools, "mutating_tools": mutating_tools,
+        "model_to_use": model_to_use, "lang": lang, "msg": msg,
+        "sanitized_message": sanitized_message,
+    })
+
+
+def _run_turn(ctx):
+    """Streaming generator for one chat turn. Yields (kind, data):
+      ('delta', text) | ('status', tool) | ('tools', [names]) |
+      ('confirmation', payload) | ('error', (payload, status)) | ('done', payload).
+    Persists the exchange (and auto-compacts) before the terminal 'done'."""
+    messages = ctx["messages"]
+    tools = ctx["tools"]
+    mutating_tools = ctx["mutating_tools"]
+    model_to_use = ctx["model_to_use"]
+    lang, msg = ctx["lang"], ctx["msg"]
+    conversation_id = ctx["conversation_id"]
+    mcp_session_id = ctx["mcp_session_id"]
+    sanitized_message = ctx["sanitized_message"]
+    conv = ctx["conv"]
+
+    function_calls_made = []
+    iteration = 0
+    assistant_message = ""
+
+    while True:
+        kwargs = {"model": model_to_use, "messages": messages, "stream": True}
+        if tools:
+            kwargs["tools"] = tools
+            kwargs["tool_choice"] = "auto"
+
+        content_buf = []
+        tool_acc = {}  # index -> {"id","name","args"}
+        try:
+            stream = client.chat.completions.create(timeout=OPENAI_REQUEST_TIMEOUT, **kwargs)
+            for chunk in stream:
+                if not chunk.choices:
+                    continue
+                delta = chunk.choices[0].delta
+                if getattr(delta, "content", None):
+                    content_buf.append(delta.content)
+                    yield ("delta", delta.content)
+                for tc in (getattr(delta, "tool_calls", None) or []):
+                    slot = tool_acc.setdefault(tc.index, {"id": "", "name": "", "args": ""})
+                    if tc.id:
+                        slot["id"] = tc.id
+                    if tc.function and tc.function.name:
+                        slot["name"] = tc.function.name
+                    if tc.function and tc.function.arguments:
+                        slot["args"] += tc.function.arguments
+        except Exception as openai_error:
+            classified = _classify_provider_error(openai_error, model_to_use, lang, msg)
+            if classified is None:
+                logger.error(f"❌ Unclassified LLM error: {openai_error}")
+                yield ("error", ({"error": str(openai_error)}, 500))
+                return
+            yield ("error", classified)
+            return
+
+        if not tool_acc:
+            # Final-answer turn: the content was already streamed as deltas.
+            assistant_message = "".join(content_buf) or msg["max_iterations"]
+            break
+
+        # Tool-call turn.
+        tool_calls = [tool_acc[i] for i in sorted(tool_acc.keys())]
+        messages.append({
+            "role": "assistant",
+            "content": "".join(content_buf) or None,
+            "tool_calls": [
+                {"id": tc["id"] or f"call_{i}", "type": "function",
+                 "function": {"name": tc["name"], "arguments": tc["args"] or "{}"}}
+                for i, tc in enumerate(tool_calls)
+            ],
+        })
+        yield ("tools", [tc["name"] for tc in tool_calls])
+
+        for i, tc in enumerate(tool_calls):
+            function_name = tc["name"]
+            call_id = tc["id"] or f"call_{i}"
+            try:
+                function_args = json.loads(tc["args"] or "{}")
+            except json.JSONDecodeError:
+                function_args = {}
+            function_args["session_id"] = mcp_session_id
+
+            # HITL gate: mutating tools require explicit confirmation. Halt here.
+            if function_name in mutating_tools:
+                human_summary = _summarize_action(function_name, function_args, lang)
+                logger.info(f"🛑 HITL: confirmation required for {function_name}")
+                yield ("confirmation", {
+                    "response": msg["confirm_prompt"].format(summary=human_summary),
+                    "requires_confirmation": True,
+                    "pending_action": {"tool": function_name, "arguments": function_args, "summary": human_summary},
+                    "function_calls": function_calls_made,
+                    "mcp_enabled": True,
+                    "conversation_id": conversation_id,
+                    "user_message": sanitized_message,
+                    "model": model_to_use,
+                })
+                return
+
+            yield ("status", function_name)
+            try:
+                function_response = mcp_client.execute_tool(function_name, function_args)
+                function_calls_made.append({"function": function_name, "arguments": function_args, "result": function_response})
+                messages.append({"tool_call_id": call_id, "role": "tool", "name": function_name,
+                                 "content": guardrails.wrap_tool_output(function_name, json.dumps(function_response))})
+            except Exception as e:
+                logger.error(f"❌ Error executing tool {function_name}: {e}")
+                function_calls_made.append({"function": function_name, "arguments": function_args, "error": str(e)})
+                messages.append({"tool_call_id": call_id, "role": "tool", "name": function_name,
+                                 "content": guardrails.wrap_tool_output(function_name, json.dumps({"error": str(e)}))})
+
+        iteration += 1
+        if iteration >= MAX_TOOL_CALL_ITERATIONS:
+            logger.warning(f"⚠️  Reached max iterations ({MAX_TOOL_CALL_ITERATIONS})")
+            assistant_message = "".join(content_buf) or msg["max_iterations"]
+            break
+
+    if LLM_PROVIDER == "openrouter":
+        _record_observed_health(model_to_use, "ok", "risposta recente OK")
+
+    _persist_exchange(conversation_id, conv, sanitized_message, assistant_message, model_to_use, lang)
+
+    yield ("done", {
+        "response": assistant_message,
+        "function_calls": function_calls_made,
+        "mcp_enabled": True,
+        "session_id": mcp_session_id,
+        "conversation_id": conversation_id,
+        "model": model_to_use,
+        "provider": LLM_PROVIDER,
+    })
+
+
+def _sse(events):
+    """Serialize (kind, data) turn events as Server-Sent Events."""
+    for kind, data in events:
+        if kind == "error":
+            body = data[0]
+        elif kind == "delta":
+            body = {"text": data}
+        elif kind == "status":
+            body = {"tool": data}
+        elif kind == "tools":
+            body = {"tools": data}
+        else:
+            body = data
+        yield f"event: {kind}\ndata: {json.dumps(body, ensure_ascii=False)}\n\n"
+
+
+@app.route("/chat/stream", methods=["POST"])
+def chat_stream():
+    """Streaming variant of /chat: emits Server-Sent Events (status/delta/tools/
+    confirmation/done/error) so the UI can render the answer token-by-token.
+    Falls back to a plain JSON reply for validation errors and /compact."""
+    data = request.json or {}
+    kind, value = _prepare_turn(data)
+    if kind == "respond":
+        payload, status = value
+        return jsonify(payload), status
+    ctx = value
+    return Response(
+        _sse(_run_turn(ctx)),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.route("/chat", methods=["POST"])
 def chat():
     """Handle chat requests with MCP-based function calling"""
@@ -718,11 +1100,16 @@ def chat():
         try:
             mcp_tools = mcp_client.discover_tools()
             tools = mcp_client.convert_to_openai_tools(mcp_tools)
-            logger.info(f"📋 Using {len(tools)} tools from MCP server")
+            mutating_tools = mcp_client.mutating_tool_names(mcp_tools)
+            logger.info(
+                f"📋 Using {len(tools)} tools from MCP server "
+                f"({len(mutating_tools)} mutating)"
+            )
         except Exception as e:
             logger.warning(f"⚠️  Failed to discover MCP tools: {e}")
             logger.warning("   Falling back to no tools")
             tools = []
+            mutating_tools = set()
 
         # Get current context from MCP Server (using persistent session_id)
         context_parts = []  # Use list for O(n) join instead of O(n²) concatenation
@@ -847,6 +1234,13 @@ def chat():
 
         # Add current user message
         messages.append({"role": "user", "content": sanitized_message})
+
+        # Guardrail: flag/neutralize prompt-injection attempts in the user input.
+        _inj = guardrails.detect_injection(sanitized_message)
+        if _inj:
+            logger.warning(f"🛡️  Possible prompt injection in user input: {_inj}")
+            messages.append({"role": "system", "content": guardrails.injection_system_note(lang)})
+
         logger.info(
             f"📤 Sending {len(messages)} messages to LLM "
             f"(recent={len(recent)}, summary={'yes' if summary_info else 'no'})"
@@ -1016,6 +1410,31 @@ def chat():
                 logger.info(f"🔧 MCP Tool called: {function_name}")
                 logger.debug(f"   Arguments: {function_args}")
 
+                # HITL gate: a mutating tool must be explicitly confirmed by the
+                # user before it runs. Halt the turn (executing nothing further,
+                # persisting nothing yet) and return the captured pending action;
+                # the frontend renders a confirm/cancel card wired to /chat/confirm,
+                # which re-executes these exact arguments deterministically.
+                if function_name in mutating_tools:
+                    human_summary = _summarize_action(function_name, function_args, lang)
+                    logger.info(f"🛑 HITL: confirmation required for {function_name}")
+                    return jsonify(
+                        {
+                            "response": msg["confirm_prompt"].format(summary=human_summary),
+                            "requires_confirmation": True,
+                            "pending_action": {
+                                "tool": function_name,
+                                "arguments": function_args,
+                                "summary": human_summary,
+                            },
+                            "function_calls": function_calls_made,
+                            "mcp_enabled": True,
+                            "conversation_id": conversation_id,
+                            "user_message": sanitized_message,
+                            "model": model_to_use,
+                        }
+                    )
+
                 # Execute tool via MCP Server
                 try:
                     function_response = mcp_client.execute_tool(
@@ -1036,7 +1455,7 @@ def chat():
                             "tool_call_id": tool_call.id,
                             "role": "tool",
                             "name": function_name,
-                            "content": function_response_str,
+                            "content": guardrails.wrap_tool_output(function_name, function_response_str),
                         }
                     )
                 except Exception as e:
@@ -1056,7 +1475,7 @@ def chat():
                             "tool_call_id": tool_call.id,
                             "role": "tool",
                             "name": function_name,
-                            "content": json.dumps({"error": str(e)}),
+                            "content": guardrails.wrap_tool_output(function_name, json.dumps({"error": str(e)})),
                         }
                     )
 
@@ -1132,6 +1551,159 @@ def chat():
             ),
             500,
         )
+
+
+@app.route("/chat/confirm", methods=["POST"])
+def chat_confirm():
+    """Execute (or cancel) a write action previously gated by the HITL flow.
+
+    The frontend calls this when the user confirms or cancels a pending mutating
+    action surfaced by /chat. On confirm we run the captured tool with its exact
+    arguments, then make one LLM call to phrase the outcome; on cancel we record a
+    no-op. Either way the exchange is persisted so chat history stays coherent.
+    """
+    try:
+        data = request.json or {}
+        lang = resolve_lang(data.get("lang"))
+        msg = MESSAGES[lang]
+        model_to_use = resolve_model(data.get("model"))
+
+        conv = _owned_conversation(data.get("conversation_id"))
+        if conv is None:
+            return jsonify({"error": msg["conv_not_found"]}), 404
+        conversation_id = conv["id"]
+
+        action = data.get("action") or {}
+        tool_name = action.get("tool")
+        arguments = dict(action.get("arguments") or {})
+        user_message = data.get("user_message", "") or ""
+        confirmed = bool(data.get("confirmed", False))
+
+        # Cancellation: record a no-op exchange and return.
+        if not confirmed:
+            text = msg["action_cancelled"]
+            if user_message:
+                _persist_exchange(
+                    conversation_id, conv, user_message, text, model_to_use, lang
+                )
+            return jsonify(
+                {
+                    "response": text,
+                    "function_calls": [],
+                    "mcp_enabled": True,
+                    "conversation_id": conversation_id,
+                    "cancelled": True,
+                }
+            )
+
+        # Defense in depth: only allow tools the server actually marks as mutating.
+        try:
+            mcp_tools = mcp_client.discover_tools()
+            mutating = mcp_client.mutating_tool_names(mcp_tools)
+        except Exception:
+            mutating = set()
+        if not tool_name or tool_name not in mutating:
+            return jsonify({"error": msg["confirm_invalid"]}), 400
+
+        # Execute the confirmed action with its exact captured arguments.
+        arguments["session_id"] = conversation_id
+        tool_error = None
+        try:
+            result = mcp_client.execute_tool(tool_name, arguments)
+        except Exception as e:
+            logger.error(f"❌ Confirmed action {tool_name} failed: {e}")
+            result = {"error": str(e)}
+            tool_error = str(e)
+
+        # Phrase the outcome with one LLM call, reconstructing a minimal context
+        # (system prompt + recent history + the executed tool exchange).
+        system_prompt_base = load_system_prompt(lang)
+        today_str = date.today().strftime("%d/%m/%Y")
+        summary_upto = conv.get("summary_upto") or 0
+        summary_info = (
+            f"\n\n## {msg['summary_heading']}\n{conv['summary']}"
+            if conv.get("summary")
+            else ""
+        )
+        system_prompt = (
+            f"{system_prompt_base}\n\n📅 CURRENT DATE: Today is {today_str}.{summary_info}"
+        )
+
+        messages = [{"role": "system", "content": system_prompt}]
+        messages.extend(
+            chat_store.get_recent_messages(
+                conversation_id, MAX_HISTORY_MESSAGES, after_id=summary_upto
+            )
+        )
+        if user_message:
+            messages.append({"role": "user", "content": user_message})
+        tool_call_id = "confirmed_action"
+        messages.append(
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": tool_call_id,
+                        "type": "function",
+                        "function": {
+                            "name": tool_name,
+                            "arguments": json.dumps(arguments),
+                        },
+                    }
+                ],
+            }
+        )
+        messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": tool_call_id,
+                "name": tool_name,
+                "content": guardrails.wrap_tool_output(tool_name, json.dumps(result)),
+            }
+        )
+
+        assistant_message = ""
+        try:
+            resp = client.chat.completions.create(
+                model=model_to_use, messages=messages, timeout=OPENAI_REQUEST_TIMEOUT
+            )
+            assistant_message = resp.choices[0].message.content or ""
+        except Exception as e:
+            logger.warning(f"⚠️  Confirm phrasing call failed: {e}")
+        if not assistant_message:
+            # Fall back to a templated outcome so the user always gets feedback.
+            if tool_error:
+                assistant_message = f"❌ {tool_error}"
+            else:
+                detail = result.get("message") if isinstance(result, dict) else None
+                assistant_message = f"{msg['action_done']} {detail or ''}".strip()
+
+        # Persist the real exchange (user intent -> outcome).
+        if user_message:
+            _persist_exchange(
+                conversation_id, conv, user_message, assistant_message, model_to_use, lang
+            )
+
+        return jsonify(
+            {
+                "response": assistant_message,
+                "function_calls": [
+                    {"function": tool_name, "arguments": arguments, "result": result}
+                ],
+                "mcp_enabled": True,
+                "conversation_id": conversation_id,
+                "model": model_to_use,
+                "provider": LLM_PROVIDER,
+                "confirmed": True,
+            }
+        )
+    except Exception as e:
+        import traceback
+
+        logger.error(f"❌ Error in /chat/confirm: {e}")
+        logger.debug(traceback.format_exc())
+        return jsonify({"error": str(e)}), 500
 
 
 @app.route("/models", methods=["GET"])

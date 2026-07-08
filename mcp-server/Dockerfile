@@ -12,7 +12,7 @@ COPY --from=build /out/server /app/server
 
 EXPOSE 8083
 
-# The binary's only subcommand is "hrserver" (see main.go). MICROCKS_BASE_URL and
+# The binary's only subcommand is "hrserver" (see main.go). HR_API_URL and
 # MCP_PORT are injected by docker-compose.
 ENTRYPOINT ["/app/server"]
 CMD ["hrserver"]

@@ -28,6 +28,10 @@ type Tool struct {
 	Name        string  `json:"name"`
 	Description string  `json:"description"`
 	Parameters  []Param `json:"parameters"`
+	// Mutating marks tools that create or modify data. The Flask agent uses
+	// this flag to require explicit human-in-the-loop confirmation before the
+	// tool is executed.
+	Mutating bool `json:"mutating,omitempty"`
 }
 
 // Param represents a tool parameter
@@ -99,17 +103,17 @@ type ConversationMessage struct {
 
 // HRServer is our MCP server with thread-safe state
 type HRServer struct {
-	context     HRContext
-	microcksURL string
+	context  HRContext
+	hrAPIURL string // base URL of the stateful hr-api REST service
 }
 
 // NewHRServer initializes the HR MCP server
-func NewHRServer(microcksURL string) *HRServer {
+func NewHRServer(hrAPIURL string) *HRServer {
 	return &HRServer{
 		context: HRContext{
 			Sessions: make(map[string]*Session),
 		},
-		microcksURL: microcksURL,
+		hrAPIURL: hrAPIURL,
 	}
 }
 
@@ -317,6 +321,74 @@ func (s *HRServer) handleListTools(w http.ResponseWriter, r *http.Request) {
 				{Name: "id_job_position", Type: "string", Required: true},
 			},
 		},
+		// ---- Write tools (mutating, require human-in-the-loop confirmation) ----
+		{
+			Name:        "create_job_position",
+			Description: "Open a new job position (recruiting). Use after a skill-gap analysis to start hiring for a missing role. Persists the position so it appears in subsequent listings.",
+			Mutating:    true,
+			Parameters: []Param{
+				{Name: "session_id", Type: "string", Required: true},
+				{Name: "ruolo", Type: "string", Required: true},
+				{Name: "required_skills", Type: "array", Required: false},
+				{Name: "sede", Type: "string", Required: false},
+				{Name: "urgenza", Type: "string", Required: false},
+				{Name: "contratto", Type: "string", Required: false},
+				{Name: "ral_min", Type: "number", Required: false},
+				{Name: "ral_max", Type: "number", Required: false},
+				{Name: "anni_esperienza_min", Type: "number", Required: false},
+				{Name: "tender_reference", Type: "string", Required: false},
+				{Name: "descrizione", Type: "string", Required: false},
+			},
+		},
+		{
+			Name:        "enroll_employees_in_course",
+			Description: "Enroll one or more employees in a training course (by id_corso). Use after a skill-gap analysis to upskill on a missing competency.",
+			Mutating:    true,
+			Parameters: []Param{
+				{Name: "session_id", Type: "string", Required: true},
+				{Name: "id_corso", Type: "string", Required: true},
+				{Name: "dipendenti", Type: "array", Required: true},
+				{Name: "data_inizio", Type: "string", Required: false},
+			},
+		},
+		{
+			Name:        "update_employee_availability",
+			Description: "Update an employee's availability (assign to a project or free them up). Set 'disponibile' and optionally a return date and current project.",
+			Mutating:    true,
+			Parameters: []Param{
+				{Name: "session_id", Type: "string", Required: true},
+				{Name: "id_dipendente", Type: "string", Required: true},
+				{Name: "disponibile", Type: "boolean", Required: true},
+				{Name: "data_disponibilita", Type: "string", Required: false},
+				{Name: "progetto_corrente", Type: "string", Required: false},
+			},
+		},
+		{
+			Name:        "create_tender",
+			Description: "Create a new tender (gara) in the system with its required skills. Persists server-side so it appears in subsequent tender listings.",
+			Mutating:    true,
+			Parameters: []Param{
+				{Name: "session_id", Type: "string", Required: true},
+				{Name: "tender_name", Type: "string", Required: true},
+				{Name: "data_prevista", Type: "string", Required: false},
+				{Name: "priorita", Type: "string", Required: false},
+				{Name: "ambito", Type: "string", Required: false},
+				{Name: "required_skills", Type: "array", Required: false},
+			},
+		},
+		{
+			Name:        "submit_candidature",
+			Description: "Register a candidate application for a job position (by id_job_position).",
+			Mutating:    true,
+			Parameters: []Param{
+				{Name: "session_id", Type: "string", Required: true},
+				{Name: "id_job_position", Type: "string", Required: true},
+				{Name: "nome_completo", Type: "string", Required: true},
+				{Name: "email", Type: "string", Required: false},
+				{Name: "match_score", Type: "number", Required: false},
+				{Name: "anni_esperienza", Type: "number", Required: false},
+			},
+		},
 	}
 
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -365,6 +437,16 @@ func (s *HRServer) handleToolExecution(w http.ResponseWriter, r *http.Request) {
 		response = s.toolGetJobPositionDetails(req.Params)
 	case "list_job_applications":
 		response = s.toolListJobApplications(req.Params)
+	case "create_job_position":
+		response = s.toolCreateJobPosition(req.Params)
+	case "enroll_employees_in_course":
+		response = s.toolEnrollEmployeesInCourse(req.Params)
+	case "update_employee_availability":
+		response = s.toolUpdateEmployeeAvailability(req.Params)
+	case "create_tender":
+		response = s.toolCreateTender(req.Params)
+	case "submit_candidature":
+		response = s.toolSubmitCandidature(req.Params)
 	default:
 		response = ToolResponse{
 			Success: false,
@@ -487,7 +569,7 @@ func (s *HRServer) toolDefineProject(params map[string]interface{}) ToolResponse
 	}
 }
 
-// toolSearchEmployees searches for employees via Microcks HR Employees API
+// toolSearchEmployees searches for employees via hr-api HR Employees API
 func (s *HRServer) toolSearchEmployees(params map[string]interface{}) ToolResponse {
 	sessionID, ok := params["session_id"].(string)
 	if !ok || sessionID == "" {
@@ -506,8 +588,8 @@ func (s *HRServer) toolSearchEmployees(params map[string]interface{}) ToolRespon
 	}
 	// If no skills provided, search ALL employees (filtered by disponibile/ruolo if present)
 
-	// Build Microcks URL
-	baseURL := fmt.Sprintf("%s/rest/HR+Employees+API/1.0.0/dipendenti", s.microcksURL)
+	// Build hr-api URL
+	baseURL := fmt.Sprintf("%s/api/dipendenti", s.hrAPIURL)
 
 	// Build query params with URL encoding
 	queryParams := ""
@@ -533,9 +615,9 @@ func (s *HRServer) toolSearchEmployees(params map[string]interface{}) ToolRespon
 	}
 
 	fullURL := baseURL + queryParams
-	log.Printf("🔍 Calling Microcks HR Employees API: %s", fullURL)
+	log.Printf("🔍 Calling hr-api HR Employees API: %s", fullURL)
 
-	// Call Microcks
+	// Call hr-api
 	req, err := http.NewRequest("GET", fullURL, nil)
 	if err != nil {
 		return ToolResponse{Success: false, Error: fmt.Sprintf("Error creating request: %v", err)}
@@ -547,18 +629,18 @@ func (s *HRServer) toolSearchEmployees(params map[string]interface{}) ToolRespon
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		log.Printf("❌ Microcks API call failed: %v", err)
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling Microcks: %v", err)}
+		log.Printf("❌ hr-api API call failed: %v", err)
+		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling hr-api: %v", err)}
 	}
 	defer resp.Body.Close()
 
 	// Check status code
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		log.Printf("⚠️  Microcks returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
+		log.Printf("⚠️  hr-api returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Microcks API error: status %d", resp.StatusCode),
+			Error:   fmt.Sprintf("hr-api API error: status %d", resp.StatusCode),
 		}
 	}
 
@@ -582,76 +664,17 @@ func (s *HRServer) toolSearchEmployees(params map[string]interface{}) ToolRespon
 		return ToolResponse{Success: false, Error: "Invalid API response format"}
 	}
 
-	log.Printf("📦 Microcks returned %d total employees (before filtering)", len(dipendentiArray))
-
-	// ⚠️ WORKAROUND: Microcks dispatcher doesn't filter by query params
-	// Apply client-side filtering for skills, disponibile, ruolo
-	filteredEmployees := []map[string]interface{}{}
-
-	// Extract optional filter params
-	disponibile, hasDisponibile := params["disponibile"].(bool)
-	ruolo, hasRuolo := params["ruolo"].(string)
-
+	// hr-api applies the competenze/disponibile/ruolo filters server-side
+	// (passed above as query params), so the returned list is already the
+	// matching set — no client-side filtering needed.
+	filteredEmployees := make([]map[string]interface{}, 0, len(dipendentiArray))
 	for _, emp := range dipendentiArray {
-		empMap, ok := emp.(map[string]interface{})
-		if !ok {
-			continue
-		}
-
-		// Filter 1: Skills match (if provided)
-		skillMatch := true
-		if len(skills) > 0 {
-			empCompetenze, _ := empMap["competenze"].([]interface{})
-			hasMatchingSkill := false
-
-			for _, comp := range empCompetenze {
-				compMap, ok := comp.(map[string]interface{})
-				if !ok {
-					continue
-				}
-				compNome, _ := compMap["nome"].(string)
-
-				// Check if any requested skill matches
-				for _, requestedSkill := range skills {
-					if strings.EqualFold(compNome, requestedSkill) {
-						hasMatchingSkill = true
-						break
-					}
-				}
-				if hasMatchingSkill {
-					break
-				}
-			}
-			skillMatch = hasMatchingSkill
-		}
-
-		// Filter 2: Disponibile (if provided)
-		disponibileMatch := true
-		if hasDisponibile {
-			empDisponibile, ok := empMap["disponibile"].(bool)
-			if !ok {
-				// Fallback: handle case where disponibile might be missing or wrong type
-				log.Printf("⚠️  Employee %s: disponibile field type mismatch (expected bool, got %T)", empMap["nome"], empMap["disponibile"])
-				disponibileMatch = false // Exclude if field is malformed
-			} else {
-				disponibileMatch = (empDisponibile == disponibile)
-			}
-		}
-
-		// Filter 3: Ruolo (if provided)
-		ruoloMatch := true
-		if hasRuolo && ruolo != "" {
-			empRuolo, _ := empMap["ruolo"].(string)
-			ruoloMatch = strings.EqualFold(empRuolo, ruolo)
-		}
-
-		// Include employee if ALL filters match
-		if skillMatch && disponibileMatch && ruoloMatch {
+		if empMap, ok := emp.(map[string]interface{}); ok {
 			filteredEmployees = append(filteredEmployees, empMap)
 		}
 	}
 
-	log.Printf("✅ After client-side filtering: %d employees match criteria", len(filteredEmployees))
+	log.Printf("📦 hr-api returned %d employees matching criteria", len(filteredEmployees))
 
 	// CONDENSE employees before saving to session context (reduce token overhead)
 	condensedEmployees := condenseEmployees(filteredEmployees)
@@ -702,11 +725,11 @@ func (s *HRServer) toolGetEmployeeByName(params map[string]interface{}) ToolResp
 		return ToolResponse{Success: false, Error: "At least one of 'nome' or 'cognome' parameter required"}
 	}
 
-	// Build Microcks URL - fetch all employees (no filter)
-	baseURL := fmt.Sprintf("%s/rest/HR+Employees+API/1.0.0/dipendenti", s.microcksURL)
-	log.Printf("🔍 Calling Microcks HR Employees API to search by name: %s", baseURL)
+	// Build hr-api URL - fetch all employees (no filter)
+	baseURL := fmt.Sprintf("%s/api/dipendenti", s.hrAPIURL)
+	log.Printf("🔍 Calling hr-api HR Employees API to search by name: %s", baseURL)
 
-	// Call Microcks
+	// Call hr-api
 	req, err := http.NewRequest("GET", baseURL, nil)
 	if err != nil {
 		return ToolResponse{Success: false, Error: fmt.Sprintf("Error creating request: %v", err)}
@@ -718,18 +741,18 @@ func (s *HRServer) toolGetEmployeeByName(params map[string]interface{}) ToolResp
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		log.Printf("❌ Microcks API call failed: %v", err)
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling Microcks: %v", err)}
+		log.Printf("❌ hr-api API call failed: %v", err)
+		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling hr-api: %v", err)}
 	}
 	defer resp.Body.Close()
 
 	// Check status code
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		log.Printf("⚠️  Microcks returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
+		log.Printf("⚠️  hr-api returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Microcks API error: status %d", resp.StatusCode),
+			Error:   fmt.Sprintf("hr-api API error: status %d", resp.StatusCode),
 		}
 	}
 
@@ -816,11 +839,11 @@ func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolRespon
 
 	log.Printf("🔍 Analyzing skill gap for tender: %s", tenderID)
 
-	// WORKAROUND: Microcks path params broken, fetch all tenders and filter client-side.
+	// Fetch the full tender list and find the target tender by id client-side.
 	// Original endpoint: /gare/{tender_id}/gap (doesn't work with the Groovy dispatcher).
 	// Alternative: GET /gare and filter by ID locally.
-	url := fmt.Sprintf("%s/rest/Tender+Planning+API/1.0.0/gare", s.microcksURL)
-	log.Printf("📊 Calling Microcks tenders API (client-side filtering for %s): %s", tenderID, url)
+	url := fmt.Sprintf("%s/api/gare", s.hrAPIURL)
+	log.Printf("📊 Calling hr-api tenders API (client-side filtering for %s): %s", tenderID, url)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -833,7 +856,7 @@ func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolRespon
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling Microcks: %v", err)}
+		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling hr-api: %v", err)}
 	}
 	defer resp.Body.Close()
 
@@ -1073,7 +1096,7 @@ func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolRespon
 	}
 }
 
-// toolGetCourseRecommendations gets course recommendations from Microcks
+// toolGetCourseRecommendations gets course recommendations from hr-api
 func (s *HRServer) toolGetCourseRecommendations(params map[string]interface{}) ToolResponse {
 	sessionID, ok := params["session_id"].(string)
 	if !ok || sessionID == "" {
@@ -1091,11 +1114,11 @@ func (s *HRServer) toolGetCourseRecommendations(params map[string]interface{}) T
 		log.Printf("⚠️  Using 'competenza_target' parameter (should be 'competenza_mancante')")
 	}
 
-	// Call Microcks Course Recommendations API
+	// Call hr-api Course Recommendations API
 	// Note: API uses "competenza_mancante" parameter name
-	url := fmt.Sprintf("%s/rest/Training+Catalog+API/1.0.0/corsi/raccomandazioni?competenza_mancante=%s",
-		s.microcksURL, url.QueryEscape(competenzaMancante))
-	log.Printf("📚 Calling Microcks Course Recommendations API: %s", url)
+	url := fmt.Sprintf("%s/api/corsi/raccomandazioni?competenza_mancante=%s",
+		s.hrAPIURL, url.QueryEscape(competenzaMancante))
+	log.Printf("📚 Calling hr-api Course Recommendations API: %s", url)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -1108,7 +1131,7 @@ func (s *HRServer) toolGetCourseRecommendations(params map[string]interface{}) T
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling Microcks: %v", err)}
+		return ToolResponse{Success: false, Error: fmt.Sprintf("Error calling hr-api: %v", err)}
 	}
 	defer resp.Body.Close()
 
@@ -1119,10 +1142,10 @@ func (s *HRServer) toolGetCourseRecommendations(params map[string]interface{}) T
 
 	// Check HTTP status code BEFORE parsing JSON
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("❌ Microcks Course API error: Status %d, Body: %s", resp.StatusCode, string(body))
+		log.Printf("❌ hr-api Course API error: Status %d, Body: %s", resp.StatusCode, string(body))
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Microcks API error (HTTP %d): %s", resp.StatusCode, string(body)),
+			Error:   fmt.Sprintf("hr-api API error (HTTP %d): %s", resp.StatusCode, string(body)),
 		}
 	}
 
@@ -1270,8 +1293,8 @@ func (s *HRServer) toolListAllTenders(params map[string]interface{}) ToolRespons
 
 	log.Printf("📋 Listing all gare for session: %s", sessionID)
 
-	// Call Microcks API
-	url := fmt.Sprintf("%s/rest/Tender+Planning+API/1.0.0/gare", s.microcksURL)
+	// Call hr-api API
+	url := fmt.Sprintf("%s/api/gare", s.hrAPIURL)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -1279,20 +1302,20 @@ func (s *HRServer) toolListAllTenders(params map[string]interface{}) ToolRespons
 	}
 
 	req.Header.Set("X-Scenario", "success")
-	log.Printf("🔍 Calling Microcks Gare API: %s", url)
+	log.Printf("🔍 Calling hr-api Gare API: %s", url)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Failed to call Microcks: %v", err)}
+		return ToolResponse{Success: false, Error: fmt.Sprintf("Failed to call hr-api: %v", err)}
 	}
 	defer resp.Body.Close()
 
 	// Validate status code
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		log.Printf("❌ Microcks API error: Status %d, Body: %s", resp.StatusCode, string(bodyBytes))
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Microcks returned status %d", resp.StatusCode)}
+		log.Printf("❌ hr-api API error: Status %d, Body: %s", resp.StatusCode, string(bodyBytes))
+		return ToolResponse{Success: false, Error: fmt.Sprintf("hr-api returned status %d", resp.StatusCode)}
 	}
 
 	var result map[string]interface{}
@@ -1345,8 +1368,8 @@ func (s *HRServer) toolListIncompleteTenders(params map[string]interface{}) Tool
 
 	log.Printf("📋 Listing incomplete gare (with gaps) for session: %s", sessionID)
 
-	// Call Microcks API (same endpoint, will filter in code)
-	url := fmt.Sprintf("%s/rest/Tender+Planning+API/1.0.0/gare", s.microcksURL)
+	// Call hr-api API (same endpoint, will filter in code)
+	url := fmt.Sprintf("%s/api/gare", s.hrAPIURL)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -1354,20 +1377,20 @@ func (s *HRServer) toolListIncompleteTenders(params map[string]interface{}) Tool
 	}
 
 	req.Header.Set("X-Scenario", "success")
-	log.Printf("🔍 Calling Microcks Gare API: %s", url)
+	log.Printf("🔍 Calling hr-api Gare API: %s", url)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Failed to call Microcks: %v", err)}
+		return ToolResponse{Success: false, Error: fmt.Sprintf("Failed to call hr-api: %v", err)}
 	}
 	defer resp.Body.Close()
 
 	// Validate status code
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		log.Printf("❌ Microcks API error: Status %d, Body: %s", resp.StatusCode, string(bodyBytes))
-		return ToolResponse{Success: false, Error: fmt.Sprintf("Microcks returned status %d", resp.StatusCode)}
+		log.Printf("❌ hr-api API error: Status %d, Body: %s", resp.StatusCode, string(bodyBytes))
+		return ToolResponse{Success: false, Error: fmt.Sprintf("hr-api returned status %d", resp.StatusCode)}
 	}
 
 	var apiResult map[string]interface{}
@@ -1433,7 +1456,7 @@ func (s *HRServer) toolListJobPositions(params map[string]interface{}) ToolRespo
 	}
 
 	// Costruisco URL con parametri opzionali
-	baseURL := fmt.Sprintf("%s/rest/Job+Positions+API/1.0.0/job-positions", s.microcksURL)
+	baseURL := fmt.Sprintf("%s/api/job-positions", s.hrAPIURL)
 	queryParams := url.Values{}
 
 	if stato, ok := params["stato"].(string); ok && stato != "" {
@@ -1448,13 +1471,13 @@ func (s *HRServer) toolListJobPositions(params map[string]interface{}) ToolRespo
 		fullURL = fmt.Sprintf("%s?%s", baseURL, queryParams.Encode())
 	}
 
-	log.Printf("🔍 Calling Microcks Job Positions API: %s", fullURL)
+	log.Printf("🔍 Calling hr-api Job Positions API: %s", fullURL)
 
 	resp, err := http.Get(fullURL)
 	if err != nil {
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Failed to call Microcks API: %v", err),
+			Error:   fmt.Sprintf("Failed to call hr-api API: %v", err),
 		}
 	}
 	defer resp.Body.Close()
@@ -1468,10 +1491,10 @@ func (s *HRServer) toolListJobPositions(params map[string]interface{}) ToolRespo
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("⚠️  Microcks returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
+		log.Printf("⚠️  hr-api returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Microcks API error: status %d", resp.StatusCode),
+			Error:   fmt.Sprintf("hr-api API error: status %d", resp.StatusCode),
 		}
 	}
 
@@ -1509,14 +1532,14 @@ func (s *HRServer) toolGetJobPositionDetails(params map[string]interface{}) Tool
 	}
 
 	// URL con ID nella path
-	fullURL := fmt.Sprintf("%s/rest/Job+Positions+API/1.0.0/job-positions/%s", s.microcksURL, url.PathEscape(idJobPosition))
-	log.Printf("🔍 Calling Microcks Job Position Detail API: %s", fullURL)
+	fullURL := fmt.Sprintf("%s/api/job-positions/%s", s.hrAPIURL, url.PathEscape(idJobPosition))
+	log.Printf("🔍 Calling hr-api Job Position Detail API: %s", fullURL)
 
 	resp, err := http.Get(fullURL)
 	if err != nil {
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Failed to call Microcks API: %v", err),
+			Error:   fmt.Sprintf("Failed to call hr-api API: %v", err),
 		}
 	}
 	defer resp.Body.Close()
@@ -1538,10 +1561,10 @@ func (s *HRServer) toolGetJobPositionDetails(params map[string]interface{}) Tool
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("⚠️  Microcks returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
+		log.Printf("⚠️  hr-api returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Microcks API error: status %d", resp.StatusCode),
+			Error:   fmt.Sprintf("hr-api API error: status %d", resp.StatusCode),
 		}
 	}
 
@@ -1579,14 +1602,14 @@ func (s *HRServer) toolListJobApplications(params map[string]interface{}) ToolRe
 	}
 
 	// URL con ID nella path + /candidature
-	fullURL := fmt.Sprintf("%s/rest/Job+Positions+API/1.0.0/job-positions/%s/candidature", s.microcksURL, url.PathEscape(idJobPosition))
-	log.Printf("🔍 Calling Microcks Job Applications API: %s", fullURL)
+	fullURL := fmt.Sprintf("%s/api/job-positions/%s/candidature", s.hrAPIURL, url.PathEscape(idJobPosition))
+	log.Printf("🔍 Calling hr-api Job Applications API: %s", fullURL)
 
 	resp, err := http.Get(fullURL)
 	if err != nil {
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Failed to call Microcks API: %v", err),
+			Error:   fmt.Sprintf("Failed to call hr-api API: %v", err),
 		}
 	}
 	defer resp.Body.Close()
@@ -1608,10 +1631,10 @@ func (s *HRServer) toolListJobApplications(params map[string]interface{}) ToolRe
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("⚠️  Microcks returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
+		log.Printf("⚠️  hr-api returned non-OK status: %d, body: %s", resp.StatusCode, string(body))
 		return ToolResponse{
 			Success: false,
-			Error:   fmt.Sprintf("Microcks API error: status %d", resp.StatusCode),
+			Error:   fmt.Sprintf("hr-api API error: status %d", resp.StatusCode),
 		}
 	}
 
@@ -1630,10 +1653,147 @@ func (s *HRServer) toolListJobApplications(params map[string]interface{}) ToolRe
 	}
 }
 
+// ============================================================================
+// Write tools (mutating) — persist to the hr-api service.
+// ============================================================================
+
+// callHRAPI sends a JSON body to the hr-api service and decodes the response.
+// Returns the parsed body, the HTTP status code, and any transport error.
+func (s *HRServer) callHRAPI(method, path string, body map[string]interface{}) (map[string]interface{}, int, error) {
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, 0, err
+		}
+		reader = strings.NewReader(string(raw))
+	}
+	req, err := http.NewRequest(method, s.hrAPIURL+path, reader)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, resp.StatusCode, err
+	}
+	var out map[string]interface{}
+	if len(data) > 0 {
+		if err := json.Unmarshal(data, &out); err != nil {
+			return nil, resp.StatusCode, fmt.Errorf("invalid hr-api response: %v", err)
+		}
+	}
+	return out, resp.StatusCode, nil
+}
+
+// copyOptional copies any present keys from src into dst.
+func copyOptional(dst, src map[string]interface{}, keys ...string) {
+	for _, k := range keys {
+		if v, ok := src[k]; ok {
+			dst[k] = v
+		}
+	}
+}
+
+// hrWriteResponse turns an hr-api write result into a ToolResponse.
+func hrWriteResponse(action string, result map[string]interface{}, status int, err error) ToolResponse {
+	if err != nil {
+		return ToolResponse{Success: false, Error: fmt.Sprintf("hr-api call failed: %v", err)}
+	}
+	if status >= 400 {
+		errMsg := "unknown error"
+		if result != nil {
+			if e, ok := result["error"].(string); ok {
+				errMsg = e
+			}
+		}
+		return ToolResponse{Success: false, Error: fmt.Sprintf("hr-api error (HTTP %d): %s", status, errMsg)}
+	}
+	log.Printf("✍️  %s (HTTP %d)", action, status)
+	return ToolResponse{
+		Success: true,
+		Result: map[string]interface{}{
+			"message": action,
+			"record":  result,
+		},
+	}
+}
+
+func (s *HRServer) toolCreateJobPosition(params map[string]interface{}) ToolResponse {
+	ruolo, ok := params["ruolo"].(string)
+	if !ok || ruolo == "" {
+		return ToolResponse{Success: false, Error: "ruolo parameter required"}
+	}
+	body := map[string]interface{}{"ruolo": ruolo}
+	copyOptional(body, params, "sede", "urgenza", "contratto", "tender_reference",
+		"descrizione", "ral_min", "ral_max", "anni_esperienza_min", "required_skills")
+	result, status, err := s.callHRAPI("POST", "/api/job-positions", body)
+	return hrWriteResponse(fmt.Sprintf("Posizione '%s' creata", ruolo), result, status, err)
+}
+
+func (s *HRServer) toolEnrollEmployeesInCourse(params map[string]interface{}) ToolResponse {
+	idCorso, ok := params["id_corso"].(string)
+	if !ok || idCorso == "" {
+		return ToolResponse{Success: false, Error: "id_corso parameter required"}
+	}
+	body := map[string]interface{}{}
+	copyOptional(body, params, "dipendenti", "data_inizio")
+	result, status, err := s.callHRAPI("POST", "/api/corsi/"+url.PathEscape(idCorso)+"/iscrizioni", body)
+	return hrWriteResponse("Iscrizione al corso registrata", result, status, err)
+}
+
+func (s *HRServer) toolUpdateEmployeeAvailability(params map[string]interface{}) ToolResponse {
+	id, ok := params["id_dipendente"].(string)
+	if !ok || id == "" {
+		return ToolResponse{Success: false, Error: "id_dipendente parameter required"}
+	}
+	body := map[string]interface{}{}
+	if v, ok := params["disponibile"].(bool); ok {
+		body["disponibile"] = v
+	}
+	copyOptional(body, params, "data_disponibilita", "progetto_corrente")
+	result, status, err := s.callHRAPI("PUT", "/api/dipendenti/"+url.PathEscape(id)+"/disponibilita", body)
+	return hrWriteResponse("Disponibilità aggiornata", result, status, err)
+}
+
+func (s *HRServer) toolCreateTender(params map[string]interface{}) ToolResponse {
+	name, ok := params["tender_name"].(string)
+	if !ok || name == "" {
+		return ToolResponse{Success: false, Error: "tender_name parameter required"}
+	}
+	body := map[string]interface{}{"tender_name": name}
+	copyOptional(body, params, "data_prevista", "priorita", "ambito", "required_skills")
+	result, status, err := s.callHRAPI("POST", "/api/gare", body)
+	return hrWriteResponse(fmt.Sprintf("Gara '%s' creata", name), result, status, err)
+}
+
+func (s *HRServer) toolSubmitCandidature(params map[string]interface{}) ToolResponse {
+	jobID, ok := params["id_job_position"].(string)
+	if !ok || jobID == "" {
+		return ToolResponse{Success: false, Error: "id_job_position parameter required"}
+	}
+	nome, ok := params["nome_completo"].(string)
+	if !ok || nome == "" {
+		return ToolResponse{Success: false, Error: "nome_completo parameter required"}
+	}
+	body := map[string]interface{}{"nome_completo": nome}
+	copyOptional(body, params, "email", "match_score", "anni_esperienza")
+	result, status, err := s.callHRAPI("POST", "/api/job-positions/"+url.PathEscape(jobID)+"/candidature", body)
+	return hrWriteResponse("Candidatura registrata", result, status, err)
+}
+
 // runHRMCPServer starts the HR MCP server
 func runHRMCPServer() {
-	microcksURL := getenvDefault("MICROCKS_BASE_URL", "http://localhost:8080")
-	server := NewHRServer(microcksURL)
+	hrAPIURL := getenvDefault("HR_API_URL", "http://localhost:8080")
+	server := NewHRServer(hrAPIURL)
 
 	// Create a new ServeMux to avoid conflicts with default mux
 	mux := http.NewServeMux()
@@ -1674,7 +1834,7 @@ func runHRMCPServer() {
 	}
 	log.Printf("🚀 HR MCP Server starting on %s", port)
 	log.Printf("📋 Endpoints: /context, /list_tools, /execute_tool, /health")
-	log.Printf("🔗 Microcks URL: %s", microcksURL)
+	log.Printf("🔗 hr-api URL: %s", hrAPIURL)
 
 	// Start background session cleanup (every 30 minutes)
 	server.startSessionCleanup()

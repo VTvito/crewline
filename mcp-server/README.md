@@ -50,9 +50,11 @@ type Session struct {
 }
 ```
 
-**Differenza chiave con Microcks:**
-- ❌ **Microcks APIs**: Stateless, PUT/POST non persistono (contract testing)
-- ✅ **MCP Session**: In-memory storage, dati persistono per durata conversazione
+**Due livelli di stato:**
+- 🗄️ **hr-api** (SQLite): i dati di business (dipendenti, gare, corsi, posizioni);
+  le write (`POST`/`PUT`) **persistono** in modo durevole.
+- ✅ **MCP Session** (in-memory): dati dinamici della conversazione (progetti,
+  cache ricerche), persistono per la durata della conversazione.
 
 **Esempio uso:**
 ```json
