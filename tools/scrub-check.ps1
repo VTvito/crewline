@@ -91,8 +91,15 @@ if ($History -and $historyPattern) {
     Write-Host "Scanning git history (git log --all -p)..."
     $log = & git -C $root log --all -p --no-color 2>$null
     $i = 0
+    $inDenylistDiff = $false
     foreach ($line in $log) {
         $i++
+        # The denylist files legitimately contain the terms; skip their diffs.
+        if ($line -match '^\+\+\+ (b/)?(.*)$') {
+            $inDenylistDiff = $Matches[2] -match 'scrub-denylist(\.local)?\.txt$'
+            continue
+        }
+        if ($inDenylistDiff) { continue }
         if ($line -match $historyPattern) { $hits += "git-history:${i}: $($line.Trim())" }
     }
 }
