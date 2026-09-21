@@ -1,0 +1,14 @@
+# Terms that must never appear in the repo, one per line, case-insensitive
+# regex (.NET syntax). Lines starting with '#' are ignored.
+#
+# This is the public list: names this project used before it was called
+# Crewline. Keeping it green means the rename stayed complete.
+#
+# A private list can sit next to it as scrub-denylist.local.txt (gitignored):
+# tools/scrub-check.ps1 merges it when present, so terms you do not want to
+# publish never reach the repository.
+#
+# A 'tree-only:' prefix checks the working tree but not the git history, for a
+# term that legitimately appears in past commits.
+hr-skills-platform
+tree-only:skill\s?match

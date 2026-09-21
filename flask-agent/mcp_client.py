@@ -1,283 +1,281 @@
 """
-MCP Client - Python wrapper for Model Context Protocol
+MCP Client — HTTP client for the Crewline Go tool server.
 
-This client communicates with the Go MCP Server for:
-- Tool discovery (GET /list_tools)
-- Tool execution (POST /execute_tool)
-- Context management (GET /context)
+The Go server speaks a small HTTP-JSON protocol (not the raw MCP wire format):
+- Tool discovery (GET /list_tools) — cached for ``tools_cache_ttl`` seconds.
+- Tool execution (POST /execute_tool) — authenticated with ``X-Agent-Token``
+  when MCP_SHARED_TOKEN is configured, so nothing can bypass the Flask HITL gate.
+- Session context (GET /context?session_id=...).
+
+Errors are raised as :class:`MCPError` carrying a ``code`` from the shared
+contract (validation_error | not_found | upstream_error | unauthorized |
+unknown_tool | internal) plus two client-side codes: ``unavailable`` (network)
+and ``bad_response`` (unparsable body).
 """
 
-import requests
+import time
 import json
 import logging
-from typing import Dict, List, Any
+import threading
+from typing import Dict, List, Any, Optional
 import uuid
 from urllib.parse import urlparse
 
+import requests
+
 logger = logging.getLogger(__name__)
+
+SERVER_ERROR_CODES = {
+    "validation_error", "not_found", "upstream_error", "unauthorized",
+    "unknown_tool", "internal",
+}
+
+
+class MCPError(Exception):
+    """A tool-server failure with a machine-readable ``code``."""
+
+    def __init__(self, code: str, message: str, status: Optional[int] = None):
+        super().__init__(message)
+        self.code = code or "internal"
+        self.message = message
+        self.status = status
+
+    def __str__(self):
+        return self.message
 
 
 class MCPClient:
-    """Client for communicating with MCP Server"""
+    """Client for communicating with the Go tool server."""
 
-    def __init__(self, mcp_url: str = "http://localhost:8083", timeout: int = 10):
-        """
-        Initialize MCP Client
-
-        Args:
-            mcp_url: Base URL of the MCP server
-            timeout: Request timeout in seconds
-        """
+    def __init__(self, mcp_url: str = "http://localhost:8083", timeout: int = 10,
+                 shared_token: Optional[str] = None, tools_cache_ttl: int = 60):
         self.mcp_url = mcp_url.rstrip("/")
         self.timeout = timeout
-        self.session_id = str(uuid.uuid4())  # Generate unique session ID
+        self.shared_token = (shared_token or "").strip() or None
+        self.tools_cache_ttl = max(0, int(tools_cache_ttl))
+        # Process-wide id reported by /health and /mcp/status. Tool calls key
+        # their context on the conversation id instead (see app.py).
+        self.session_id = str(uuid.uuid4())
         self.session = requests.Session()
+        self._tools_cache: Dict[str, Any] = {"ts": 0.0, "tools": None}
+        self._tools_lock = threading.Lock()
 
-        # Avoid corporate proxy loops when talking to localhost MCP server
+        # Avoid corporate proxy loops when talking to a localhost server.
         parsed_url = urlparse(self.mcp_url)
         hostname = parsed_url.hostname or ""
         if hostname in ("localhost", "::1") or hostname.startswith("127."):
             self.session.trust_env = False  # Ignore HTTP(S)_PROXY env vars
             self.session.proxies = {}
 
-    def health_check(self) -> bool:
-        """
-        Check if MCP server is healthy
+    def _auth_headers(self) -> Dict[str, str]:
+        """Shared-secret header for the endpoints the tool server protects
+        (``/execute_tool`` and ``/context``). Empty when no token is configured."""
+        return {"X-Agent-Token": self.shared_token} if self.shared_token else {}
 
-        Returns:
-            True if server is healthy, False otherwise
-        """
+    # ── Health ───────────────────────────────────────────────────────────────
+    def health_check(self) -> bool:
+        """True if the tool server answers GET /health with 200."""
         try:
             response = self.session.get(
-                f"{self.mcp_url}/health",
-                timeout=self.timeout,
-                allow_redirects=False,  # Prevent redirect loops
+                f"{self.mcp_url}/health", timeout=self.timeout, allow_redirects=False,
             )
             return response.status_code == 200
         except requests.exceptions.RequestException as e:
             logger.error(f"❌ MCP Server health check failed: {e}")
             return False
 
-    def discover_tools(self) -> List[Dict[str, Any]]:
-        """
-        Discover available tools from MCP server
-
-        Returns:
-            List of tool definitions from MCP server
+    # ── Discovery ────────────────────────────────────────────────────────────
+    def discover_tools(self, force: bool = False) -> List[Dict[str, Any]]:
+        """Return the tool definitions from GET /list_tools, cached for
+        ``tools_cache_ttl`` seconds (``force=True`` bypasses the cache).
 
         Raises:
-            Exception if discovery fails
+            MCPError(code='unavailable' | 'bad_response') if discovery fails and
+            there is no cached copy to fall back on.
         """
+        now = time.time()
+        with self._tools_lock:
+            cached = self._tools_cache["tools"]
+            if (not force and cached is not None
+                    and now - self._tools_cache["ts"] < self.tools_cache_ttl):
+                return cached
         try:
             response = self.session.get(
-                f"{self.mcp_url}/list_tools",
-                timeout=self.timeout,
-                allow_redirects=False,  # Prevent redirect loops
+                f"{self.mcp_url}/list_tools", timeout=self.timeout, allow_redirects=False,
             )
             response.raise_for_status()
-            data = response.json()
-            tools = data.get("tools", [])
-            logger.info(f"✅ Discovered {len(tools)} tools from MCP server")
-            return tools
+            tools = response.json().get("tools", []) or []
         except requests.exceptions.RequestException as e:
             logger.error(f"❌ Tool discovery failed: {e}")
-            raise Exception(f"Failed to discover tools from MCP server: {e}")
+            if cached is not None:
+                return cached  # stale but usable
+            raise MCPError("unavailable", f"tool server unreachable: {e}") from e
+        except ValueError as e:
+            if cached is not None:
+                return cached
+            raise MCPError("bad_response", "tool server returned a non-JSON tool list") from e
+        with self._tools_lock:
+            self._tools_cache = {"ts": now, "tools": tools}
+        logger.info(f"✅ Discovered {len(tools)} tools from MCP server")
+        return tools
 
-    def execute_tool(
-        self, tool_name: str, parameters: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """
-        Execute a tool on the MCP server
+    def invalidate_tools_cache(self):
+        with self._tools_lock:
+            self._tools_cache = {"ts": 0.0, "tools": None}
 
-        Args:
-            tool_name: Name of the tool to execute
-            parameters: Parameters to pass to the tool
+    # ── Execution ────────────────────────────────────────────────────────────
+    def execute_tool(self, tool_name: str, parameters: Dict[str, Any],
+                     idempotency_key: Optional[str] = None) -> Any:
+        """Execute a tool on the server and return its ``result``.
 
-        Returns:
-            Tool execution result
+        ``parameters`` is not mutated. ``session_id`` defaults to the client's
+        process-wide id when the caller didn't set one (app.py always does).
+        ``idempotency_key`` (mutating tools) is sent as ``params.idempotency_key``;
+        the Go server forwards it to hr-api as the ``Idempotency-Key`` header.
 
         Raises:
-            Exception if execution fails
+            MCPError with the server's ``code`` (or 'unavailable'/'bad_response').
         """
-        # Ensure session_id is in parameters
-        if "session_id" not in parameters:
-            parameters["session_id"] = self.session_id
-
-        payload = {"tool": tool_name, "params": parameters}
+        params = dict(parameters or {})
+        params.setdefault("session_id", self.session_id)
+        if idempotency_key:
+            params["idempotency_key"] = idempotency_key
+        payload = {"tool": tool_name, "params": params}
+        headers = {"Content-Type": "application/json", **self._auth_headers()}
 
         try:
             response = self.session.post(
-                f"{self.mcp_url}/execute_tool",
-                json=payload,
-                headers={"Content-Type": "application/json"},
-                timeout=self.timeout,
-                allow_redirects=False,  # Prevent redirect loops
+                f"{self.mcp_url}/execute_tool", json=payload, headers=headers,
+                timeout=self.timeout, allow_redirects=False,
             )
-            response.raise_for_status()
-
-            # Better error handling for non-JSON responses
-            try:
-                result = response.json()
-            except json.JSONDecodeError as json_err:
-                logger.error(f"❌ Failed to parse JSON response from MCP Server")
-                logger.debug(f"   Status: {response.status_code}")
-                logger.debug(
-                    f"   Content-Type: {response.headers.get('Content-Type', 'unknown')}"
-                )
-                logger.debug(f"   Body preview: {response.text[:200]}")
-                raise Exception(f"Error parsing response: {json_err}")
-
-            if not result.get("success"):
-                error_msg = result.get("error", "Unknown error")
-                logger.error(f"❌ Tool execution failed: {error_msg}")
-                raise Exception(f"Tool execution failed: {error_msg}")
-
-            logger.info(f"✅ Tool {tool_name} executed successfully")
-            return result.get("result", {})
-
         except requests.exceptions.RequestException as e:
             logger.error(f"❌ Tool execution request failed: {e}")
-            raise Exception(f"Failed to execute tool {tool_name}: {e}")
+            raise MCPError("unavailable", f"tool server unreachable: {e}") from e
 
-    def get_context(self) -> Dict[str, Any]:
-        """
-        Get current context from MCP server
-
-        Returns:
-            Context information
-        """
         try:
-            response = self.session.get(
-                f"{self.mcp_url}/context",
-                timeout=self.timeout,
-                allow_redirects=False,  # Prevent redirect loops
-            )
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            logger.error(f"❌ Failed to get context: {e}")
-            return {}
+            result = response.json()
+        except ValueError as json_err:
+            logger.error("❌ Failed to parse JSON response from MCP Server "
+                         f"(status {response.status_code}): {response.text[:200]!r}")
+            raise MCPError("bad_response",
+                           f"tool server returned HTTP {response.status_code} with a non-JSON body",
+                           status=response.status_code) from json_err
 
-    def get_session_context(self) -> Dict[str, Any]:
-        """
-        Get current session context
+        if not isinstance(result, dict) or not result.get("success"):
+            error_msg = (result.get("error") if isinstance(result, dict) else None) or "unknown error"
+            code = (result.get("code") if isinstance(result, dict) else None) or self._code_from_status(response.status_code)
+            logger.error(f"❌ Tool {tool_name} failed [{code}]: {error_msg}")
+            raise MCPError(code, str(error_msg), status=response.status_code)
 
-        Returns:
-            Session context information
-        """
-        return self.get_session_context_by_id(self.session_id)
+        logger.info(f"✅ Tool {tool_name} executed successfully")
+        return result.get("result", {})
 
+    @staticmethod
+    def _code_from_status(status: int) -> str:
+        if status == 401:
+            return "unauthorized"
+        if status == 404:
+            return "not_found"
+        if status in (400, 422):
+            return "validation_error"
+        if status >= 500:
+            return "upstream_error"
+        return "internal"
+
+    # ── Context ──────────────────────────────────────────────────────────────
     def get_session_context_by_id(self, session_id: str) -> Dict[str, Any]:
-        """
-        Get session context by specific session ID
-
-        Args:
-            session_id: The session ID to query
-
-        Returns:
-            Session context information
-        """
+        """Return the server-side context for a session (empty dict on failure,
+        {"error": ...} when the session is unknown)."""
         try:
             response = self.session.get(
-                f"{self.mcp_url}/context",
-                params={"session_id": session_id},
-                timeout=self.timeout,
-                allow_redirects=False,  # Prevent redirect loops with corporate proxy
+                f"{self.mcp_url}/context", params={"session_id": session_id},
+                headers=self._auth_headers(), timeout=self.timeout, allow_redirects=False,
             )
             if response.status_code == 404:
                 return {"error": "Session not found"}
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException as e:
+        except (requests.exceptions.RequestException, ValueError) as e:
             logger.error(f"❌ Failed to get context for session {session_id}: {e}")
             return {}
 
-    def convert_to_openai_tools(
-        self, mcp_tools: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
-        """
-        Convert MCP tool definitions to OpenAI function calling format
+    # ── Schema conversion ────────────────────────────────────────────────────
+    @staticmethod
+    def _param_schema(param: Dict[str, Any]) -> Dict[str, Any]:
+        """JSON-schema for one tool parameter, forwarding what the server
+        declares (description, enum, format, example, items)."""
+        name = param.get("name")
+        ptype = param.get("type", "string")
+        if ptype == "array":
+            schema = {"type": "array", "items": param.get("items") or {"type": "string"}}
+            default_desc = f"Array of {name}"
+        elif ptype == "boolean":
+            schema = {"type": "boolean"}
+            default_desc = f"Boolean flag for {name}"
+        elif ptype in ("number", "integer"):
+            schema = {"type": ptype}
+            default_desc = f"Numeric value for {name}"
+        elif ptype == "object":
+            schema = {"type": "object"}
+            default_desc = f"Object {name}"
+        else:
+            schema = {"type": "string"}
+            default_desc = f"Parameter {name}"
+        schema["description"] = param.get("description") or default_desc
+        if param.get("enum"):
+            schema["enum"] = list(param["enum"])
+        if param.get("format"):
+            schema["format"] = param["format"]
+        if param.get("example") not in (None, ""):
+            # Not a JSON-schema validation keyword; models read it as a hint.
+            schema["example"] = param["example"]
+        return schema
 
-        Args:
-            mcp_tools: List of MCP tool definitions
+    def convert_to_openai_tools(self, mcp_tools: List[Dict[str, Any]],
+                                strict: bool = False) -> List[Dict[str, Any]]:
+        """Convert tool definitions to the OpenAI function-calling format.
 
-        Returns:
-            List of tools in OpenAI format
+        ``session_id`` is dropped (injected server-side per conversation).
+        ``additionalProperties`` is always false. With ``strict=True`` the schema
+        follows OpenAI structured-outputs rules: every property is listed in
+        ``required`` and optional ones become nullable. Keep it off for
+        providers that reject ``strict`` (many OpenRouter backends).
         """
         openai_tools = []
-
         for tool in mcp_tools:
-            # Build properties dict from parameters
-            properties = {}
-            required = []
-
-            for param in tool.get("parameters", []):
-                param_name = param.get("name")
-                param_type = param.get("type", "string")
-                param_required = param.get("required", False)
-
-                # Skip session_id - we'll inject it automatically
-                if param_name == "session_id":
+            properties: Dict[str, Any] = {}
+            required: List[str] = []
+            for param in tool.get("parameters", []) or []:
+                pname = param.get("name")
+                if not pname or pname == "session_id":
                     continue
+                schema = self._param_schema(param)
+                if param.get("required", False):
+                    required.append(pname)
+                elif strict:
+                    t = schema.get("type")
+                    schema["type"] = [t, "null"] if isinstance(t, str) else t
+                    required.append(pname)
+                properties[pname] = schema
 
-                # Convert MCP type to OpenAI JSON Schema type
-                if param_type == "array":
-                    # Forward the element schema when the server declares one
-                    # (e.g. array-of-objects); default to array-of-strings.
-                    item_schema = param.get("items") or {"type": "string"}
-                    properties[param_name] = {
-                        "type": "array",
-                        "items": item_schema,
-                        "description": f"Array of {param_name}",
-                    }
-                elif param_type == "boolean":
-                    properties[param_name] = {
-                        "type": "boolean",
-                        "description": f"Boolean flag for {param_name}",
-                    }
-                elif param_type in ("number", "integer"):
-                    properties[param_name] = {
-                        "type": param_type,
-                        "description": f"Numeric value for {param_name}",
-                    }
-                else:
-                    properties[param_name] = {
-                        "type": "string",
-                        "description": f"Parameter {param_name}",
-                    }
-
-                if param_required:
-                    required.append(param_name)
-
-            # Build OpenAI tool definition
-            openai_tool = {
-                "type": "function",
-                "function": {
-                    "name": tool.get("name"),
-                    "description": tool.get("description", ""),
-                    "parameters": {
-                        "type": "object",
-                        "properties": properties,
-                        "required": required,
-                    },
+            fn = {
+                "name": tool.get("name"),
+                "description": tool.get("description", "") or "",
+                "parameters": {
+                    "type": "object",
+                    "properties": properties,
+                    "required": required,
+                    "additionalProperties": False,
                 },
             }
-
-            openai_tools.append(openai_tool)
-
+            if strict:
+                fn["strict"] = True
+            openai_tools.append({"type": "function", "function": fn})
         logger.debug(f"✅ Converted {len(openai_tools)} MCP tools to OpenAI format")
         return openai_tools
 
     @staticmethod
     def mutating_tool_names(mcp_tools: List[Dict[str, Any]]) -> set:
-        """Return the names of tools flagged as mutating (create/modify data).
-
-        Used by the chat loop to require human-in-the-loop confirmation before
-        these tools run.
-        """
+        """Names of tools flagged as mutating (create/modify data); the chat
+        loop requires human-in-the-loop confirmation before these run."""
         return {t.get("name") for t in mcp_tools if t.get("mutating")}
-
-    def reset_session(self):
-        """Generate a new session ID"""
-        self.session_id = str(uuid.uuid4())
-        logger.info(f"🔄 New session ID: {self.session_id}")

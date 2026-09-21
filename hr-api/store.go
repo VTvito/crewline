@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -56,7 +57,41 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("migrate %s: %w", table, err)
 		}
 	}
+	// Idempotency records: one row per Idempotency-Key seen on a POST/PUT,
+	// holding the response that was produced so a retry can replay it.
+	if _, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS idempotency (
+		key TEXT PRIMARY KEY,
+		status INTEGER NOT NULL,
+		body TEXT NOT NULL,
+		created_at TEXT NOT NULL
+	)`); err != nil {
+		return fmt.Errorf("migrate idempotency: %w", err)
+	}
 	return nil
+}
+
+// getIdempotent returns the stored response for an Idempotency-Key.
+func (s *Store) getIdempotent(key string) (status int, body string, found bool, err error) {
+	err = s.db.QueryRow(`SELECT status, body FROM idempotency WHERE key = ?`, key).Scan(&status, &body)
+	if err == sql.ErrNoRows {
+		return 0, "", false, nil
+	}
+	if err != nil {
+		return 0, "", false, err
+	}
+	return status, body, true, nil
+}
+
+// putIdempotent records the response produced for an Idempotency-Key. The
+// first writer wins: a concurrent duplicate does not overwrite the row.
+func (s *Store) putIdempotent(key string, status int, body string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(
+		`INSERT INTO idempotency (key, status, body, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO NOTHING`,
+		key, status, body, time.Now().UTC().Format(time.RFC3339),
+	)
+	return err
 }
 
 func (s *Store) count(table string) (int, error) {
@@ -84,6 +119,24 @@ func (s *Store) list(table string) ([]map[string]interface{}, error) {
 			return nil, err
 		}
 		out = append(out, obj)
+	}
+	return out, rows.Err()
+}
+
+// ids returns every primary id stored in a table.
+func (s *Store) ids(table string) ([]string, error) {
+	rows, err := s.db.Query(fmt.Sprintf(`SELECT id FROM %s`, table))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
 	}
 	return out, rows.Err()
 }

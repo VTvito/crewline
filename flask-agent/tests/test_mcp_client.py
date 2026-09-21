@@ -1,0 +1,164 @@
+"""mcp_client: schema conversion, X-Agent-Token, error codes, discovery cache.
+No network: the requests session is replaced by a recorder."""
+import pytest
+import requests
+
+from mcp_client import MCPClient, MCPError
+
+
+class _Resp:
+    def __init__(self, status=200, body=None, text=None):
+        self.status_code = status
+        self._body = body
+        self.text = text if text is not None else ""
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("not json")
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.exceptions.HTTPError(f"HTTP {self.status_code}")
+
+
+class _Session:
+    """Records calls; ``responses`` is a queue of _Resp or exceptions."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def _next(self, method, url, **kw):
+        self.calls.append((method, url, kw))
+        item = self.responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    def get(self, url, **kw):
+        return self._next("GET", url, **kw)
+
+    def post(self, url, **kw):
+        return self._next("POST", url, **kw)
+
+
+def _client(*responses, token="s3cret", ttl=60):
+    c = MCPClient("http://127.0.0.1:8083/", shared_token=token, tools_cache_ttl=ttl)
+    c.session = _Session(*responses)
+    return c
+
+
+# ── execute_tool ─────────────────────────────────────────────────────────────
+def test_execute_sends_token_and_idempotency_key():
+    c = _client(_Resp(200, {"success": True, "result": {"id": "JP-2026-016"}}))
+    params = {"ruolo": "QA", "session_id": "conv-1"}
+    assert c.execute_tool("create_job_position", params, idempotency_key="tok-1") == {"id": "JP-2026-016"}
+    method, url, kw = c.session.calls[0]
+    assert method == "POST" and url == "http://127.0.0.1:8083/execute_tool"
+    assert kw["headers"]["X-Agent-Token"] == "s3cret"
+    assert kw["allow_redirects"] is False
+    assert kw["json"] == {"tool": "create_job_position",
+                          "params": {"ruolo": "QA", "session_id": "conv-1", "idempotency_key": "tok-1"}}
+    assert params == {"ruolo": "QA", "session_id": "conv-1"}  # caller's dict not mutated
+
+
+def test_execute_without_token_or_session():
+    c = _client(_Resp(200, {"success": True, "result": []}), token="  ")
+    c.execute_tool("list_tenders", {})
+    _, _, kw = c.session.calls[0]
+    assert "X-Agent-Token" not in kw["headers"]
+    assert kw["json"]["params"] == {"session_id": c.session_id}
+
+
+@pytest.mark.parametrize("resp,code", [
+    (_Resp(400, {"success": False, "error": "bad stato", "code": "validation_error"}), "validation_error"),
+    (_Resp(401, {"success": False, "error": "missing token"}), "unauthorized"),
+    (_Resp(404, {"success": False, "error": "nope"}), "not_found"),
+    (_Resp(502, {"success": False, "error": "hr-api down"}), "upstream_error"),
+    (_Resp(500, None, text="<html>"), "bad_response"),
+    (requests.exceptions.ConnectionError("refused"), "unavailable"),
+])
+def test_execute_error_codes(resp, code):
+    c = _client(resp)
+    with pytest.raises(MCPError) as ei:
+        c.execute_tool("list_tenders", {})
+    assert ei.value.code == code
+
+
+# ── discovery ────────────────────────────────────────────────────────────────
+TOOLS = [{"name": "list_tenders", "parameters": []}]
+
+
+def test_discover_tools_cached_and_stale_fallback():
+    c = _client(_Resp(200, {"tools": TOOLS}), requests.exceptions.ConnectionError("down"))
+    assert c.discover_tools() == TOOLS
+    assert c.discover_tools() == TOOLS          # served from cache
+    assert len(c.session.calls) == 1
+    assert c.discover_tools(force=True) == TOOLS  # refresh fails: stale copy
+    assert len(c.session.calls) == 2
+
+
+def test_discover_tools_unavailable_without_cache():
+    c = _client(requests.exceptions.ConnectionError("down"))
+    with pytest.raises(MCPError) as ei:
+        c.discover_tools()
+    assert ei.value.code == "unavailable"
+
+
+def test_context_unknown_session():
+    c = _client(_Resp(404, {"error": "x"}), requests.exceptions.ConnectionError("down"))
+    assert c.get_session_context_by_id("nope") == {"error": "Session not found"}
+    assert c.get_session_context_by_id("nope") == {}
+
+
+# ── schema conversion ────────────────────────────────────────────────────────
+MCP_TOOLS = [
+    {"name": "create_job_position", "description": "Apre una posizione.", "mutating": True,
+     "parameters": [
+         {"name": "ruolo", "type": "string", "required": True, "description": "Ruolo",
+          "example": "Data Engineer"},
+         {"name": "urgenza", "type": "string", "enum": ["bassa", "media", "alta"]},
+         {"name": "data_inizio", "type": "string", "format": "date"},
+         {"name": "skills", "type": "array"},
+         {"name": "roles", "type": "array",
+          "items": {"type": "object", "properties": {"ruolo": {"type": "string"}}}},
+         {"name": "headcount", "type": "integer"},
+         {"name": "remote", "type": "boolean"},
+         {"name": "session_id", "type": "string", "required": True},
+     ]},
+    {"name": "list_tenders", "parameters": None},
+]
+
+
+def test_convert_to_openai_tools():
+    tools = MCPClient("http://x").convert_to_openai_tools(MCP_TOOLS)
+    assert [t["type"] for t in tools] == ["function", "function"]
+    fn = tools[0]["function"]
+    assert fn["name"] == "create_job_position" and "strict" not in fn
+    params = fn["parameters"]
+    assert params["type"] == "object" and params["additionalProperties"] is False
+    props = params["properties"]
+    assert "session_id" not in props and params["required"] == ["ruolo"]
+    assert props["ruolo"] == {"type": "string", "description": "Ruolo", "example": "Data Engineer"}
+    assert props["urgenza"]["enum"] == ["bassa", "media", "alta"]
+    assert props["data_inizio"]["format"] == "date"
+    assert props["skills"]["items"] == {"type": "string"}  # default array item
+    assert props["roles"]["items"]["type"] == "object"     # structured Items forwarded
+    assert props["headcount"]["type"] == "integer" and props["remote"]["type"] == "boolean"
+    assert all(p["description"] for p in props.values())
+    empty = tools[1]["function"]
+    assert empty["description"] == "" and empty["parameters"]["properties"] == {}
+
+
+def test_convert_strict_mode():
+    fn = MCPClient("http://x").convert_to_openai_tools(MCP_TOOLS, strict=True)[0]["function"]
+    assert fn["strict"] is True
+    props = fn["parameters"]["properties"]
+    assert set(fn["parameters"]["required"]) == set(props)
+    assert props["ruolo"]["type"] == "string"           # required: not nullable
+    assert props["urgenza"]["type"] == ["string", "null"]
+
+
+def test_mutating_tool_names():
+    assert MCPClient.mutating_tool_names(MCP_TOOLS) == {"create_job_position"}

@@ -1,4 +1,4 @@
-// hr-api is a small stateful REST service that implements the HR OpenAPI
+// hr-api is the Crewline stateful REST service that implements the HR OpenAPI
 // contracts (employees, tenders, courses, job positions) over a durable SQLite
 // store. It replaces the former stateless mock so that write operations
 // (create/update) actually persist and subsequent reads reflect them.
@@ -6,6 +6,9 @@
 // Data is seeded once from the OpenAPI examples (see seed/*.json) into an empty
 // DB; thereafter the DB file (HR_DB_PATH, on a Docker volume) is the source of
 // truth and survives restarts.
+//
+// Every POST/PUT honours the Idempotency-Key header: a repeated key replays the
+// stored response instead of performing a second write (see handlers.go).
 package main
 
 import (

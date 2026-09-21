@@ -1,51 +1,59 @@
-# MCP configuration for SkillMatch development
+# MCP configuration for Crewline development
 
-This repo ships a project-scoped `.mcp.json` (repo root) with MCP servers that
-help **develop and operate** SkillMatch from Claude Code. Project MCP servers are
-opt-in: Claude Code asks for approval before connecting the first time.
+The repo ships a project-scoped `.mcp.json` with two MCP servers that help
+**develop and operate** Crewline from Claude Code. Project MCP servers are
+opt-in: Claude Code asks for approval before connecting the first time. Neither
+is required for the app itself to run.
 
 ## Configured servers
 
 ### `filesystem` (`npx -y @modelcontextprotocol/server-filesystem .`)
-Scoped browse/read/write over the repo — handy for navigating the OpenAPI specs,
-Go server, and Flask agent. Scope is the project directory (the `.` argument);
-edit that argument to narrow or widen it.
-- Requires Node.js (`npx`).
+Scoped browse/read/write over the repo. The scope is the project directory (the
+`.` argument); edit that argument to narrow or widen it. Requires Node.js.
 
 ### `fetch` (`uvx mcp-server-fetch`)
-Lets the assistant call the running HTTP services while developing/testing:
-- hr-api: `http://localhost:8080/health`, and the
-  mocked HR endpoints.
-- Go MCP server: `http://localhost:8083/health`, `.../list_tools`.
-- Flask agent: `http://localhost:5000/mcp/status`.
-- Requires `uv`/`uvx` (Astral). If you prefer, replace with the Node fetch
-  server: `npx -y @modelcontextprotocol/server-fetch`.
+Lets the assistant call the running services while developing:
 
-> These servers help you inspect and drive the stack; they are **not** required
-> for the app itself to run.
+- hr-api: `http://localhost:8080/health`, `http://localhost:8080/api/gare`.
+- Tool server: `http://localhost:8083/health` (returns `tools_count` and
+  `sessions`), `http://localhost:8083/list_tools`.
+- Flask agent: `http://localhost:5000/health`, `http://localhost:5000/mcp/status`.
 
-## Exposing the HR server as a real MCP server
+Requires `uv`/`uvx` (Astral). `POST /execute_tool` and `GET /context` need the
+`X-Agent-Token: <MCP_SHARED_TOKEN>` header, so a plain fetch of those returns
+401; the endpoints above are reads and need no token.
 
-The Go server under `mcp-server/` is named "MCP" but currently speaks a **custom
-HTTP/JSON protocol** (`/list_tools`, `/execute_tool`, `/context`), which the
-Flask agent consumes directly. It is **not** a Model Context Protocol server, so
-it cannot be wired into `.mcp.json` as-is.
+## Exposing the HR tool server as a real MCP server
 
-To make the HR tools callable from any MCP client (Claude Code, Claude Desktop):
+The Go server under `mcp-server/` is MCP-*style*: it speaks a custom HTTP/JSON
+protocol (`/list_tools`, `/execute_tool`, `/context`) that the Flask agent
+consumes directly. It is **not** a Model Context Protocol server, so it cannot be
+added to `.mcp.json` as-is. Two ways to change that:
 
-1. **Wrap it (lowest effort):** write a small stdio MCP server (Python
-   `mcp` SDK or `@modelcontextprotocol/sdk`) that, on `list_tools`, proxies
-   `GET http://localhost:8083/list_tools` and maps each tool to an MCP tool, and
-   on `call_tool` proxies `POST http://localhost:8083/execute_tool`. Register it
-   in `.mcp.json`:
+1. **Wrap it.** Write a small stdio MCP server (Python `mcp` SDK or
+   `@modelcontextprotocol/sdk`) that proxies `GET /list_tools` on `list_tools`
+   and `POST /execute_tool` on `call_tool`, forwarding the shared token. Register
+   it in `.mcp.json`:
    ```json
-   "skillmatch-hr": {
+   "crewline-hr": {
      "command": "python",
      "args": ["tools/hr_mcp_bridge.py"],
-     "env": { "MCP_SERVER_URL": "http://localhost:8083" }
+     "env": {
+       "MCP_SERVER_URL": "http://localhost:8083",
+       "MCP_SHARED_TOKEN": "crewline-dev-token"
+     }
    }
    ```
-2. **Or implement MCP natively** in the Go server using an MCP Go SDK and expose
-   a stdio or streamable-HTTP transport alongside the existing REST endpoints.
+   A wrapper must keep the write tools behind a confirmation of its own: the
+   human-in-the-loop gate lives in the Flask agent, not in the Go server.
+2. **Implement MCP natively** in the Go server with an MCP Go SDK, exposing a
+   stdio or streamable-HTTP transport alongside the existing REST endpoints.
 
-Until then, use the `fetch` server above to exercise the HR server over HTTP.
+Until then, use the `fetch` server above to exercise the tool server over HTTP.
+
+## Hooks
+
+`.claude/settings.json` registers one `PostToolUse` hook,
+`.claude/hooks/go_check.py`: after an edit to any `.go` file it runs
+`go build ./...` and `go vet ./...` in `mcp-server/`, and fails the tool call
+with the compiler output if either breaks.

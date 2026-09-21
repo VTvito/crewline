@@ -7,13 +7,13 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("🤖 HR Skills Platform - MCP Server")
-		fmt.Println("===================================")
+		fmt.Println("Crewline - HR tool server (Go)")
+		fmt.Println("==============================")
 		fmt.Println()
 		fmt.Println("Usage:")
-		fmt.Println("  go run . hrserver     - Start HR MCP server")
+		fmt.Println("  go run . hrserver     - Start the HR tool server (MCP-style HTTP JSON)")
 		fmt.Println()
-		fmt.Println("SkillMatch - HR Skills Platform MCP Server")
+		fmt.Println("Crewline - Agentic HR Copilot")
 		os.Exit(1)
 	}
 

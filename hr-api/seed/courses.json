@@ -17,14 +17,14 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-15",
-        "data_fine": "2025-11-29",
+        "data_inizio": "2026-11-15",
+        "data_fine": "2026-11-29",
         "posti_disponibili": 12,
         "docente": "Prof. Giulia Bianchi"
       },
       {
-        "data_inizio": "2025-12-01",
-        "data_fine": "2025-12-15",
+        "data_inizio": "2026-12-01",
+        "data_fine": "2026-12-15",
         "posti_disponibili": 15,
         "docente": "Dr. Marco Ferrari"
       }
@@ -57,8 +57,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-20",
-        "data_fine": "2025-12-18",
+        "data_inizio": "2026-11-20",
+        "data_fine": "2026-12-18",
         "posti_disponibili": 8,
         "docente": "Ing. Francesco Russo"
       }
@@ -91,8 +91,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-25",
-        "data_fine": "2026-01-06",
+        "data_inizio": "2026-11-25",
+        "data_fine": "2027-01-06",
         "posti_disponibili": 10,
         "docente": "Dr. Laura Esposito"
       }
@@ -128,8 +128,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-10",
-        "data_fine": "2025-12-01",
+        "data_inizio": "2026-11-10",
+        "data_fine": "2026-12-01",
         "posti_disponibili": 20,
         "docente": "Dott.ssa Anna Colombo"
       }
@@ -163,8 +163,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-18",
-        "data_fine": "2025-12-23",
+        "data_inizio": "2026-11-18",
+        "data_fine": "2026-12-23",
         "posti_disponibili": 6,
         "docente": "Arch. Roberto Galli"
       }
@@ -198,8 +198,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-12-02",
-        "data_fine": "2026-01-13",
+        "data_inizio": "2026-12-02",
+        "data_fine": "2027-01-13",
         "posti_disponibili": 15,
         "docente": "Dr. Elena Moretti"
       }
@@ -231,8 +231,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-22",
-        "data_fine": "2025-12-20",
+        "data_inizio": "2026-11-22",
+        "data_fine": "2026-12-20",
         "posti_disponibili": 20,
         "docente": "Ing. Luca Fontana"
       }
@@ -266,8 +266,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-12-09",
-        "data_fine": "2026-01-13",
+        "data_inizio": "2026-12-09",
+        "data_fine": "2027-01-13",
         "posti_disponibili": 10,
         "docente": "Dr. Paolo Rinaldi"
       }
@@ -302,8 +302,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2026-01-07",
-        "data_fine": "2026-02-04",
+        "data_inizio": "2027-01-07",
+        "data_fine": "2027-02-04",
         "posti_disponibili": 8,
         "docente": "Arch. Simone Costa"
       }
@@ -337,8 +337,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-25",
-        "data_fine": "2025-12-30",
+        "data_inizio": "2026-11-25",
+        "data_fine": "2026-12-30",
         "posti_disponibili": 12,
         "docente": "Dr. Marco De Santis"
       }
@@ -372,8 +372,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-12-01",
-        "data_fine": "2025-12-22",
+        "data_inizio": "2026-12-01",
+        "data_fine": "2026-12-22",
         "posti_disponibili": 18,
         "docente": "Dott.ssa Chiara Bellini"
       }
@@ -407,8 +407,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-28",
-        "data_fine": "2025-11-29",
+        "data_inizio": "2026-11-28",
+        "data_fine": "2026-11-29",
         "posti_disponibili": 20,
         "docente": "Agile Coach Maria Ferri"
       }
@@ -439,8 +439,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-25",
-        "data_fine": "2025-12-13",
+        "data_inizio": "2026-11-25",
+        "data_fine": "2026-12-13",
         "posti_disponibili": 18,
         "docente": "Ing. Marco Santini"
       }
@@ -457,7 +457,7 @@
     ]
   },
   {
-    "id_corso": "CORSO-DEVOPS-301",
+    "id_corso": "CORSO-DEVOPS-401",
     "nome": "Advanced DevOps Engineering",
     "descrizione": "DevOps avanzato con Kubernetes, Terraform, monitoring e best practices",
     "competenza_mancante": "DevOps",
@@ -474,8 +474,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-12-09",
-        "data_fine": "2026-01-10",
+        "data_inizio": "2026-12-09",
+        "data_fine": "2027-01-10",
         "posti_disponibili": 12,
         "docente": "Senior DevOps Eng. Giulia Marchetti"
       }
@@ -509,8 +509,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-12-05",
-        "data_fine": "2025-12-19",
+        "data_inizio": "2026-12-05",
+        "data_fine": "2026-12-19",
         "posti_disponibili": 15,
         "docente": "Dr. Andrea Mancini"
       }
@@ -543,8 +543,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-12-10",
-        "data_fine": "2026-01-07",
+        "data_inizio": "2026-12-10",
+        "data_fine": "2027-01-07",
         "posti_disponibili": 12,
         "docente": "Ing. Francesco Valentini"
       }
@@ -578,8 +578,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2026-01-14",
-        "data_fine": "2026-02-11",
+        "data_inizio": "2027-01-14",
+        "data_fine": "2027-02-11",
         "posti_disponibili": 10,
         "docente": "Arch. Giacomo Rizzo"
       }
@@ -613,8 +613,8 @@
     },
     "prossime_sessioni": [
       {
-        "data_inizio": "2025-11-20",
-        "data_fine": "2025-11-29",
+        "data_inizio": "2026-11-20",
+        "data_fine": "2026-11-29",
         "posti_disponibili": 25,
         "docente": "Dott. Stefano Caruso"
       }

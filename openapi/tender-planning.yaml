@@ -10,17 +10,13 @@ info:
     - Identificare i gap tra competenze richieste e disponibili
     - Monitorare lo stato di copertura delle risorse
     
-    ## Scenari Disponibili
+    ## Esempi
     
-    Usa l'header `X-Scenario` per testare diversi comportamenti:
-    - `success`: Operazione completata con successo (default)
-    - `notfound`: Risorsa non trovata
-    - `error`: Errore interno del server
-    
-    ## Esempi di utilizzo
+    Il servizio `hr-api` espone le rotte sotto `/api` (porta 8080):
     
     ```bash
-    curl -H "X-Scenario: success" http://localhost:8080/rest/Tender+Planning+API/1.0.0/gare
+    curl "http://localhost:8080/api/gare?priorita=alta"
+    curl "http://localhost:8080/api/gare/TENDER-2026-001"
     ```
   version: "1.0.0"
   contact:
@@ -47,15 +43,6 @@ paths:
         Crea una nuova gara con i requisiti di competenze e risorse necessarie.
         Il sistema analizza automaticamente lo stato di copertura basandosi sui dipendenti disponibili.
       operationId: creaGara
-      parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, error]
-            default: success
       requestBody:
         required: true
         content:
@@ -66,8 +53,8 @@ paths:
               gara_it_infrastructure:
                 summary: Gara Digital Transformation
                 value:
-                  tender_name: "Digital Transformation 2025"
-                  data_prevista: "2025-03-15"
+                  tender_name: "Digital Transformation 2026"
+                  data_prevista: "2027-03-15"
                   ambito: "IT Infrastructure"
                   priorita: "alta"
                   requisiti:
@@ -92,9 +79,9 @@ paths:
                 success:
                   summary: Gara con gap di copertura
                   value:
-                    tender_id: "TENDER-2025-001"
-                    tender_name: "Digital Transformation 2025"
-                    data_prevista: "2025-03-15"
+                    tender_id: "TENDER-2026-001"
+                    tender_name: "Digital Transformation 2026"
+                    data_prevista: "2027-03-15"
                     ambito: "IT Infrastructure"
                     priorita: "alta"
                     stato: "pianificata"
@@ -114,14 +101,14 @@ paths:
                       gap_totali: 2
                       risorse_trovate: 1
                       risorse_richieste: 3
-                    created_at: "2025-10-30T14:35:40Z"
+                    created_at: "2026-10-30T14:35:40Z"
                     created_by: "hr.team"
                 success_alt:
                   summary: Gara completamente coperta
                   value:
-                    tender_id: "TENDER-2025-002"
+                    tender_id: "TENDER-2026-002"
                     tender_name: "Web Development 2025"
-                    data_prevista: "2025-04-10"
+                    data_prevista: "2027-04-10"
                     ambito: "Web Development"
                     priorita: "media"
                     stato: "pianificata"
@@ -141,7 +128,7 @@ paths:
                       gap_totali: 0
                       risorse_trovate: 2
                       risorse_richieste: 2
-                    created_at: "2025-10-30T14:36:20Z"
+                    created_at: "2026-10-30T14:36:20Z"
                     created_by: "hr.team"
         '400':
           description: Dati della richiesta non validi
@@ -187,14 +174,6 @@ paths:
         Recupera la lista di tutte le gare pianificate, con possibilità di filtrare per stato, priorità e range di date.
       operationId: listaGare
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, empty]
-            default: success
         - name: stato
           in: query
           description: Filtra per stato della gara
@@ -235,194 +214,194 @@ paths:
                   summary: Lista con 3 gare diverse
                   value:
                     tenders:
-                      - tender_id: "TENDER-2025-001"
-                        tender_name: "Digital Transformation 2025"
-                        data_prevista: "2025-03-15"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-001
+                        tender_name: Digital Transformation 2026
+                        data_prevista: '2026-11-16'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Cloud Computing"
-                          - "Azure"
-                          - "Kubernetes"
-                          - "DevOps"
+                          - Cloud Computing
+                          - Azure
+                          - Kubernetes
+                          - DevOps
                         stato_copertura:
                           coperto: false
                           gap_totali: 2
-                      - tender_id: "TENDER-2025-002"
-                        tender_name: "Cybersecurity 2025"
-                        data_prevista: "2025-04-20"
-                        priorita: "alta"
-                        stato: "in_corso"
+                      - tender_id: TENDER-2026-002
+                        tender_name: Cybersecurity 2026
+                        data_prevista: '2026-11-30'
+                        priorita: alta
+                        stato: in_corso
                         required_skills:
-                          - "Security Assessment"
-                          - "Penetration Testing"
-                          - "SIEM"
+                          - Security Assessment
+                          - Penetration Testing
+                          - SIEM
                         stato_copertura:
                           coperto: true
                           gap_totali: 0
-                      - tender_id: "TENDER-2025-003"
-                        tender_name: "Data Analytics 2025"
-                        data_prevista: "2025-05-10"
-                        priorita: "media"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-003
+                        tender_name: Data Analytics 2026
+                        data_prevista: '2026-12-14'
+                        priorita: media
+                        stato: pianificata
                         required_skills:
-                          - "Python"
-                          - "Power BI"
-                          - "SQL"
+                          - Python
+                          - Power BI
+                          - SQL
                         stato_copertura:
                           coperto: false
                           gap_totali: 1
-                      - tender_id: "TENDER-2025-004"
-                        tender_name: "Machine Learning Platform 2025"
-                        data_prevista: "2025-06-15"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-004
+                        tender_name: Machine Learning Platform 2027
+                        data_prevista: '2027-01-18'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Machine Learning"
-                          - "Python"
-                          - "TensorFlow"
-                          - "MLOps"
+                          - Machine Learning
+                          - Python
+                          - TensorFlow
+                          - MLOps
                         stato_copertura:
                           coperto: false
                           gap_totali: 3
-                      - tender_id: "TENDER-2025-005"
-                        tender_name: "Mobile App Development 2025"
-                        data_prevista: "2025-07-01"
-                        priorita: "media"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-005
+                        tender_name: Mobile App Development 2027
+                        data_prevista: '2027-02-08'
+                        priorita: media
+                        stato: pianificata
                         required_skills:
-                          - "React"
-                          - "TypeScript"
-                          - "UI Design"
-                          - "UX Design"
+                          - React
+                          - TypeScript
+                          - UI Design
+                          - UX Design
                         stato_copertura:
                           coperto: false
                           gap_totali: 2
-                      - tender_id: "TENDER-2025-006"
-                        tender_name: "Network Modernization 2025"
-                        data_prevista: "2025-08-10"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-006
+                        tender_name: Network Modernization 2027
+                        data_prevista: '2027-02-22'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Network Design"
-                          - "SD-WAN"
-                          - "Cisco"
-                          - "Network Security"
+                          - Network Design
+                          - SD-WAN
+                          - Cisco
+                          - Network Security
                         stato_copertura:
                           coperto: false
                           gap_totali: 2
-                      - tender_id: "TENDER-2025-007"
-                        tender_name: "Cloud FinOps Optimization 2025"
-                        data_prevista: "2025-09-05"
-                        priorita: "media"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-007
+                        tender_name: Cloud FinOps Optimization 2027
+                        data_prevista: '2027-03-15'
+                        priorita: media
+                        stato: pianificata
                         required_skills:
-                          - "FinOps"
-                          - "Cloud Cost Optimization"
-                          - "Azure"
+                          - FinOps
+                          - Cloud Cost Optimization
+                          - Azure
                         stato_copertura:
                           coperto: false
                           gap_totali: 2
-                      - tender_id: "TENDER-2025-008"
-                        tender_name: "Test Automation Framework 2025"
-                        data_prevista: "2025-10-12"
-                        priorita: "media"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-008
+                        tender_name: Test Automation Framework 2027
+                        data_prevista: '2027-04-12'
+                        priorita: media
+                        stato: pianificata
                         required_skills:
-                          - "Test Automation"
-                          - "Selenium"
-                          - "Quality Assurance"
-                          - "CI/CD"
+                          - Test Automation
+                          - Selenium
+                          - Quality Assurance
+                          - CI/CD
                         stato_copertura:
                           coperto: false
                           gap_totali: 3
-                      - tender_id: "TENDER-2025-009"
-                        tender_name: "Platform Engineering 2025"
-                        data_prevista: "2025-11-20"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-009
+                        tender_name: Platform Engineering 2027
+                        data_prevista: '2027-04-26'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Kubernetes"
-                          - "Platform Engineering"
-                          - "DevOps"
-                          - "Monitoring"
+                          - Kubernetes
+                          - Platform Engineering
+                          - DevOps
+                          - Monitoring
                         stato_copertura:
                           coperto: false
                           gap_totali: 4
-                      - tender_id: "TENDER-2025-010"
-                        tender_name: "Data Engineering Pipeline 2025"
-                        data_prevista: "2025-12-15"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-010
+                        tender_name: Data Engineering Pipeline 2027
+                        data_prevista: '2027-05-17'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Data Engineering"
-                          - "Apache Kafka"
-                          - "Apache Spark"
-                          - "Python"
+                          - Data Engineering
+                          - Apache Kafka
+                          - Apache Spark
+                          - Python
                         stato_copertura:
                           coperto: false
                           gap_totali: 3
-                      - tender_id: "TENDER-2025-011"
-                        tender_name: "Agile Transformation 2025"
-                        data_prevista: "2026-01-10"
-                        priorita: "media"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-011
+                        tender_name: Agile Transformation 2027
+                        data_prevista: '2027-06-07'
+                        priorita: media
+                        stato: pianificata
                         required_skills:
-                          - "Scrum"
-                          - "Agile Coaching"
-                          - "Team Facilitation"
+                          - Scrum
+                          - Agile Coaching
+                          - Team Facilitation
                         stato_copertura:
                           coperto: false
                           gap_totali: 2
-                      - tender_id: "TENDER-2025-012"
-                        tender_name: "Business Intelligence Platform 2025"
-                        data_prevista: "2026-02-05"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-012
+                        tender_name: Business Intelligence Platform 2027
+                        data_prevista: '2027-06-28'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Business Intelligence"
-                          - "Data Strategy"
-                          - "Analytics"
-                          - "Power BI"
+                          - Business Intelligence
+                          - Data Strategy
+                          - Analytics
+                          - Power BI
                         stato_copertura:
                           coperto: false
                           gap_totali: 3
-                      - tender_id: "TENDER-2025-013"
-                        tender_name: "Microservices Migration 2025"
-                        data_prevista: "2026-03-12"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-013
+                        tender_name: Microservices Migration 2027
+                        data_prevista: '2027-07-19'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Java"
-                          - "Spring Framework"
-                          - "Microservices"
-                          - "Docker"
+                          - Java
+                          - Spring Framework
+                          - Microservices
+                          - Docker
                         stato_copertura:
                           coperto: false
                           gap_totali: 4
-                      - tender_id: "TENDER-2025-014"
-                        tender_name: "Service Quality Management 2025"
-                        data_prevista: "2026-04-20"
-                        priorita: "media"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-014
+                        tender_name: Service Quality Management 2027
+                        data_prevista: '2027-09-06'
+                        priorita: media
+                        stato: pianificata
                         required_skills:
-                          - "Quality Management"
-                          - "ITIL"
-                          - "Service Improvement"
-                          - "KPI Management"
+                          - Quality Management
+                          - ITIL
+                          - Service Improvement
+                          - KPI Management
                         stato_copertura:
                           coperto: false
                           gap_totali: 2
-                      - tender_id: "TENDER-2025-015"
-                        tender_name: "Solution Architecture Review 2025"
-                        data_prevista: "2026-05-15"
-                        priorita: "alta"
-                        stato: "pianificata"
+                      - tender_id: TENDER-2026-015
+                        tender_name: Solution Architecture Review 2027
+                        data_prevista: '2027-09-27'
+                        priorita: alta
+                        stato: pianificata
                         required_skills:
-                          - "Solution Design"
-                          - "Azure"
-                          - "Solution Architecture"
-                          - "Business Analysis"
+                          - Solution Design
+                          - Azure
+                          - Solution Architecture
+                          - Business Analysis
                         stato_copertura:
                           coperto: false
                           gap_totali: 3
@@ -449,14 +428,6 @@ paths:
         Recupera i dettagli completi di una gara specifica identificata dall'ID.
       operationId: dettaglioGara
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, notfound]
-            default: success
         - name: tender_id
           in: path
           description: ID univoco della gara
@@ -474,9 +445,9 @@ paths:
                 success:
                   summary: Gara con requisiti complessi
                   value:
-                    tender_id: "TENDER-2025-001"
-                    tender_name: "Digital Transformation 2025"
-                    data_prevista: "2025-03-15"
+                    tender_id: "TENDER-2026-001"
+                    tender_name: "Digital Transformation 2026"
+                    data_prevista: "2027-03-15"
                     ambito: "IT Infrastructure"
                     priorita: "alta"
                     stato: "pianificata"
@@ -508,7 +479,7 @@ paths:
                       gap_totali: 3
                       risorse_trovate: 2
                       risorse_richieste: 5
-                    created_at: "2025-10-30T14:35:40Z"
+                    created_at: "2026-10-30T14:35:40Z"
                     created_by: "hr.team"
         '404':
           description: Gara non trovata
@@ -537,14 +508,6 @@ paths:
         Aggiorna i dettagli di una gara esistente.
       operationId: aggiornaGara
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, notfound]
-            default: success
         - name: tender_id
           in: path
           description: ID univoco della gara
@@ -568,9 +531,9 @@ paths:
                 success:
                   summary: Gara aggiornata
                   value:
-                    tender_id: "TENDER-2025-001"
-                    tender_name: "Digital Transformation 2025 - UPDATED"
-                    data_prevista: "2025-03-20"
+                    tender_id: "TENDER-2026-001"
+                    tender_name: "Digital Transformation 2026 - UPDATED"
+                    data_prevista: "2027-03-20"
                     ambito: "IT Infrastructure"
                     priorita: "alta"
                     stato: "pianificata"
@@ -588,7 +551,7 @@ paths:
                       gap_totali: 3
                       risorse_trovate: 1
                       risorse_richieste: 4
-                    updated_at: "2025-10-30T15:20:10Z"
+                    updated_at: "2026-10-30T15:20:10Z"
                     updated_by: "hr.team"
         '404':
           description: Gara non trovata
@@ -618,14 +581,6 @@ paths:
         con suggerimenti per colmare le lacune.
       operationId: analisiGap
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, notfound]
-            default: success
         - name: tender_id
           in: path
           description: ID univoco della gara
@@ -643,8 +598,8 @@ paths:
                 success:
                   summary: Analisi con gap identificati
                   value:
-                    tender_id: "TENDER-2025-001"
-                    tender_name: "Digital Transformation 2025"
+                    tender_id: "TENDER-2026-001"
+                    tender_name: "Digital Transformation 2026"
                     gap_analisi:
                       - requisito_id: "REQ-001"
                         ruolo: "Solution Architect"
@@ -675,7 +630,7 @@ paths:
                 success_alt:
                   summary: Nessun gap identificato
                   value:
-                    tender_id: "TENDER-2025-002"
+                    tender_id: "TENDER-2026-002"
                     tender_name: "Web Development 2025"
                     gap_analisi:
                       - requisito_id: "REQ-001"

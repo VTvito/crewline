@@ -51,23 +51,45 @@ Thumbs.db
 
 # Test run artifacts
 test-context-retention-results.json
+.pytest_cache/
+.coverage
+htmlcov/
 
-# Chat history store (SQLite, runtime data)
+# Runtime data (SQLite stores; in Docker they live on named volumes)
 flask-agent/data/
+hr-api/data/
+data/
 *.db
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
 
-# Go binaries
+# Go binaries (built in place; the Docker images build their own)
 *.exe
 *.dll
 *.so
 *.dylib
+hr-api/hr-api
+mcp-server/hr-mcp-server
+mcp-server/mcp-server
 
 # Node / Playwright UI eval tool
 node_modules/
 tools/ui-eval/node_modules/
 tools/ui-eval/test-results/
 playwright-report/
+test-results/
+
+# Claude Code local overrides (settings.json IS committed)
+.claude/settings.local.json
+
+# Internal working notes: resume state for the AI agent that built this, with
+# local paths and session ids. Useful on this machine, noise in a public repo.
+docs/HANDOFF.md
+
+# Docker build log written by local smoke runs
+.docker-build.log
+
+# Private half of the residue denylist (see tools/scrub-denylist.txt)
+tools/scrub-denylist.local.txt

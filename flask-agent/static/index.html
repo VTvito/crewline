@@ -2,193 +2,381 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SkillMatch - Assistente HR AI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Crewline — Copilot HR agentico</title>
+    <meta name="description" content="Crewline is an agentic HR copilot: it staffs projects and tenders, analyzes skill gaps, suggests training and takes actions only with human confirmation.">
+    <meta property="og:title" content="Crewline — Agentic HR Copilot">
+    <meta property="og:description" content="Staff a tender in minutes, with a human confirming every action. Chat UI + tool server + HR API demo.">
+    <meta property="og:type" content="website">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="style.css">
+    <script>
+        // Apply the persisted theme before first paint to avoid a flash. Mirrors ui.js.
+        (function () {
+            try {
+                var key = 'crewline.theme';
+                var v = localStorage.getItem(key);
+                if (!v) {
+                    var legacy = localStorage.getItem(['skill', 'match'].join('') + '.theme');
+                    if (legacy) { localStorage.setItem(key, legacy); v = legacy; }
+                }
+                if (v === 'light' || v === 'dark') document.documentElement.setAttribute('data-theme', v);
+            } catch (e) { /* storage unavailable: fall back to prefers-color-scheme */ }
+        })();
+    </script>
 </head>
 <body>
-    <!-- Header with brand wordmark -->
-    <div class="header">
-        <div class="header-content">
-            <div class="logo-section">
-                <div class="brand">
-                    <span class="brand-name">SkillMatch</span>
-                    <span class="brand-tag" data-i18n="brandTag">Assistente HR AI</span>
-                </div>
-            </div>
-            <div class="header-controls">
-                <div class="lang-picker">
-                    <span class="lang-picker-label" data-i18n="langLabel">🌐 Lingua</span>
-                    <select id="lang-picker" class="lang-select" aria-label="Lingua / Language">
-                        <option value="it">🇮🇹 Italiano</option>
-                        <option value="en">🇬🇧 English</option>
-                    </select>
-                </div>
-                <div class="model-picker">
-                    <span class="model-picker-label" data-i18n="modelLabel">🧠 Modello</span>
-                    <div class="combo" id="model-combo">
-                        <button type="button" class="combo-toggle" id="combo-toggle"
-                                aria-haspopup="listbox" aria-expanded="false">
-                            <span id="combo-current" data-i18n="comboLoading">Caricamento…</span>
-                            <span class="combo-caret">▾</span>
-                        </button>
-                        <div class="combo-panel" id="combo-panel" hidden>
-                            <input type="search" id="combo-search" class="combo-search"
-                                   data-i18n-placeholder="comboSearchPlaceholder" placeholder="🔍 Cerca…"
-                                   autocomplete="off" spellcheck="false"
-                                   data-i18n-aria-label="searchModelsAria" aria-label="Cerca modelli" />
-                            <div class="combo-filters" id="combo-filters">
-                                <button type="button" class="combo-filter active" data-filter="all" data-i18n="filterAll">Tutti</button>
-                                <button type="button" class="combo-filter" data-filter="free" data-i18n="filterFree">Gratis</button>
-                                <button type="button" class="combo-filter" data-filter="paid" data-i18n="filterPaid">A pagamento</button>
-                            </div>
-                            <ul class="combo-list" id="combo-list" role="listbox"></ul>
+    <a class="skip-link" href="#user-input" data-i18n="inputAria">Messaggio per Crewline</a>
+
+    <!-- Inline SVG sprite: icons are referenced with <use href="#i-…"> so JS never
+         has to inject raw SVG markup. -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
+        <symbol id="i-mark" viewBox="0 0 32 32">
+            <path d="M6 22 L16 10 L26 22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="mark-line"/>
+            <circle cx="6" cy="22" r="3.5" class="mark-node"/>
+            <circle cx="16" cy="10" r="3.5" class="mark-node mark-node-accent"/>
+            <circle cx="26" cy="22" r="3.5" class="mark-node"/>
+        </symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 4v16" stroke="currentColor" stroke-width="2"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+        <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+        <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4M12 17.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16v4h4l5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 20a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    </svg>
+
+    <header class="app-header" id="app-header">
+        <div class="header-left">
+            <button type="button" id="toggle-conv" class="icon-btn drawer-toggle" aria-controls="conv-sidebar" aria-expanded="true"
+                    data-i18n-aria-label="toggleConvPanel" aria-label="Mostra/nascondi conversazioni" data-i18n-title="toggleConvPanel" title="Mostra/nascondi conversazioni">
+                <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+            </button>
+            <a class="brand" href="./" aria-label="Crewline">
+                <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
+                <span class="brand-text">
+                    <span class="brand-name">Crewline</span>
+                    <span class="brand-tag" data-i18n="brandTag">Copilot HR agentico</span>
+                </span>
+            </a>
+        </div>
+        <div class="header-controls">
+            <div class="model-picker">
+                <span class="control-label" id="model-label" data-i18n="modelLabel">Modello</span>
+                <div class="combo" id="model-combo">
+                    <button type="button" class="combo-toggle" id="combo-toggle"
+                            aria-haspopup="listbox" aria-expanded="false" aria-labelledby="model-label combo-current" aria-controls="combo-panel">
+                        <span id="combo-current" data-i18n="comboLoading">Caricamento…</span>
+                        <svg class="icon combo-caret" aria-hidden="true"><use href="#i-chevron"/></svg>
+                    </button>
+                    <div class="combo-panel" id="combo-panel" hidden>
+                        <input type="search" id="combo-search" class="combo-search"
+                               data-i18n-placeholder="comboSearchPlaceholder" placeholder="Cerca…"
+                               autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
+                               aria-controls="combo-list" aria-expanded="true"
+                               data-i18n-aria-label="searchModelsAria" aria-label="Cerca modelli" />
+                        <div class="combo-filters" id="combo-filters" role="group">
+                            <button type="button" class="combo-filter active" data-filter="all" aria-pressed="true" data-i18n="filterAll">Tutti</button>
+                            <button type="button" class="combo-filter" data-filter="free" aria-pressed="false" data-i18n="filterFree">Gratis</button>
+                            <button type="button" class="combo-filter" data-filter="paid" aria-pressed="false" data-i18n="filterPaid">A pagamento</button>
+                        </div>
+                        <ul class="combo-list" id="combo-list" role="listbox" tabindex="-1" aria-labelledby="model-label"></ul>
+                        <div class="combo-legend" id="combo-legend" hidden>
+                            <span class="legend-title" data-i18n="legendTitle">Disponibilità modelli gratuiti</span>
+                            <span class="legend-item"><span class="ci-status s-ok" aria-hidden="true"></span><span data-i18n="legendOk">disponibile</span></span>
+                            <span class="legend-item"><span class="ci-status s-degraded" aria-hidden="true"></span><span data-i18n="legendDegraded">lento / instabile</span></span>
+                            <span class="legend-item"><span class="ci-status s-down" aria-hidden="true"></span><span data-i18n="legendDown">sovraccarico</span></span>
                         </div>
                     </div>
                 </div>
-                <button id="clear-button" class="clear-btn" data-i18n-title="clearBtnTitle" title="Reimposta conversazione" data-i18n="clearBtn">
-                    🔄 Nuova conversazione
-                </button>
-                <button type="button" id="help-button" class="help-btn"
-                        data-i18n-title="helpBtnTitle" title="Guida e suggerimenti"
-                        data-i18n-aria-label="helpBtnTitle" aria-label="Guida e suggerimenti"
-                        aria-haspopup="dialog">?</button>
             </div>
+            <div class="lang-picker">
+                <label class="control-label" for="lang-picker" data-i18n="langLabel">Lingua</label>
+                <select id="lang-picker" class="lang-select">
+                    <option value="it">Italiano</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+            <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false"
+                    data-i18n-aria-label="themeToggle" aria-label="Cambia tema" data-i18n-title="themeToggle" title="Cambia tema">
+                <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+                <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+            </button>
+            <button type="button" id="help-button" class="icon-btn help-btn"
+                    data-i18n-title="helpBtnTitle" title="Guida e suggerimenti"
+                    data-i18n-aria-label="helpBtnTitle" aria-label="Guida e suggerimenti"
+                    aria-haspopup="dialog">?</button>
+            <button type="button" id="toggle-agent" class="icon-btn drawer-toggle" aria-controls="agent-panel" aria-expanded="true"
+                    data-i18n-aria-label="toggleAgentPanel" aria-label="Mostra/nascondi pannello Agente" data-i18n-title="toggleAgentPanel" title="Mostra/nascondi pannello Agente">
+                <svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>
+            </button>
         </div>
-    </div>
+    </header>
 
     <!-- One-time onboarding hint (first visit only, dismissible forever) -->
     <div class="onboard-hint" id="onboard-hint" role="note" hidden>
-        <span class="onboard-hint-text" data-i18n="onboardHintText">👋 Nuovo qui? Apri la guida per vedere cosa posso fare.</span>
-        <button type="button" class="onboard-hint-open" id="onboard-hint-open" data-i18n="onboardHintOpen">Apri la guida</button>
-        <button type="button" class="onboard-hint-close" id="onboard-hint-close"
+        <span class="onboard-hint-text" data-i18n="onboardHintText">Nuovo qui? Apri la guida per vedere cosa posso fare.</span>
+        <button type="button" class="btn btn-sm btn-primary" id="onboard-hint-open" data-i18n="onboardHintOpen">Apri la guida</button>
+        <button type="button" class="icon-btn icon-btn-sm" id="onboard-hint-close"
                 data-i18n-title="onboardHintDismiss" title="Chiudi suggerimento"
-                data-i18n-aria-label="onboardHintDismiss" aria-label="Chiudi suggerimento">×</button>
+                data-i18n-aria-label="onboardHintDismiss" aria-label="Chiudi suggerimento">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
     </div>
 
-    <!-- Two-column main layout -->
-    <div class="main-layout">
-        <!-- Conversation history sidebar -->
-        <aside class="conv-sidebar" id="conv-sidebar">
-            <div class="conv-sidebar-header">
-                <span class="conv-sidebar-title" data-i18n="convSidebarTitle">Conversazioni</span>
-                <button type="button" id="new-conv-button" class="new-conv-btn"
-                        data-i18n-title="newConvTitle" title="Nuova conversazione"
-                        data-i18n-aria-label="newConvTitle" aria-label="Nuova conversazione">＋</button>
+    <div class="workspace" id="workspace">
+        <!-- Left: conversations -->
+        <aside class="side-panel conv-sidebar" id="conv-sidebar" data-i18n-aria-label="convSidebarTitle" aria-label="Conversazioni">
+            <div class="panel-header">
+                <h2 class="panel-title" data-i18n="convSidebarTitle">Conversazioni</h2>
+                <div class="panel-actions">
+                    <button type="button" id="new-conv-button" class="icon-btn"
+                            data-i18n-title="newConvTitle" title="Nuova conversazione"
+                            data-i18n-aria-label="newConvTitle" aria-label="Nuova conversazione">
+                        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+                    </button>
+                    <button type="button" class="icon-btn panel-close" data-close-panel="conv-sidebar"
+                            data-i18n-title="closePanel" title="Chiudi pannello"
+                            data-i18n-aria-label="closePanel" aria-label="Chiudi pannello">
+                        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+                    </button>
+                </div>
             </div>
-            <ul class="conv-list" id="conv-list" aria-live="polite"></ul>
-            <div class="conv-empty-hint" id="conv-empty-hint" data-i18n="convEmpty" hidden>Nessuna conversazione</div>
+            <div class="conv-search-wrap">
+                <svg class="icon conv-search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <input type="search" id="conv-search" class="conv-search" autocomplete="off"
+                       data-i18n-placeholder="convSearch" placeholder="Cerca conversazioni"
+                       data-i18n-aria-label="convSearch" aria-label="Cerca conversazioni" />
+            </div>
+            <nav class="conv-groups" id="conv-groups" aria-live="polite"></nav>
+            <div class="panel-empty" id="conv-empty-hint" data-i18n="convEmpty" hidden>Nessuna conversazione</div>
         </aside>
 
-        <!-- Chat section on the left -->
-        <div class="chat-section">
-            <div class="chat-container" id="chat-container">
-                <div class="welcome-message">
-                    <div class="message assistant">
-                        <div class="assistant-header">
-                            <span class="assistant-icon">🤖</span>
-                            <span class="assistant-label" data-i18n="assistantLabel">Assistente:</span>
-                        </div>
-                        <div class="message-content" data-i18n="welcome">Ciao! Sono il tuo assistente HR AI. Posso aiutarti a trovare le persone giuste per i tuoi progetti, analizzare i gap di competenze e suggerire percorsi formativi. Come posso aiutarti oggi?</div>
+        <!-- Centre: chat -->
+        <main class="chat-section" id="chat-section">
+            <div class="chat-scroll" id="chat-scroll">
+                <div class="chat-log" id="chat-container" role="log" aria-live="polite" aria-relevant="additions text"></div>
+            </div>
+            <div class="input-container">
+                <div class="cmd-palette" id="cmd-palette" role="listbox" hidden></div>
+                <form id="chat-form" class="input-wrapper" autocomplete="off">
+                    <textarea id="user-input" class="user-input" rows="1"
+                              data-i18n-placeholder="inputPlaceholder" placeholder="Scrivi una richiesta…"
+                              data-i18n-aria-label="inputAria" aria-label="Messaggio per Crewline" required></textarea>
+                    <button type="button" id="stop-button" class="btn stop-button" hidden>
+                        <svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>
+                        <span data-i18n="stopBtn">Interrompi</span>
+                    </button>
+                    <button type="submit" id="send-button" class="send-button"
+                            data-i18n-aria-label="sendBtn" aria-label="Invia" data-i18n-title="sendBtn" title="Invia">
+                        <svg class="icon icon-send" aria-hidden="true"><use href="#i-send"/></svg>
+                        <span class="spinner" aria-hidden="true"></span>
+                    </button>
+                </form>
+                <p class="footer" data-i18n="footer">Crewline — Copilot HR agentico · demo con dati di prova</p>
+            </div>
+        </main>
+
+        <!-- Right: agent panel -->
+        <aside class="side-panel agent-panel" id="agent-panel" data-i18n-aria-label="agentPanelTitle" aria-label="Agente">
+            <div class="panel-header">
+                <h2 class="panel-title" data-i18n="agentPanelTitle">Agente</h2>
+                <div class="panel-actions">
+                    <button type="button" class="icon-btn panel-close" data-close-panel="agent-panel"
+                            data-i18n-title="closePanel" title="Chiudi pannello"
+                            data-i18n-aria-label="closePanel" aria-label="Chiudi pannello">
+                        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="agent-sections">
+                <section class="ap-section" id="ap-timeline">
+                    <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-timeline-body">
+                        <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                        <span data-i18n="agentTimeline">Timeline strumenti</span>
+                        <span class="ap-badge" id="ap-timeline-badge" hidden></span>
+                    </button>
+                    <div class="ap-section-body" id="ap-timeline-body">
+                        <div class="timeline" id="timeline"></div>
+                        <p class="ap-empty" id="timeline-empty" data-i18n="agentTimelineEmpty">Gli strumenti usati in questo turno compariranno qui.</p>
                     </div>
-                </div>
+                </section>
 
-                <div id="examples" class="examples">
-                    <button class="example-btn" data-i18n-msg="exFindAzureMsg" data-message="Trova dipendenti con competenze Azure e Kubernetes" data-i18n="exFindAzure">🚀 Competenze Azure</button>
-                    <button class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-message="Analizza il gap di competenze per la gara TENDER-2025-001" data-i18n="exGapAnalysis">📊 Analisi gap</button>
-                    <button class="example-btn" data-i18n-msg="exListTendersMsg" data-message="Mostra tutte le gare disponibili" data-i18n="exListTenders">🏁 Elenca gare</button>
-                    <button class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-message="Suggerisci corsi per competenze di Cloud Computing" data-i18n="exTrainingCourses">📚 Corsi di formazione</button>
-                </div>
-            </div>
-        </div>
+                <section class="ap-section" id="ap-pending">
+                    <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-pending-body">
+                        <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                        <span data-i18n="agentPending">Azione in attesa</span>
+                        <span class="ap-badge ap-badge-warn" id="ap-pending-badge" hidden>1</span>
+                    </button>
+                    <div class="ap-section-body" id="ap-pending-body">
+                        <div id="pending-card"></div>
+                        <p class="ap-empty" id="pending-empty" data-i18n="pendingNone">Nessuna azione in attesa di conferma.</p>
+                    </div>
+                </section>
 
-        <!-- Robot section on the right -->
-        <div class="robot-section">
-            <div class="robot-info">
-                <h3 class="assistant brand-accent" style="text-align: center;" data-i18n="robotTitle">Assistente AI</h3>
-                <p style="color: #64748b; text-align: center; font-size: 0.9rem;" data-i18n="robotSubtitle">Sempre pronto ad aiutarti!</p>
+                <section class="ap-section" id="ap-context">
+                    <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-context-body">
+                        <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                        <span data-i18n="agentContext">Contesto di sessione</span>
+                    </button>
+                    <div class="ap-section-body" id="ap-context-body">
+                        <div id="context-view"></div>
+                        <p class="ap-empty" id="context-empty" data-i18n="agentContextEmpty">Nessun contesto ancora.</p>
+                    </div>
+                </section>
+
+                <section class="ap-section" id="ap-metrics">
+                    <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-metrics-body">
+                        <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                        <span data-i18n="agentMetrics">Metriche dell'ultimo turno</span>
+                    </button>
+                    <div class="ap-section-body" id="ap-metrics-body">
+                        <dl class="metrics" id="metrics-view" hidden></dl>
+                        <p class="ap-empty" id="metrics-empty" data-i18n="agentMetricsEmpty">Nessuna metrica ancora.</p>
+                    </div>
+                </section>
+
+                <section class="ap-section" id="ap-audit">
+                    <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-audit-body">
+                        <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+                        <span data-i18n="agentAudit">Audit delle scritture</span>
+                    </button>
+                    <div class="ap-section-body" id="ap-audit-body">
+                        <ul class="audit-list" id="audit-list"></ul>
+                        <p class="ap-empty" id="audit-empty" data-i18n="agentAuditEmpty">Nessuna scrittura confermata o annullata.</p>
+                        <button type="button" class="btn btn-sm btn-ghost" id="audit-refresh">
+                            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+                            <span data-i18n="refresh">Aggiorna</span>
+                        </button>
+                    </div>
+                </section>
             </div>
-            <div class="robot-avatar">
-                <div class="robot-face">
-                    <span class="robot-emoji" role="img" data-i18n-aria-label="robotAria" aria-label="Robot assistente AI">🤖</span>
-                </div>
-            </div>
-        </div>
+        </aside>
+
+        <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
     </div>
 
-    <!-- Input area -->
-    <div class="input-container">
-        <form id="chat-form" class="input-wrapper">
-            <input type="text" id="user-input" class="user-input" data-i18n-placeholder="inputPlaceholder" placeholder="Scrivi qui la tua richiesta..." autocomplete="off" required />
-            <button type="submit" id="send-button" class="send-button" data-i18n="sendBtn">Invia</button>
-            <button class="mobile-send-button">➤</button>
-        </form>
-        <div class="footer">
-            <p data-i18n="footer">SkillMatch — Demo Assistente HR AI</p>
+    <!-- Empty state (cloned into the chat log for every new/empty conversation) -->
+    <template id="empty-state-tpl">
+        <div class="empty-state" id="empty-state">
+            <svg class="empty-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
+            <h2 class="empty-title" data-i18n="welcomeTitle">Come posso aiutarti oggi?</h2>
+            <p class="empty-text" data-i18n="welcome"></p>
+            <div class="examples" id="examples">
+                <button type="button" class="example-btn" data-i18n-msg="exFindAzureMsg" data-i18n="exFindAzure"></button>
+                <button type="button" class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-i18n="exGapAnalysis"></button>
+                <button type="button" class="example-btn" data-i18n-msg="exListTendersMsg" data-i18n="exListTenders"></button>
+                <button type="button" class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-i18n="exTrainingCourses"></button>
+            </div>
         </div>
-    </div>
+    </template>
 
-    <!-- Help / guide modal (opt-in, reachable any time from the ? button) -->
-    <div class="modal-overlay" id="help-modal" hidden>
-        <div class="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" tabindex="-1">
-            <div class="help-modal-header">
-                <h2 class="help-modal-title" id="help-modal-title" data-i18n="helpTitle">Cosa posso fare per te</h2>
-                <button type="button" class="help-modal-close" id="help-modal-close"
+    <!-- Help / guide (opt-in, reachable any time from the ? button) -->
+    <dialog class="dialog help-modal" id="help-modal" aria-labelledby="help-modal-title">
+        <div class="dialog-body">
+            <div class="dialog-header">
+                <h2 class="dialog-title" id="help-modal-title" data-i18n="helpTitle">Cosa posso fare per te</h2>
+                <button type="button" class="icon-btn" id="help-modal-close"
                         data-i18n-title="helpClose" title="Chiudi"
-                        data-i18n-aria-label="helpClose" aria-label="Chiudi">×</button>
+                        data-i18n-aria-label="helpClose" aria-label="Chiudi">
+                    <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+                </button>
             </div>
-            <p class="help-modal-intro" data-i18n="helpIntro">Sono il tuo assistente HR. Scrivi in linguaggio naturale, oppure usa uno di questi spunti per iniziare.</p>
+            <p class="dialog-intro" data-i18n="helpIntro"></p>
 
             <div class="help-grid">
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardSearchTitle">🔎 Ricerca dipendenti</h3>
-                    <p class="help-card-desc" data-i18n="helpCardSearchDesc">Trova le persone giuste filtrando per competenze.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExSearchMsg" data-message="Trova dipendenti con competenze Azure e Kubernetes" data-i18n="helpExSearch">Prova: competenze Azure</button>
+                    <h3 class="help-card-title" data-i18n="helpCardSearchTitle">Ricerca dipendenti</h3>
+                    <p class="help-card-desc" data-i18n="helpCardSearchDesc"></p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExSearchMsg" data-i18n="helpExSearch"></button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardGapTitle">📊 Analisi gap di competenze</h3>
-                    <p class="help-card-desc" data-i18n="helpCardGapDesc">Confronta i requisiti di una gara con i profili disponibili.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExGapMsg" data-message="Analizza il gap di competenze per la gara TENDER-2025-001" data-i18n="helpExGap">Prova: analisi gap</button>
+                    <h3 class="help-card-title" data-i18n="helpCardGapTitle">Analisi gap di competenze</h3>
+                    <p class="help-card-desc" data-i18n="helpCardGapDesc"></p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExGapMsg" data-i18n="helpExGap"></button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardTrainingTitle">📚 Formazione</h3>
-                    <p class="help-card-desc" data-i18n="helpCardTrainingDesc">Suggerisco corsi per colmare le competenze mancanti.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExTrainingMsg" data-message="Suggerisci corsi per competenze di Cloud Computing" data-i18n="helpExTraining">Prova: corsi cloud</button>
+                    <h3 class="help-card-title" data-i18n="helpCardTrainingTitle">Formazione</h3>
+                    <p class="help-card-desc" data-i18n="helpCardTrainingDesc"></p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExTrainingMsg" data-i18n="helpExTraining"></button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardProjectTitle">🗂️ Pianificazione progetti</h3>
-                    <p class="help-card-desc" data-i18n="helpCardProjectDesc">Definisci i requisiti una volta e riusali nella conversazione.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExProjectMsg" data-message="Sto pianificando il Progetto Apollo: mi serve uno Sviluppatore Senior con AWS, Go e Kubernetes" data-i18n="helpExProject">Prova: pianifica un progetto</button>
+                    <h3 class="help-card-title" data-i18n="helpCardProjectTitle">Pianificazione progetti</h3>
+                    <p class="help-card-desc" data-i18n="helpCardProjectDesc"></p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExProjectMsg" data-i18n="helpExProject"></button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardJobsTitle">💼 Posizioni aperte</h3>
-                    <p class="help-card-desc" data-i18n="helpCardJobsDesc">Esplora posizioni e candidature collegate alle gare.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExJobsMsg" data-message="Mostra le posizioni aperte" data-i18n="helpExJobs">Prova: posizioni aperte</button>
+                    <h3 class="help-card-title" data-i18n="helpCardJobsTitle">Posizioni aperte</h3>
+                    <p class="help-card-desc" data-i18n="helpCardJobsDesc"></p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExJobsMsg" data-i18n="helpExJobs"></button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardHistoryTitle">🕘 Cronologia e contesto</h3>
-                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc">Le conversazioni restano salvate; “/compact” riassume quelle lunghe.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-message="/compact" data-i18n="helpExHistory">Prova: riassumi la chat</button>
+                    <h3 class="help-card-title" data-i18n="helpCardHistoryTitle">Azioni con conferma</h3>
+                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc"></p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-i18n="helpExHistory"></button>
                 </div>
             </div>
 
             <div class="help-tips">
-                <h3 class="help-tips-title" data-i18n="helpTipsTitle">💡 Consigli rapidi</h3>
+                <h3 class="help-tips-title" data-i18n="helpTipsTitle">Consigli rapidi</h3>
                 <ul class="help-tips-list">
-                    <li data-i18n-html="helpTip1">Cambia modello e lingua dai selettori in alto a destra.</li>
-                    <li data-i18n-html="helpTip2">Per i modelli gratuiti, il pallino indica la disponibilità.</li>
-                    <li data-i18n-html="helpTip3">Scrivi /compact per riassumere una conversazione lunga.</li>
-                    <li data-i18n-html="helpTip4">Le conversazioni sono salvate: ritrovale nella barra laterale.</li>
+                    <li data-i18n-html="helpTip1"></li>
+                    <li data-i18n-html="helpTip2"></li>
+                    <li data-i18n-html="helpTip3"></li>
+                    <li data-i18n-html="helpTip4"></li>
                 </ul>
             </div>
 
-            <div class="help-modal-footer">
-                <button type="button" class="help-gotit" id="help-gotit" data-i18n="helpGotIt">Ho capito</button>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-primary" id="help-gotit" data-i18n="helpGotIt">Ho capito</button>
             </div>
         </div>
-    </div>
+    </dialog>
+
+    <!-- Generic prompt dialog (rename) -->
+    <dialog class="dialog dialog-sm" id="prompt-dialog" aria-labelledby="prompt-dialog-title">
+        <form class="dialog-body" id="prompt-dialog-form" method="dialog">
+            <h2 class="dialog-title" id="prompt-dialog-title"></h2>
+            <label class="field-label" for="prompt-dialog-input" id="prompt-dialog-label"></label>
+            <input type="text" id="prompt-dialog-input" class="field-input" maxlength="120" autocomplete="off" />
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost" id="prompt-dialog-cancel" data-i18n="dialogCancel">Annulla</button>
+                <button type="submit" class="btn btn-primary" id="prompt-dialog-ok" data-i18n="dialogSave">Salva</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Generic confirm dialog (delete) -->
+    <dialog class="dialog dialog-sm" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+        <div class="dialog-body">
+            <h2 class="dialog-title" id="confirm-dialog-title"></h2>
+            <p class="dialog-text" id="confirm-dialog-text"></p>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost" id="confirm-dialog-cancel" data-i18n="dialogCancel">Annulla</button>
+                <button type="button" class="btn btn-danger" id="confirm-dialog-ok" data-i18n="dialogOk">OK</button>
+            </div>
+        </div>
+    </dialog>
+
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
 
     <script src="i18n.js"></script>
-    <script src="app.js"></script>
+    <script type="module" src="js/main.js"></script>
 </body>
 </html>

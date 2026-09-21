@@ -10,18 +10,13 @@ info:
     - Gestire le candidature interne ed esterne
     - Analizzare il match tra candidati e requisiti
     
-    ## Scenari Disponibili
+    ## Esempi
     
-    Usa l'header `X-Scenario` per testare diversi comportamenti:
-    - `success`: Operazione completata con successo (default)
-    - `notfound`: Risorsa non trovata
-    - `empty`: Nessun risultato trovato
-    - `error`: Errore interno del server
-    
-    ## Esempi di utilizzo
+    Il servizio `hr-api` espone le rotte sotto `/api` (porta 8080):
     
     ```bash
-    curl -H "X-Scenario: success" "http://localhost:8080/rest/Job+Positions+API/1.0.0/job-positions?urgenza=alta"
+    curl "http://localhost:8080/api/job-positions?urgenza=alta"
+    curl "http://localhost:8080/api/job-positions/JP-2026-001/candidature"
     ```
   version: "1.0.0"
   contact:
@@ -48,15 +43,6 @@ paths:
         Crea una nuova job position con tutti i requisiti di competenze, certificazioni
         e condizioni contrattuali. La posizione viene automaticamente pubblicata sui canali configurati.
       operationId: creaJobPosition
-      parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, error]
-            default: success
       requestBody:
         required: true
         content:
@@ -87,7 +73,7 @@ paths:
                   sede: "Roma"
                   remote: "ibrido"
                   urgenza: "alta"
-                  tender_reference: "TENDER-2025-001"
+                  tender_reference: "TENDER-2026-001"
                   descrizione: "Cerchiamo Azure Solutions Architect per supporto gara strategica di trasformazione digitale"
               job_media_priorita:
                 summary: Job position media priorità
@@ -125,24 +111,24 @@ paths:
                 success:
                   summary: Job position alta urgenza creata
                   value:
-                    id_job_position: "JP-2025-042"
+                    id_job_position: "JP-2026-001"
                     ruolo: "Azure Solutions Architect"
                     stato: "aperta"
-                    data_pubblicazione: "2025-10-30T14:35:40Z"
+                    data_pubblicazione: "2026-10-30T14:35:40Z"
                     pubblicata_su: ["LinkedIn", "Indeed", "Company Careers"]
                     candidature_ricevute: 0
-                    data_chiusura_prevista: "2025-11-30"
+                    data_chiusura_prevista: "2026-11-30"
                     created_by: "hr.team"
                 success_alt:
                   summary: Job position media priorità creata
                   value:
-                    id_job_position: "JP-2025-043"
+                    id_job_position: "JP-2026-003"
                     ruolo: "Full Stack Developer"
                     stato: "aperta"
-                    data_pubblicazione: "2025-10-30T14:36:20Z"
+                    data_pubblicazione: "2026-10-30T14:36:20Z"
                     pubblicata_su: ["LinkedIn", "Company Careers"]
                     candidature_ricevute: 0
-                    data_chiusura_prevista: "2025-12-15"
+                    data_chiusura_prevista: "2026-12-15"
                     created_by: "hr.team"
         '400':
           description: Dati della richiesta non validi
@@ -190,14 +176,6 @@ paths:
         Recupera la lista di tutte le job positions con possibilità di filtrare per stato e urgenza.
       operationId: listaJobPositions
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, empty]
-            default: success
         - name: stato
           in: query
           description: Filtra per stato della posizione
@@ -224,171 +202,171 @@ paths:
                   summary: Lista con 3 posizioni
                   value:
                     job_positions:
-                      - id_job_position: "JP-2025-042"
-                        ruolo: "Azure Solutions Architect"
-                        stato: "aperta"
+                      - id_job_position: JP-2026-001
+                        ruolo: Azure Solutions Architect
+                        stato: aperta
                         candidature_ricevute: 5
                         giorni_apertura: 15
-                        urgenza: "alta"
-                        sede: "Roma"
-                        remote: "ibrido"
+                        urgenza: alta
+                        sede: Roma
+                        remote: ibrido
                         ral_min: 50000
                         ral_max: 65000
-                        data_pubblicazione: "2025-10-15"
-                      - id_job_position: "JP-2025-038"
-                        ruolo: "DevOps Engineer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-09-03'
+                      - id_job_position: JP-2026-002
+                        ruolo: DevOps Engineer
+                        stato: aperta
                         candidature_ricevute: 12
                         giorni_apertura: 22
-                        urgenza: "alta"
-                        sede: "Milano"
-                        remote: "ibrido"
+                        urgenza: alta
+                        sede: Milano
+                        remote: ibrido
                         ral_min: 45000
                         ral_max: 55000
-                        data_pubblicazione: "2025-10-08"
-                      - id_job_position: "JP-2025-035"
-                        ruolo: "Full Stack Developer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-08-27'
+                      - id_job_position: JP-2026-003
+                        ruolo: Full Stack Developer
+                        stato: aperta
                         candidature_ricevute: 8
-                        giorni_apertura: 30
-                        urgenza: "media"
-                        sede: "Napoli"
-                        remote: "full_remote"
+                        giorni_apertura: 60
+                        urgenza: media
+                        sede: Napoli
+                        remote: full_remote
                         ral_min: 35000
                         ral_max: 45000
-                        data_pubblicazione: "2025-10-01"
-                      - id_job_position: "JP-2025-044"
-                        ruolo: "Machine Learning Engineer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-07-20'
+                      - id_job_position: JP-2026-004
+                        ruolo: Machine Learning Engineer
+                        stato: aperta
                         candidature_ricevute: 3
                         giorni_apertura: 10
-                        urgenza: "alta"
-                        sede: "Milano"
-                        remote: "ibrido"
+                        urgenza: alta
+                        sede: Milano
+                        remote: ibrido
                         ral_min: 48000
                         ral_max: 60000
-                        data_pubblicazione: "2025-10-20"
-                      - id_job_position: "JP-2025-045"
-                        ruolo: "Data Engineer Senior"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-09-08'
+                      - id_job_position: JP-2026-005
+                        ruolo: Data Engineer Senior
+                        stato: aperta
                         candidature_ricevute: 7
                         giorni_apertura: 18
-                        urgenza: "alta"
-                        sede: "Roma"
-                        remote: "ibrido"
+                        urgenza: alta
+                        sede: Roma
+                        remote: ibrido
                         ral_min: 45000
                         ral_max: 58000
-                        data_pubblicazione: "2025-10-12"
-                      - id_job_position: "JP-2025-046"
-                        ruolo: "Network Engineer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-08-31'
+                      - id_job_position: JP-2026-006
+                        ruolo: Network Engineer
+                        stato: aperta
                         candidature_ricevute: 4
-                        giorni_apertura: 25
-                        urgenza: "media"
-                        sede: "Torino"
-                        remote: "on_site"
+                        giorni_apertura: 55
+                        urgenza: media
+                        sede: Torino
+                        remote: on_site
                         ral_min: 38000
                         ral_max: 48000
-                        data_pubblicazione: "2025-10-05"
-                      - id_job_position: "JP-2025-047"
-                        ruolo: "Cloud FinOps Specialist"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-07-25'
+                      - id_job_position: JP-2026-007
+                        ruolo: Cloud FinOps Specialist
+                        stato: aperta
                         candidature_ricevute: 2
                         giorni_apertura: 8
-                        urgenza: "media"
-                        sede: "Milano"
-                        remote: "full_remote"
+                        urgenza: media
+                        sede: Milano
+                        remote: full_remote
                         ral_min: 42000
                         ral_max: 52000
-                        data_pubblicazione: "2025-10-22"
-                      - id_job_position: "JP-2025-048"
-                        ruolo: "Test Automation Engineer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-09-10'
+                      - id_job_position: JP-2026-008
+                        ruolo: Test Automation Engineer
+                        stato: aperta
                         candidature_ricevute: 6
-                        giorni_apertura: 20
-                        urgenza: "media"
-                        sede: "Bologna"
-                        remote: "full_remote"
+                        giorni_apertura: 40
+                        urgenza: media
+                        sede: Bologna
+                        remote: full_remote
                         ral_min: 35000
                         ral_max: 45000
-                        data_pubblicazione: "2025-10-10"
-                      - id_job_position: "JP-2025-049"
-                        ruolo: "Platform Engineer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-08-09'
+                      - id_job_position: JP-2026-009
+                        ruolo: Platform Engineer
+                        stato: aperta
                         candidature_ricevute: 9
                         giorni_apertura: 12
-                        urgenza: "alta"
-                        sede: "Roma"
-                        remote: "ibrido"
+                        urgenza: alta
+                        sede: Roma
+                        remote: ibrido
                         ral_min: 50000
                         ral_max: 62000
-                        data_pubblicazione: "2025-10-18"
-                      - id_job_position: "JP-2025-050"
-                        ruolo: "Scrum Master Certified"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-09-06'
+                      - id_job_position: JP-2026-010
+                        ruolo: Scrum Master Certified
+                        stato: aperta
                         candidature_ricevute: 10
-                        giorni_apertura: 35
-                        urgenza: "media"
-                        sede: "Milano"
-                        remote: "ibrido"
+                        giorni_apertura: 70
+                        urgenza: media
+                        sede: Milano
+                        remote: ibrido
                         ral_min: 40000
                         ral_max: 50000
-                        data_pubblicazione: "2025-09-25"
-                      - id_job_position: "JP-2025-051"
-                        ruolo: "Business Intelligence Analyst"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-07-10'
+                      - id_job_position: JP-2026-011
+                        ruolo: Business Intelligence Analyst
+                        stato: aperta
                         candidature_ricevute: 5
                         giorni_apertura: 14
-                        urgenza: "media"
-                        sede: "Napoli"
-                        remote: "full_remote"
+                        urgenza: media
+                        sede: Napoli
+                        remote: full_remote
                         ral_min: 32000
                         ral_max: 42000
-                        data_pubblicazione: "2025-10-16"
-                      - id_job_position: "JP-2025-052"
-                        ruolo: "Java Microservices Developer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-09-04'
+                      - id_job_position: JP-2026-012
+                        ruolo: Java Microservices Developer
+                        stato: aperta
                         candidature_ricevute: 11
-                        giorni_apertura: 28
-                        urgenza: "alta"
-                        sede: "Roma"
-                        remote: "ibrido"
+                        giorni_apertura: 58
+                        urgenza: alta
+                        sede: Roma
+                        remote: ibrido
                         ral_min: 40000
                         ral_max: 52000
-                        data_pubblicazione: "2025-10-02"
-                      - id_job_position: "JP-2025-053"
-                        ruolo: "Service Quality Manager"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-07-22'
+                      - id_job_position: JP-2026-013
+                        ruolo: Service Quality Manager
+                        stato: aperta
                         candidature_ricevute: 4
                         giorni_apertura: 16
-                        urgenza: "media"
-                        sede: "Firenze"
-                        remote: "ibrido"
+                        urgenza: media
+                        sede: Firenze
+                        remote: ibrido
                         ral_min: 45000
                         ral_max: 55000
-                        data_pubblicazione: "2025-10-14"
-                      - id_job_position: "JP-2025-054"
-                        ruolo: "UX/UI Designer"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-09-02'
+                      - id_job_position: JP-2026-014
+                        ruolo: UX/UI Designer
+                        stato: aperta
                         candidature_ricevute: 7
-                        giorni_apertura: 22
-                        urgenza: "bassa"
-                        sede: "Milano"
-                        remote: "full_remote"
+                        giorni_apertura: 45
+                        urgenza: bassa
+                        sede: Milano
+                        remote: full_remote
                         ral_min: 32000
                         ral_max: 42000
-                        data_pubblicazione: "2025-10-08"
-                      - id_job_position: "JP-2025-055"
-                        ruolo: "Solution Architect"
-                        stato: "aperta"
+                        data_pubblicazione: '2026-08-04'
+                      - id_job_position: JP-2026-015
+                        ruolo: Solution Architect
+                        stato: aperta
                         candidature_ricevute: 3
                         giorni_apertura: 9
-                        urgenza: "alta"
-                        sede: "Roma"
-                        remote: "ibrido"
+                        urgenza: alta
+                        sede: Roma
+                        remote: ibrido
                         ral_min: 55000
                         ral_max: 70000
-                        data_pubblicazione: "2025-10-21"
+                        data_pubblicazione: '2026-09-09'
                     totale: 15
                 empty:
                   summary: Nessuna posizione trovata
@@ -412,14 +390,6 @@ paths:
         Recupera i dettagli completi di una job position specifica.
       operationId: dettaglioJobPosition
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, notfound]
-            default: success
         - name: id_job_position
           in: path
           description: ID univoco della job position
@@ -437,7 +407,7 @@ paths:
                 success:
                   summary: Posizione con dettagli completi
                   value:
-                    id_job_position: "JP-2025-042"
+                    id_job_position: "JP-2026-001"
                     ruolo: "Azure Solutions Architect"
                     stato: "aperta"
                     required_skills:
@@ -459,10 +429,10 @@ paths:
                     sede: "Roma"
                     remote: "ibrido"
                     urgenza: "alta"
-                    tender_reference: "TENDER-2025-001"
+                    tender_reference: "TENDER-2026-001"
                     descrizione: "Cerchiamo Azure Solutions Architect per supporto gara strategica di trasformazione digitale"
-                    data_pubblicazione: "2025-10-15T10:00:00Z"
-                    data_chiusura_prevista: "2025-11-30"
+                    data_pubblicazione: "2026-10-15T10:00:00Z"
+                    data_chiusura_prevista: "2026-11-30"
                     pubblicata_su: ["LinkedIn", "Indeed", "Company Careers"]
                     candidature_ricevute: 5
                     giorni_apertura: 15
@@ -502,14 +472,6 @@ paths:
         Il sistema calcola automaticamente un match score basato sui requisiti.
       operationId: aggiungiCandidatura
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, notfound]
-            default: success
         - name: id_job_position
           in: path
           description: ID univoco della job position
@@ -562,11 +524,11 @@ paths:
                 success:
                   summary: Candidatura con alto match score
                   value:
-                    id_candidatura: "CAND-2025-128"
-                    id_job_position: "JP-2025-042"
+                    id_candidatura: "CAND-2026-001"
+                    id_job_position: "JP-2026-001"
                     nome_completo: "Laura Verdi"
                     email: "laura.verdi@example.com"
-                    stato: "da_valutare"
+                    stato: "ricevuta"
                     match_score: 92
                     punti_forza:
                       - "Esperienza Azure superiore ai 5 anni"
@@ -575,15 +537,15 @@ paths:
                       - "Anni esperienza superiori al minimo"
                     punti_deboli: []
                     raccomandazione: "Candidato ottimo - proseguire con colloquio"
-                    data_candidatura: "2025-10-30T14:35:40Z"
+                    data_candidatura: "2026-10-30T14:35:40Z"
                 success_alt:
                   summary: Candidatura con match parziale
                   value:
-                    id_candidatura: "CAND-2025-129"
-                    id_job_position: "JP-2025-042"
+                    id_candidatura: "CAND-2026-003"
+                    id_job_position: "JP-2026-001"
                     nome_completo: "Marco Bianchi"
                     email: "marco.bianchi@example.com"
-                    stato: "da_valutare"
+                    stato: "ricevuta"
                     match_score: 65
                     punti_forza:
                       - "Competenza Azure presente"
@@ -593,7 +555,7 @@ paths:
                       - "Manca competenza Kubernetes"
                       - "Esperienza leggermente inferiore"
                     raccomandazione: "Candidato interessante ma richiede formazione"
-                    data_candidatura: "2025-10-30T14:36:15Z"
+                    data_candidatura: "2026-10-30T14:36:15Z"
         '404':
           description: Job position non trovata
           content:
@@ -621,14 +583,6 @@ paths:
         ordinate per match score.
       operationId: listaCandidature
       parameters:
-        - name: X-Scenario
-          in: header
-          description: Scenario di test da simulare
-          required: false
-          schema:
-            type: string
-            enum: [success, empty, notfound]
-            default: success
         - name: id_job_position
           in: path
           description: ID univoco della job position
@@ -644,37 +598,784 @@ paths:
                 $ref: '#/components/schemas/CandidatureListResponse'
               examples:
                 success:
-                  summary: Lista con 3 candidature
+                  summary: Candidature di tutte le posizioni aperte (seed hr-api)
                   value:
-                    id_job_position: "JP-2025-042"
+                    id_job_position: "JP-2026-001"
                     ruolo: "Azure Solutions Architect"
                     candidature:
-                      - id_candidatura: "CAND-2025-128"
-                        nome_completo: "Laura Verdi"
-                        email: "laura.verdi@example.com"
+                      - id_candidatura: CAND-2026-001
+                        id_job_position: JP-2026-001
+                        nome_completo: Laura Verdi
+                        email: laura.verdi@example.com
                         match_score: 92
-                        stato: "colloquio_programmato"
-                        data_candidatura: "2025-10-20T10:30:00Z"
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-05T13:00:00Z'
                         anni_esperienza: 7
-                      - id_candidatura: "CAND-2025-125"
-                        nome_completo: "Alessandro Romano"
-                        email: "alessandro.romano@example.com"
+                      - id_candidatura: CAND-2026-002
+                        id_job_position: JP-2026-001
+                        nome_completo: Alessandro Romano
+                        email: alessandro.romano@example.com
                         match_score: 88
-                        stato: "da_valutare"
-                        data_candidatura: "2025-10-18T15:20:00Z"
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-07T17:45:00Z'
                         anni_esperienza: 6
-                      - id_candidatura: "CAND-2025-129"
-                        nome_completo: "Marco Bianchi"
-                        email: "marco.bianchi@example.com"
+                      - id_candidatura: CAND-2026-003
+                        id_job_position: JP-2026-001
+                        nome_completo: Marco Bianchi
+                        email: marco.bianchi@example.com
                         match_score: 65
-                        stato: "da_valutare"
-                        data_candidatura: "2025-10-22T09:15:00Z"
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-16T17:45:00Z'
                         anni_esperienza: 4
-                    totale: 3
+                      - id_candidatura: CAND-2026-004
+                        id_job_position: JP-2026-001
+                        nome_completo: Stefania Vitali
+                        email: stefania.vitali@example.com
+                        match_score: 92
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-13T09:00:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-005
+                        id_job_position: JP-2026-001
+                        nome_completo: Federico Bruni
+                        email: federico.bruni@example.com
+                        match_score: 83
+                        stato: ricevuta
+                        data_candidatura: '2026-09-11T18:30:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-006
+                        id_job_position: JP-2026-002
+                        nome_completo: Elisa Leone
+                        email: elisa.leone@example.com
+                        match_score: 71
+                        stato: ricevuta
+                        data_candidatura: '2026-09-09T16:00:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-007
+                        id_job_position: JP-2026-002
+                        nome_completo: Samuele Gatti
+                        email: samuele.gatti@example.com
+                        match_score: 60
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-06T15:15:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-008
+                        id_job_position: JP-2026-002
+                        nome_completo: Paola Sartori
+                        email: paola.sartori@example.com
+                        match_score: 91
+                        stato: ricevuta
+                        data_candidatura: '2026-09-08T15:45:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-009
+                        id_job_position: JP-2026-002
+                        nome_completo: Caterina Leone
+                        email: caterina.leone@example.com
+                        match_score: 92
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-10T16:45:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-010
+                        id_job_position: JP-2026-002
+                        nome_completo: Giulio Morelli
+                        email: giulio.morelli@example.com
+                        match_score: 71
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-12T16:00:00Z'
+                        anni_esperienza: 11
+                      - id_candidatura: CAND-2026-011
+                        id_job_position: JP-2026-002
+                        nome_completo: Massimo De Santis
+                        email: massimo.de.santis@example.com
+                        match_score: 63
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-31T17:45:00Z'
+                        anni_esperienza: 10
+                      - id_candidatura: CAND-2026-012
+                        id_job_position: JP-2026-002
+                        nome_completo: Lucia Cattaneo
+                        email: lucia.cattaneo@example.com
+                        match_score: 85
+                        stato: scartata
+                        data_candidatura: '2026-09-17T15:45:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-013
+                        id_job_position: JP-2026-002
+                        nome_completo: Salvatore Negri
+                        email: salvatore.negri@example.com
+                        match_score: 71
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-06T16:45:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-014
+                        id_job_position: JP-2026-002
+                        nome_completo: Umberto Leone
+                        email: umberto.leone@example.com
+                        match_score: 82
+                        stato: ricevuta
+                        data_candidatura: '2026-08-28T08:15:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-015
+                        id_job_position: JP-2026-002
+                        nome_completo: Paola Pellegrino
+                        email: paola.pellegrino@example.com
+                        match_score: 84
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-08T11:30:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-016
+                        id_job_position: JP-2026-002
+                        nome_completo: Roberta Milani
+                        email: roberta.milani@example.com
+                        match_score: 84
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-10T16:00:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-017
+                        id_job_position: JP-2026-002
+                        nome_completo: Vincenzo Ferri
+                        email: vincenzo.ferri@example.com
+                        match_score: 75
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-11T16:30:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-018
+                        id_job_position: JP-2026-003
+                        nome_completo: Jacopo Corsi
+                        email: jacopo.corsi@example.com
+                        match_score: 82
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-21T12:45:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-019
+                        id_job_position: JP-2026-003
+                        nome_completo: Gianluca Bruni
+                        email: gianluca.bruni@example.com
+                        match_score: 67
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-15T08:00:00Z'
+                        anni_esperienza: 8
+                      - id_candidatura: CAND-2026-020
+                        id_job_position: JP-2026-003
+                        nome_completo: Alessia Mariani
+                        email: alessia.mariani@example.com
+                        match_score: 92
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-29T11:15:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-021
+                        id_job_position: JP-2026-003
+                        nome_completo: Cristina Piras
+                        email: cristina.piras@example.com
+                        match_score: 57
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-01T18:30:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-022
+                        id_job_position: JP-2026-003
+                        nome_completo: Davide Amato
+                        email: davide.amato@example.com
+                        match_score: 75
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-08T15:15:00Z'
+                        anni_esperienza: 11
+                      - id_candidatura: CAND-2026-023
+                        id_job_position: JP-2026-003
+                        nome_completo: Maria De Santis
+                        email: maria.de.santis@example.com
+                        match_score: 85
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-15T16:30:00Z'
+                        anni_esperienza: 11
+                      - id_candidatura: CAND-2026-024
+                        id_job_position: JP-2026-003
+                        nome_completo: Caterina Longo
+                        email: caterina.longo@example.com
+                        match_score: 65
+                        stato: scartata
+                        data_candidatura: '2026-08-09T16:45:00Z'
+                        anni_esperienza: 11
+                      - id_candidatura: CAND-2026-025
+                        id_job_position: JP-2026-003
+                        nome_completo: Giovanni Cattaneo
+                        email: giovanni.cattaneo@example.com
+                        match_score: 88
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-04T14:00:00Z'
+                        anni_esperienza: 8
+                      - id_candidatura: CAND-2026-026
+                        id_job_position: JP-2026-004
+                        nome_completo: Beatrice Giuliani
+                        email: beatrice.giuliani@example.com
+                        match_score: 77
+                        stato: scartata
+                        data_candidatura: '2026-09-09T16:45:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-027
+                        id_job_position: JP-2026-004
+                        nome_completo: Francesca Russo
+                        email: francesca.russo@example.com
+                        match_score: 74
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-16T15:15:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-028
+                        id_job_position: JP-2026-004
+                        nome_completo: Davide Palmieri
+                        email: davide.palmieri@example.com
+                        match_score: 88
+                        stato: ricevuta
+                        data_candidatura: '2026-09-14T15:15:00Z'
+                        anni_esperienza: 11
+                      - id_candidatura: CAND-2026-029
+                        id_job_position: JP-2026-005
+                        nome_completo: Rebecca Sartori
+                        email: rebecca.sartori@example.com
+                        match_score: 59
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-07T18:15:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-030
+                        id_job_position: JP-2026-005
+                        nome_completo: Antonio Rizzo
+                        email: antonio.rizzo@example.com
+                        match_score: 89
+                        stato: scartata
+                        data_candidatura: '2026-09-15T18:15:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-031
+                        id_job_position: JP-2026-005
+                        nome_completo: Lucia Sartori
+                        email: lucia.sartori@example.com
+                        match_score: 56
+                        stato: ricevuta
+                        data_candidatura: '2026-09-07T16:15:00Z'
+                        anni_esperienza: 10
+                      - id_candidatura: CAND-2026-032
+                        id_job_position: JP-2026-005
+                        nome_completo: Diego Ruggiero
+                        email: diego.ruggiero@example.com
+                        match_score: 66
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-14T09:45:00Z'
+                        anni_esperienza: 8
+                      - id_candidatura: CAND-2026-033
+                        id_job_position: JP-2026-005
+                        nome_completo: Filippo Corsi
+                        email: filippo.corsi@example.com
+                        match_score: 77
+                        stato: ricevuta
+                        data_candidatura: '2026-09-16T14:30:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-034
+                        id_job_position: JP-2026-005
+                        nome_completo: Leonardo Corsi
+                        email: leonardo.corsi@example.com
+                        match_score: 75
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-04T16:30:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-035
+                        id_job_position: JP-2026-005
+                        nome_completo: Valerio Bruni
+                        email: valerio.bruni@example.com
+                        match_score: 68
+                        stato: ricevuta
+                        data_candidatura: '2026-09-15T18:30:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-036
+                        id_job_position: JP-2026-006
+                        nome_completo: Greta Negri
+                        email: greta.negri@example.com
+                        match_score: 66
+                        stato: scartata
+                        data_candidatura: '2026-08-05T13:15:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-037
+                        id_job_position: JP-2026-006
+                        nome_completo: Salvatore Ferraro
+                        email: salvatore.ferraro@example.com
+                        match_score: 90
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-31T12:30:00Z'
+                        anni_esperienza: 5
+                      - id_candidatura: CAND-2026-038
+                        id_job_position: JP-2026-006
+                        nome_completo: Pietro Orlando
+                        email: pietro.orlando@example.com
+                        match_score: 63
+                        stato: ricevuta
+                        data_candidatura: '2026-08-01T14:15:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-039
+                        id_job_position: JP-2026-006
+                        nome_completo: Chiara Russo
+                        email: chiara.russo@example.com
+                        match_score: 58
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-05T18:00:00Z'
+                        anni_esperienza: 4
+                      - id_candidatura: CAND-2026-040
+                        id_job_position: JP-2026-007
+                        nome_completo: Manuel Galli
+                        email: manuel.galli@example.com
+                        match_score: 72
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-13T13:15:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-041
+                        id_job_position: JP-2026-007
+                        nome_completo: Fabio Farina
+                        email: fabio.farina@example.com
+                        match_score: 59
+                        stato: ricevuta
+                        data_candidatura: '2026-09-14T08:00:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-042
+                        id_job_position: JP-2026-008
+                        nome_completo: Chiara Donati
+                        email: chiara.donati@example.com
+                        match_score: 56
+                        stato: ricevuta
+                        data_candidatura: '2026-09-14T17:30:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-043
+                        id_job_position: JP-2026-008
+                        nome_completo: Francesca Vitali
+                        email: francesca.vitali@example.com
+                        match_score: 84
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-12T14:30:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-044
+                        id_job_position: JP-2026-008
+                        nome_completo: Michele D'Angelo
+                        email: michele.dangelo@example.com
+                        match_score: 93
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-17T18:30:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-045
+                        id_job_position: JP-2026-008
+                        nome_completo: Vittoria Monti
+                        email: vittoria.monti@example.com
+                        match_score: 71
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-13T14:00:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-046
+                        id_job_position: JP-2026-008
+                        nome_completo: Federico Sala
+                        email: federico.sala@example.com
+                        match_score: 76
+                        stato: ricevuta
+                        data_candidatura: '2026-08-29T14:30:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-047
+                        id_job_position: JP-2026-008
+                        nome_completo: Matilde Barone
+                        email: matilde.barone@example.com
+                        match_score: 89
+                        stato: scartata
+                        data_candidatura: '2026-09-14T08:00:00Z'
+                        anni_esperienza: 5
+                      - id_candidatura: CAND-2026-048
+                        id_job_position: JP-2026-009
+                        nome_completo: Diego Piras
+                        email: diego.piras@example.com
+                        match_score: 62
+                        stato: ricevuta
+                        data_candidatura: '2026-09-15T13:30:00Z'
+                        anni_esperienza: 4
+                      - id_candidatura: CAND-2026-049
+                        id_job_position: JP-2026-009
+                        nome_completo: Andrea Lombardo
+                        email: andrea.lombardo@example.com
+                        match_score: 92
+                        stato: ricevuta
+                        data_candidatura: '2026-09-13T14:15:00Z'
+                        anni_esperienza: 8
+                      - id_candidatura: CAND-2026-050
+                        id_job_position: JP-2026-009
+                        nome_completo: Teresa Longo
+                        email: teresa.longo@example.com
+                        match_score: 69
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-15T08:45:00Z'
+                        anni_esperienza: 4
+                      - id_candidatura: CAND-2026-051
+                        id_job_position: JP-2026-009
+                        nome_completo: Fabio Zanetti
+                        email: fabio.zanetti@example.com
+                        match_score: 64
+                        stato: ricevuta
+                        data_candidatura: '2026-09-11T16:45:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-052
+                        id_job_position: JP-2026-009
+                        nome_completo: Greta Farina
+                        email: greta.farina@example.com
+                        match_score: 75
+                        stato: ricevuta
+                        data_candidatura: '2026-09-16T09:15:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-053
+                        id_job_position: JP-2026-009
+                        nome_completo: Martina Basile
+                        email: martina.basile@example.com
+                        match_score: 87
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-17T16:30:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-054
+                        id_job_position: JP-2026-009
+                        nome_completo: Beatrice Ruggiero
+                        email: beatrice.ruggiero@example.com
+                        match_score: 55
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-14T08:15:00Z'
+                        anni_esperienza: 5
+                      - id_candidatura: CAND-2026-055
+                        id_job_position: JP-2026-009
+                        nome_completo: Rebecca Monti
+                        email: rebecca.monti@example.com
+                        match_score: 64
+                        stato: scartata
+                        data_candidatura: '2026-09-12T11:30:00Z'
+                        anni_esperienza: 8
+                      - id_candidatura: CAND-2026-056
+                        id_job_position: JP-2026-009
+                        nome_completo: Gaia D'Amico
+                        email: gaia.damico@example.com
+                        match_score: 78
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-14T16:45:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-057
+                        id_job_position: JP-2026-010
+                        nome_completo: Tommaso Russo
+                        email: tommaso.russo@example.com
+                        match_score: 92
+                        stato: ricevuta
+                        data_candidatura: '2026-09-01T10:45:00Z'
+                        anni_esperienza: 4
+                      - id_candidatura: CAND-2026-058
+                        id_job_position: JP-2026-010
+                        nome_completo: Alessia Giuliani
+                        email: alessia.giuliani@example.com
+                        match_score: 88
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-02T09:30:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-059
+                        id_job_position: JP-2026-010
+                        nome_completo: Gianluca Negri
+                        email: gianluca.negri@example.com
+                        match_score: 71
+                        stato: ricevuta
+                        data_candidatura: '2026-08-18T11:30:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-060
+                        id_job_position: JP-2026-010
+                        nome_completo: Massimo Basile
+                        email: massimo.basile@example.com
+                        match_score: 80
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-17T09:00:00Z'
+                        anni_esperienza: 10
+                      - id_candidatura: CAND-2026-061
+                        id_job_position: JP-2026-010
+                        nome_completo: Davide Serra
+                        email: davide.serra@example.com
+                        match_score: 79
+                        stato: ricevuta
+                        data_candidatura: '2026-08-19T08:15:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-062
+                        id_job_position: JP-2026-010
+                        nome_completo: Diego Ferri
+                        email: diego.ferri@example.com
+                        match_score: 73
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-13T11:00:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-063
+                        id_job_position: JP-2026-010
+                        nome_completo: Viola Pellegrino
+                        email: viola.pellegrino@example.com
+                        match_score: 85
+                        stato: scartata
+                        data_candidatura: '2026-09-17T10:00:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-064
+                        id_job_position: JP-2026-010
+                        nome_completo: Edoardo Galli
+                        email: edoardo.galli@example.com
+                        match_score: 89
+                        stato: ricevuta
+                        data_candidatura: '2026-08-17T18:00:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-065
+                        id_job_position: JP-2026-010
+                        nome_completo: Vincenzo Grasso
+                        email: vincenzo.grasso@example.com
+                        match_score: 59
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-17T10:15:00Z'
+                        anni_esperienza: 5
+                      - id_candidatura: CAND-2026-066
+                        id_job_position: JP-2026-010
+                        nome_completo: Daniele Bruni
+                        email: daniele.bruni@example.com
+                        match_score: 75
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-28T12:30:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-067
+                        id_job_position: JP-2026-011
+                        nome_completo: Paola Caputo
+                        email: paola.caputo@example.com
+                        match_score: 77
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-06T16:15:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-068
+                        id_job_position: JP-2026-011
+                        nome_completo: Vincenzo Giuliani
+                        email: vincenzo.giuliani@example.com
+                        match_score: 84
+                        stato: scartata
+                        data_candidatura: '2026-09-06T09:00:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-069
+                        id_job_position: JP-2026-011
+                        nome_completo: Umberto Milani
+                        email: umberto.milani@example.com
+                        match_score: 74
+                        stato: ricevuta
+                        data_candidatura: '2026-09-08T10:30:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-070
+                        id_job_position: JP-2026-011
+                        nome_completo: Irene Monti
+                        email: irene.monti@example.com
+                        match_score: 90
+                        stato: ricevuta
+                        data_candidatura: '2026-09-12T14:30:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-071
+                        id_job_position: JP-2026-011
+                        nome_completo: Edoardo D'Amico
+                        email: edoardo.damico@example.com
+                        match_score: 84
+                        stato: ricevuta
+                        data_candidatura: '2026-09-17T13:45:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-072
+                        id_job_position: JP-2026-012
+                        nome_completo: Vincenzo Palmieri
+                        email: vincenzo.palmieri@example.com
+                        match_score: 79
+                        stato: ricevuta
+                        data_candidatura: '2026-09-08T17:15:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-073
+                        id_job_position: JP-2026-012
+                        nome_completo: Irene Ferraro
+                        email: irene.ferraro@example.com
+                        match_score: 76
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-09T15:30:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-074
+                        id_job_position: JP-2026-012
+                        nome_completo: Davide Negri
+                        email: davide.negri@example.com
+                        match_score: 95
+                        stato: ricevuta
+                        data_candidatura: '2026-08-01T16:00:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-075
+                        id_job_position: JP-2026-012
+                        nome_completo: Federica Ferri
+                        email: federica.ferri@example.com
+                        match_score: 91
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-17T08:30:00Z'
+                        anni_esperienza: 8
+                      - id_candidatura: CAND-2026-076
+                        id_job_position: JP-2026-012
+                        nome_completo: Rebecca Longo
+                        email: rebecca.longo@example.com
+                        match_score: 76
+                        stato: ricevuta
+                        data_candidatura: '2026-09-04T18:15:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-077
+                        id_job_position: JP-2026-012
+                        nome_completo: Irene Giuliani
+                        email: irene.giuliani@example.com
+                        match_score: 76
+                        stato: ricevuta
+                        data_candidatura: '2026-09-07T10:00:00Z'
+                        anni_esperienza: 8
+                      - id_candidatura: CAND-2026-078
+                        id_job_position: JP-2026-012
+                        nome_completo: Federica Orlando
+                        email: federica.orlando@example.com
+                        match_score: 71
+                        stato: ricevuta
+                        data_candidatura: '2026-09-02T17:45:00Z'
+                        anni_esperienza: 11
+                      - id_candidatura: CAND-2026-079
+                        id_job_position: JP-2026-012
+                        nome_completo: Vincenzo Vitali
+                        email: vincenzo.vitali@example.com
+                        match_score: 85
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-13T08:00:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-080
+                        id_job_position: JP-2026-012
+                        nome_completo: Stefania De Santis
+                        email: stefania.de.santis@example.com
+                        match_score: 95
+                        stato: ricevuta
+                        data_candidatura: '2026-08-12T08:15:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-081
+                        id_job_position: JP-2026-012
+                        nome_completo: Tommaso Marchetti
+                        email: tommaso.marchetti@example.com
+                        match_score: 87
+                        stato: ricevuta
+                        data_candidatura: '2026-08-15T09:15:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-082
+                        id_job_position: JP-2026-012
+                        nome_completo: Maria Vitali
+                        email: maria.vitali@example.com
+                        match_score: 55
+                        stato: scartata
+                        data_candidatura: '2026-08-13T11:45:00Z'
+                        anni_esperienza: 4
+                      - id_candidatura: CAND-2026-083
+                        id_job_position: JP-2026-013
+                        nome_completo: Elisa Pellegrino
+                        email: elisa.pellegrino@example.com
+                        match_score: 65
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-12T14:15:00Z'
+                        anni_esperienza: 3
+                      - id_candidatura: CAND-2026-084
+                        id_job_position: JP-2026-013
+                        nome_completo: Chiara Barone
+                        email: chiara.barone@example.com
+                        match_score: 72
+                        stato: scartata
+                        data_candidatura: '2026-09-05T16:15:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-085
+                        id_job_position: JP-2026-013
+                        nome_completo: Lucia Ruggiero
+                        email: lucia.ruggiero@example.com
+                        match_score: 76
+                        stato: ricevuta
+                        data_candidatura: '2026-09-12T15:30:00Z'
+                        anni_esperienza: 7
+                      - id_candidatura: CAND-2026-086
+                        id_job_position: JP-2026-013
+                        nome_completo: Luigi Galli
+                        email: luigi.galli@example.com
+                        match_score: 71
+                        stato: ricevuta
+                        data_candidatura: '2026-09-05T08:45:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-087
+                        id_job_position: JP-2026-014
+                        nome_completo: Umberto Grasso
+                        email: umberto.grasso@example.com
+                        match_score: 71
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-08-17T13:30:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-088
+                        id_job_position: JP-2026-014
+                        nome_completo: Manuel Serra
+                        email: manuel.serra@example.com
+                        match_score: 80
+                        stato: ricevuta
+                        data_candidatura: '2026-08-08T14:00:00Z'
+                        anni_esperienza: 11
+                      - id_candidatura: CAND-2026-089
+                        id_job_position: JP-2026-014
+                        nome_completo: Samuele Serra
+                        email: samuele.serra@example.com
+                        match_score: 87
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-04T17:00:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-090
+                        id_job_position: JP-2026-014
+                        nome_completo: Viola Monti
+                        email: viola.monti@example.com
+                        match_score: 88
+                        stato: in_valutazione
+                        data_candidatura: '2026-08-25T18:30:00Z'
+                        anni_esperienza: 9
+                      - id_candidatura: CAND-2026-091
+                        id_job_position: JP-2026-014
+                        nome_completo: Gianluca Corsi
+                        email: gianluca.corsi@example.com
+                        match_score: 59
+                        stato: scartata
+                        data_candidatura: '2026-08-21T16:45:00Z'
+                        anni_esperienza: 4
+                      - id_candidatura: CAND-2026-092
+                        id_job_position: JP-2026-014
+                        nome_completo: Nicolo Bruni
+                        email: nicolo.bruni@example.com
+                        match_score: 93
+                        stato: scartata
+                        data_candidatura: '2026-09-03T11:15:00Z'
+                        anni_esperienza: 2
+                      - id_candidatura: CAND-2026-093
+                        id_job_position: JP-2026-014
+                        nome_completo: Viola Morelli
+                        email: viola.morelli@example.com
+                        match_score: 63
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-05T10:30:00Z'
+                        anni_esperienza: 6
+                      - id_candidatura: CAND-2026-094
+                        id_job_position: JP-2026-015
+                        nome_completo: Gianluca Rizzo
+                        email: gianluca.rizzo@example.com
+                        match_score: 80
+                        stato: in_valutazione
+                        data_candidatura: '2026-09-13T10:15:00Z'
+                        anni_esperienza: 10
+                      - id_candidatura: CAND-2026-095
+                        id_job_position: JP-2026-015
+                        nome_completo: Samuele Cattaneo
+                        email: samuele.cattaneo@example.com
+                        match_score: 63
+                        stato: colloquio_programmato
+                        data_candidatura: '2026-09-10T18:00:00Z'
+                        anni_esperienza: 12
+                      - id_candidatura: CAND-2026-096
+                        id_job_position: JP-2026-015
+                        nome_completo: Federica Zanetti
+                        email: federica.zanetti@example.com
+                        match_score: 74
+                        stato: scartata
+                        data_candidatura: '2026-09-12T12:30:00Z'
+                        anni_esperienza: 4
+                    totale: 96
                 empty:
                   summary: Nessuna candidatura ricevuta
                   value:
-                    id_job_position: "JP-2025-043"
+                    id_job_position: "JP-2026-003"
                     ruolo: "Full Stack Developer"
                     candidature: []
                     totale: 0
@@ -736,7 +1437,7 @@ components:
           type: string
         remote:
           type: string
-          enum: [presenza, ibrido, full_remote]
+          enum: [on_site, ibrido, full_remote]
         urgenza:
           type: string
           enum: [bassa, media, alta]
@@ -929,7 +1630,9 @@ components:
           type: string
         stato:
           type: string
-          enum: [da_valutare, colloquio_programmato, accettata, rifiutata]
+          # Allineato ai dati reali (hr-api/seed/candidatures.json): una nuova
+          # candidatura nasce "ricevuta", poi passa in valutazione/colloquio.
+          enum: [ricevuta, in_valutazione, colloquio_programmato, accettata, scartata]
         match_score:
           type: integer
           description: Punteggio di match 0-100

@@ -1,202 +1,237 @@
-# CLAUDE.md — SkillMatch (AI HR Assistant)
+# CLAUDE.md — Crewline
 
-Guidance for working in this repo. Read this before editing or running anything.
+Working guide for this repo, for a human contributor or an AI agent. Read it
+before editing or running anything.
 
 ## What this is
 
-SkillMatch is a demo "AI HR Assistant". A natural-language chat UI lets HR users
-plan projects, search employees by skills, analyze tender skill gaps, get
-training recommendations, and **take actions** (open job positions, create
-tenders, enroll employees, update availability) with human-in-the-loop
-confirmation. The LLM reaches business data through an **MCP-style tool server**,
-which in turn calls a **stateful HR REST API (`hr-api`)** backed by SQLite.
+Crewline is an agentic HR copilot. A chat UI lets HR users search employees by
+skill, analyze the skill gap of a tender, get training recommendations, and
+**take actions** (open a job position, create a tender, enroll employees, update
+availability, register a candidature). Every write goes through a
+human-in-the-loop confirmation: the model proposes, the server holds the action,
+the user confirms, and only then is it executed and written to the audit log.
+
+It is a portfolio-grade proof of concept on synthetic data, not a product: no
+login, one shared dataset, data seeded from the OpenAPI examples.
 
 ## Architecture
 
 ```
-Browser (:5000)
-   │  fetch /chat/stream (SSE) or /chat (cookies = session)
+Browser (:5000)          vanilla JS, 3 panels: conversations | chat | agent panel
+   │  POST /chat/stream (SSE)  ·  cookie hr_client_id  ·  conversation_id
    ▼
-Flask Agent  (flask-agent/, Python)        ← orchestrator + web UI + LLM client
-   │  GET /list_tools, POST /execute_tool   (HTTP JSON, NOT raw MCP protocol)
+Flask agent (flask-agent/, Python)        one agent loop, LLM client, HITL, audit
+   │  GET /list_tools, POST /execute_tool  (HTTP JSON + X-Agent-Token)
    ▼
-MCP Server   (mcp-server/, Go)             ← tool implementations + session memory
-   │  GET/POST/PUT <hr-api REST endpoints>
+Tool server (mcp-server/, Go, :8083)      15 tools, per-session tool memory
+   │  REST + X-Agent-Token + Idempotency-Key
    ▼
-hr-api       (:8080, Go + SQLite)          ← implements the 4 OpenAPI specs,
-                                             seeded from their examples, durable
+hr-api (hr-api/, Go + SQLite, :8080)      the 4 OpenAPI specs, durable writes
 ```
 
-- **hr-api** (`hr-api/`) is a standalone Go REST service backed by SQLite that
-  implements the 4 OpenAPI contracts in `openapi/`. On first start it seeds an
-  empty DB from the specs' examples (`hr-api/seed/*.json`); thereafter the DB file
-  (`HR_DB_PATH`, on a Docker volume) is the source of truth, so **writes persist**
-  across restarts. It honours real query-param filtering (no client-side
-  workarounds needed). It replaces the former stateless mock.
-- The Flask agent **discovers tools dynamically** from the MCP server at request
-  time (`/list_tools`) and converts them to OpenAI tool schemas. Tools flagged
-  `mutating` (writes) require **human-in-the-loop confirmation** before they run.
-- Responses **stream** to the UI over SSE via `POST /chat/stream` (token-by-token);
-  the non-streaming `POST /chat` is kept for compatibility/tests.
-- The Go MCP server holds **server-side session context** (last queried tenders,
-  last search results, defined projects) keyed by a `session_id`, so the
-  assistant can resolve references like "the third tender" across turns.
-- The LLM client is **OpenAI-compatible** (`openai` SDK), not Anthropic. Two
-  providers are supported via `LLM_PROVIDER`: `openai` (OpenAI/Azure/any
-  compatible endpoint) and `openrouter` (the OpenRouter multi-model gateway).
-- **Model selection** is runtime, via the UI picker. `GET /models` returns the
-  selectable models and `/chat` accepts an optional `model`. Two modes:
-  - *Static* (OpenAI, or when `LLM_MODELS` is pinned): requests restricted to
-    `AVAILABLE_MODELS`.
-  - *Live* (OpenRouter, default): `fetch_live_models()` pulls the full catalog
-    from OpenRouter (cached `MODEL_CATALOG_TTL`s); any catalogued id is allowed.
-  `resolve_model()` enforces this and falls back to `DEFAULT_MODEL` for unknown
-  ids, so a client can't bill a model that isn't on offer.
-- **Model availability semaphore** (OpenRouter only): the picker shows a
-  green/amber/red dot for **free** models so users avoid overloaded ones. The
-  frontend lazily calls `POST /model_health {ids:[...]}` for the free rows it
-  shows; `get_model_health()` combines OpenRouter's per-model `/endpoints` live
-  uptime with an *observed* signal recorded from this app's own `/chat` calls
-  (overload/timeout flips a model red instantly via `_record_observed_health()`),
-  cached `MODEL_HEALTH_TTL`s. Paid models are shown green without probing.
-- **Language** is runtime too, via a UI picker. The browser sends a `lang` field
-  (`it` default, `en`) with `/chat` and `/clear`. It selects which
-  `SYSTEM_PROMPT.<lang>.md` is loaded (so the assistant *replies* in that
-  language) and which `MESSAGES[lang]` server-side error strings are returned.
-  `resolve_lang()` validates it against `SUPPORTED_LANGS`, falling back to
-  `DEFAULT_LANG` (`APP_DEFAULT_LANG`, default `it`). Italian is the default.
-  UI chrome is translated client-side from `flask-agent/static/i18n.js`
-  (`data-i18n*` attributes + `t()`).
+- The tool server is **MCP-style, not MCP**: it speaks plain HTTP JSON
+  (`/list_tools`, `/execute_tool`, `/context`, `/health`), which the Flask agent
+  consumes directly. See `.claude/MCP.md` for what it would take to expose it as
+  a real MCP server.
+- Flask **discovers tools at runtime** from `/list_tools` (cached
+  `TOOLS_CACHE_TTL`s) and converts them to OpenAI tool schemas. Tools flagged
+  `mutating` need confirmation.
+- One agent loop (`_run_turn` in `app.py`) serves both `POST /chat/stream` (SSE)
+  and `POST /chat` (JSON). There is no second code path.
+- hr-api seeds an empty SQLite DB from `hr-api/seed/*.json` (extracted from the
+  specs) on first start; after that the DB file (`HR_DB_PATH`) is the source of
+  truth and writes persist across restarts.
+- The LLM client is **OpenAI-compatible** (`openai` SDK), not Anthropic.
+  `LLM_PROVIDER` selects `openai` (OpenAI/Azure/any compatible endpoint) or
+  `openrouter` (multi-model gateway, live catalog in the model picker).
+- Model and language are runtime choices from the UI. `resolve_model()` refuses
+  ids that are not on offer and falls back to the default; `resolve_lang()`
+  validates against `SUPPORTED_LANGS` (`it` default, `en`) and picks which
+  `SYSTEM_PROMPT.<lang>.md` and which server-side `MESSAGES[lang]` are used. UI
+  chrome is translated client-side in `static/i18n.js`.
+
+Deeper dives: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md),
+[docs/SYSTEM-PROMPT.md](docs/SYSTEM-PROMPT.md),
+[docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md),
+[docs/ROADMAP.md](docs/ROADMAP.md), [docs/adr/](docs/adr/).
 
 ## Ports & services
 
-| Service     | Port  | Start                                  |
-|-------------|-------|----------------------------------------|
-| Flask agent | 5000  | `cd flask-agent && python app.py`      |
-| MCP server  | 8083  | `cd mcp-server && go run . hrserver`   |
-| hr-api      | 8080  | `cd hr-api && go run .`                 |
+| Service     | Port | Start (local)                        |
+|-------------|------|--------------------------------------|
+| Flask agent | 5000 | `cd flask-agent && python app.py`    |
+| Tool server | 8083 | `cd mcp-server && go run . hrserver` |
+| hr-api      | 8080 | `cd hr-api && go run .`              |
 
-One-shot orchestration: `./start-demo.ps1` (starts all three, waits for health,
-opens the browser) and `./stop-demo.ps1`.
+One shot on Windows: `./start-demo.ps1` (reads the two tokens from
+`flask-agent/.env`, exports them to all three processes, waits for health, then
+opens the browser on a keypress — so it is interactive) and `./stop-demo.ps1`.
 
-Cross-platform: `docker compose up --build` from the repo root runs the whole
-stack (hr-api + MCP server + Flask) with only Docker installed; service-to-service
-URLs are injected via compose env. See `docker-compose.yml` and the per-service
-`Dockerfile`s.
+Cross-platform: `docker compose up --build` from the repo root. The compose
+project is named `crewline`, so images and containers are `crewline-*`. It
+requires `flask-agent/.env` to exist (`env_file`), publishes 5000/8083/8080, and
+injects `MCP_SHARED_TOKEN` and `HR_API_TOKEN` into the services that need them.
 
-> Deeper dives live in `docs/`: [STACK-EVALUATION.md](docs/STACK-EVALUATION.md)
-> (per-component verdict, context/cost trade-offs), [ARCHITETTURA-MEMORIE-E-FLUSSO.md](docs/ARCHITETTURA-MEMORIE-E-FLUSSO.md)
-> (the two memories + `/chat` flow), [STRUCTURE.md](docs/STRUCTURE.md) (file layout),
-> [DEVELOPMENT-GUIDE.md](docs/DEVELOPMENT-GUIDE.md) (how to extend it).
+## The shared-secret chain
+
+Two secrets keep the confirmation gate from being bypassed. Both default to
+`crewline-dev-token` in compose and `start-demo.ps1`; change them for anything
+that is not localhost.
+
+| Hop | Header | Env var | Behaviour |
+|-----|--------|---------|-----------|
+| Flask → tool server | `X-Agent-Token` | `MCP_SHARED_TOKEN` | Required on `/execute_tool` and `/context`; wrong or missing → 401 `unauthorized`. The tool server **refuses to start** without it (`ALLOW_INSECURE_TOOL_SERVER=true` forces dev mode). |
+| tool server → hr-api | `X-Agent-Token` | `HR_API_TOKEN` | `writeGuard` in `hr-api/handlers.go`: POST/PUT/PATCH/DELETE need `Content-Type: application/json` (415 otherwise, which blocks cross-site form posts) and, when the var is set, the token (401 otherwise). Reads stay open so smoke checks work. |
+
+Writes also carry `Idempotency-Key` (the pending-action token): Flask sends it as
+`params.idempotency_key`, the tool server strips it from the body and forwards it
+as a header, hr-api replays the stored response instead of writing twice.
+
+## Routes
+
+**Flask** (`flask-agent/app.py`): `POST /chat/stream`, `POST /chat`,
+`POST /chat/confirm`, `GET /conversations/<id>/trace`, `GET /audit`,
+`GET|POST /conversations`, `GET /conversations/<id>/messages`,
+`PATCH|DELETE /conversations/<id>`, `POST /conversations/<id>/compact`,
+`GET /models`, `POST /model_health`, `GET /mcp/status`, `GET /mcp/context`,
+`GET /health`, plus the static frontend. `/clear` and `/test-session` no longer
+exist.
+
+**SSE events** on `/chat/stream`: `meta` (always first) · `delta` · `tool_call` ·
+`tool_result` · `usage` (just before the end) · `heartbeat` · `confirmation`
+(terminal) · `error` (terminal) · `done` (terminal). `status` and `tools` are
+still emitted for legacy clients. `tool_call.args` never contains `session_id`.
+
+**Tool server** (`mcp-server/mcp_hr_server.go`): `GET /health`
+(`{status, tools_count, sessions}`), `GET /list_tools`, `POST /execute_tool`,
+`GET /context?session_id=` (404 for an unknown session, never creates one).
+
+**hr-api** (`hr-api/handlers.go`): `GET /health` and `/api/dipendenti`,
+`/api/gare`, `/api/corsi`, `/api/job-positions` (+ `/candidature`), with real
+query-param filtering.
 
 ## Key files
 
-- `flask-agent/app.py` — Flask routes, the multi-tool LLM loop (`/chat`), the
-  conversation REST routes, and compaction. The tool-call loop is capped by
-  `MAX_TOOL_CALL_ITERATIONS`. Other routes: `/health`, `/models`, `/model_health`,
-  `/mcp/status`, `/mcp/context`, `/conversations*`, and `/clear` (legacy reset,
-  superseded by `POST /conversations`).
-- `flask-agent/chat_store.py` — SQLite persistence for conversations/messages
-  (durable chat history). `init_db()` runs at import; helpers do CRUD + the
-  compaction summary fields. DB path via `CHAT_DB_PATH` (default `data/chat.db`).
-- `flask-agent/mcp_client.py` — HTTP client for the Go server + the
-  `convert_to_openai_tools` schema converter.
-- `flask-agent/SYSTEM_PROMPT.<lang>.md` — the LLM system prompt (ranking rules,
-  response format), one fully-translated file per language (`.it.md`, `.en.md`).
-  `load_system_prompt(lang)` in `app.py` picks one at request time (falls back to
-  `.en.md`, then an inline prompt). Keep both files in sync when editing rules.
-- `flask-agent/static/i18n.js` — client-side UI translation dictionary
-  (`I18N.{it,en}`) + `t()` / `applyTranslations()`. Loaded before `app.js`.
-- `mcp-server/mcp_hr_server.go` — **all** tool logic and HTTP routes
-  (`/health`, `/context`, `/list_tools`, `/execute_tool`). ~1.7k lines.
-- `mcp-server/main.go` — entry point; only subcommand is `hrserver`.
-- `hr-api/` — the stateful HR REST service: `handlers.go` (routes + filters),
-  `store.go` (SQLite document store), `seed.go` (+`seed/*.json`, embedded).
-- `flask-agent/guardrails.py` — prompt-injection detection + tool-output fencing.
-- `openapi/*.yaml` — the 4 API specs (employees, training-catalog,
-  tender-planning, job-positions). They are the **contract** `hr-api` implements
-  and the **seed** source (`hr-api/seed/_extract.py` regenerates `seed/*.json`).
+- `flask-agent/app.py` — routes, the single agent loop, HITL pending actions,
+  trace/audit, compaction, rate limit, budgets.
+- `flask-agent/chat_store.py` — SQLite: `conversations`, `messages`,
+  `turn_events`, `pending_actions`, `audit_log`, plus `normalize_window()`.
+  `init_db()` runs at import; path from `CHAT_DB_PATH`.
+- `flask-agent/mcp_client.py` — HTTP client for the tool server (token, cache,
+  `MCPError`) + `convert_to_openai_tools`.
+- `flask-agent/guardrails.py` — injection detection, per-turn nonce fencing of
+  tool output, system-prompt leak check.
+- `flask-agent/SYSTEM_PROMPT.{it,en}.md` — the system prompt, one file per
+  language. Keep them in sync when editing rules.
+- `flask-agent/static/` — `index.html`, `style.css`, `i18n.js`, and ES modules in
+  `static/js/` (`main`, `chat`, `agentPanel`, `conversations`, `markdown`,
+  `modelPicker`, `api`, `state`, `ui`); `static/vendor/` holds marked +
+  DOMPurify (no build step, no CDN at runtime).
+- `mcp-server/mcp_hr_server.go` — every tool definition, handler and HTTP route.
+- `hr-api/` — `handlers.go` (routes, write guard, idempotency), `store.go`
+  (SQLite document store), `seed.go` + `seed/*.json` (embedded).
+- `openapi/*.yaml` — the 4 specs: the contract hr-api implements and the source
+  of the seed (`python hr-api/seed/_extract.py` regenerates it).
+- `tools/scrub-check.ps1` + `tools/scrub-denylist.txt` — the residue gate.
 
-## Running & developing
+## Environment
 
-```bash
-# Full stack (Windows / PowerShell)
-./start-demo.ps1
-./stop-demo.ps1
+`flask-agent/.env` is required; copy `flask-agent/.env.example`, which documents
+every variable. It holds a real key — never print, copy or commit it.
 
-# Go services — after editing them
-cd hr-api     && go build ./... && go vet ./...
-cd mcp-server && go build ./... && go vet ./...
+Minimum: `LLM_PROVIDER` plus `OPENAI_API_KEY` or `OPENROUTER_API_KEY`, and
+`MCP_SHARED_TOKEN` / `HR_API_TOKEN`.
 
-# Regenerate hr-api seed after editing the OpenAPI examples
-python hr-api/seed/_extract.py
+Worth knowing: `LLM_MODEL`, `LLM_MODELS` (pinning it disables the live catalog),
+`MAX_TOOL_CALL_ITERATIONS` (10), `MAX_TOOL_CALLS_PER_TURN` (8),
+`TURN_TIME_BUDGET_S` (120), `TOOL_RESULT_MAX_CHARS` (12000), `TOOLS_CACHE_TTL`
+(60), `PENDING_ACTION_TTL_S` (600), `RATE_LIMIT_PER_MIN` (30),
+`DISABLE_WRITE_TOOLS` (read-only demo mode), `HEARTBEAT_INTERVAL_S` (15),
+`MAX_HISTORY_MESSAGES` (20), `COMPACT_THRESHOLD` (30), `CHAT_DB_PATH`,
+`APP_DEFAULT_LANG`, `LOG_FORMAT`/`LOG_LEVEL`, `FLASK_HOST`/`FLASK_PORT`.
 
-# Python agent — first-time setup
-cd flask-agent && python -m venv venv && ./venv/Scripts/Activate.ps1 \
-  && pip install -r requirements.txt
-```
-
-`flask-agent/.env` is required (copy `.env.example`). At minimum set
-`OPENAI_API_KEY` (or `OPENROUTER_API_KEY` with `LLM_PROVIDER=openrouter`). See
-that file for `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MODELS`, `OPENROUTER_*`,
-`APP_DEFAULT_LANG`, `FLASK_SECRET_KEY`, `FLASK_HOST/PORT`, `MCP_SERVER_URL`.
-The MCP server reads `HR_API_URL` (default `http://localhost:8080`); `hr-api`
-reads `HR_API_PORT` and `HR_DB_PATH`.
-
-## Conventions & gotchas
-
-- **The Go server is the single source of tool truth.** To add or change a tool,
-  edit its `Tool{...}` definition (param list) AND its handler in
-  `mcp_hr_server.go`. The Flask side needs no change — tools are discovered.
-- **Array-of-objects params:** the schema converter defaults array params to
-  array-of-strings. For structured arrays (e.g. `roles`), set the `Items` JSON
-  schema on the Go `Param` so `convert_to_openai_tools` forwards the real shape.
-- **Write tools need a `Mutating: true` flag.** The MCP server exposes it via
-  `/list_tools`; Flask uses it to require **human-in-the-loop confirmation**
-  (`/chat/confirm`) before the tool runs. Tool output is fenced as untrusted data
-  by `guardrails.wrap_tool_output` before being fed back to the model.
-- **Escape untrusted values in URLs.** hr-api query params use `url.QueryEscape`;
-  path segments built from tool arguments must use `url.PathEscape` (an unescaped
-  id allows path traversal).
-- **Guard type assertions on JSON maps.** Always use the comma-ok form
-  (`v, ok := m[k].(float64)`); a bare assertion panics the request handler when
-  the API returns an unexpected shape.
-- **Chat history is persistent (SQLite), not in the cookie.** The full history
-  lives in `chat_store` and is scoped to a durable `hr_client_id` cookie (there is
-  no login). Each `/chat` carries an optional `conversation_id`; a fresh one is
-  created if absent. **Persistence ≠ context window:** the model still only gets the
-  last `MAX_HISTORY_MESSAGES` (plus a compaction `summary` once `COMPACT_THRESHOLD`
-  is exceeded), so per-turn token cost stays flat regardless of history length.
-- **The `conversation_id` doubles as the MCP `session_id`.** Tool context in the Go
-  server is keyed by it (query with `get_session_context_by_id(...)`); reopening a
-  conversation reuses its (RAM, TTL-evicted) tool context. `MCPClient.session_id`
-  is a single process-wide uuid no tool call uses.
-- **`/compact`** (typed in chat) or `POST /conversations/<id>/compact` folds older
-  turns into a running summary; auto-compaction triggers past `COMPACT_THRESHOLD`.
-- **`response_message.content` can be `None`** when the model ends on a tool call
-  (e.g. hitting the iteration cap). Coerce before `len()`/storing.
-- Italian appears in code/comments/docs (`gara` = tender, `competenza` = skill,
-  `candidature` = applications). Match the surrounding language when editing.
+Tool server: `MCP_PORT`, `HR_API_URL`, `MCP_SHARED_TOKEN`, `HR_API_TOKEN`,
+`MAX_SESSIONS` (500), `SESSION_TTL_MIN` (120), `MAX_SESSION_RESULTS` (50).
+hr-api: `HR_API_PORT`, `HR_DB_PATH`, `HR_API_TOKEN`.
 
 ## Tests
 
-PowerShell-based smoke/behavior tests live in `tests/` (app-level, against
-`:5000`) and in `openapi/tests/` (spec-level, against `hr-api`):
+```powershell
+# Python — offline: fake LLM + fake tool server, no network, .env not read
+flask-agent\venv\Scripts\python.exe -m pytest flask-agent\tests -q
 
-- `tests/test-full-flow.ps1`, `tests/test-context-retention.ps1`,
-  `tests/test-ui-behavior.ps1` — drive the running stack via `/chat`. See
-  `tests/README.md`.
-- `tools/ui-eval/eval.mjs` — Playwright UI check + README screenshot capture.
-- `openapi/tests/*.http` and `openapi/tests/Test-ApiHR.ps1` — exercise the
-  `hr-api` REST endpoints directly (`/api/...`).
+# Go — after editing either module
+cd hr-api;     go build ./...; go vet ./...; go test ./...
+cd mcp-server; go build ./...; go vet ./...; go test ./...
+gofmt -l hr-api mcp-server        # must print nothing
 
-There is no Go/Python unit-test suite; verify changes by running the stack and
-the PowerShell flows. After editing Go, always `go build ./... && go vet ./...`.
+# UI — Playwright against a mock backend, no Flask, no LLM; also regenerates
+# the screenshots in docs/screenshots/
+cd tools\ui-eval; npm ci; npx playwright install chromium; node eval.mjs --mock
+
+# Residue gate — must exit 0
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\scrub-check.ps1
+
+# Live smoke — needs the stack up and a real LLM key; costs credit
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-full-flow.ps1
+```
+
+`.github/workflows/ci.yml` runs the first four (scrub, Go, Python, UI) plus a
+`docker compose build`. The PowerShell flows in `tests/` are manual; see
+`tests/README.md`. Spec-level checks against hr-api live in `openapi/tests/`.
+
+## Conventions & gotchas
+
+- **The Go tool server is the single source of tool truth.** To add or change a
+  tool, edit its `Tool{...}` definition and its handler in `mcp_hr_server.go`,
+  and add it to `dispatch()`. Flask needs no change. Do not rename an existing
+  tool or parameter: the prompts and the UI refer to them.
+- Every parameter needs a `Description`; add `Enum`, `Format`, `Example` where
+  they help the model. For array-of-objects params set `Items` on the `Param`,
+  otherwise the converter defaults to array-of-strings.
+- **Writes need `Mutating: true`.** That flag is what makes Flask hold the call
+  as a pending action instead of running it.
+- **Arguments never come from the client on confirm.** `/chat/confirm` takes
+  `{token, confirmed, lang?, model?}` and executes the arguments stored
+  server-side with the pending action. 404 unknown/expired, 409 already decided,
+  403 another client, 403 `write_tools_disabled` in read-only mode.
+- **Escape untrusted values in URLs.** Query params use `url.QueryEscape`; path
+  segments built from tool arguments must use `url.PathEscape`.
+- **Guard type assertions on JSON maps** with the comma-ok form
+  (`v, ok := m[k].(float64)`); a bare assertion panics the handler when the API
+  returns an unexpected shape.
+- **No personal data in logs.** `redactParams()` in Go and `redact_args()` in
+  `app.py` replace name, surname, email and phone fields; the `AUDIT` line logs
+  field names and ids only. Keep it that way when adding a tool.
+- **Tool output is untrusted.** It is fenced with a per-turn nonce by
+  `guardrails.wrap_tool_output` before going back to the model, and the final
+  answer is checked for system-prompt leaks.
+- **Chat history is persistent (SQLite), not in the cookie**, scoped to the
+  durable `hr_client_id` cookie (there is no login). Persistence is not the
+  context window: the model gets the last `MAX_HISTORY_MESSAGES` plus a
+  compaction summary, so per-turn cost stays flat.
+- **`conversation_id` doubles as the tool-server `session_id`.** Tool context is
+  keyed by it, lives in RAM and is TTL-evicted; business data lives in hr-api.
+- **`normalize_window()` must keep `tool_calls` and `tool` messages paired.**
+  An orphan on either side makes the provider reject the whole request.
+- **`response_message.content` can be `None`** when a turn ends on a tool call.
+  Coerce before `len()` or storing.
+- ES modules must be served as `text/javascript`; `app.py` calls
+  `mimetypes.add_type` because the Windows registry can say otherwise.
+- Italian is the data and domain language (`gara` = tender, `competenza` =
+  skill, `candidature` = applications). Match the surrounding language when
+  editing: docs under `docs/` are English, service READMEs and `tests/README.md`
+  are Italian.
+- **Never write a term from `tools/scrub-denylist.txt`** anywhere in the repo,
+  and do not quote the list itself. The gate runs in CI.
 
 ## Claude Code helpers in this repo
 
-- **Skills** (`.claude/skills/`): `start-demo`, `stop-demo`, `rebuild-mcp`.
-  Invoke with `/start-demo` etc.
-- **MCP config** (`.mcp.json`): project-scoped dev MCP servers. See
-  `.claude/MCP.md` for what's configured and how to expose the HR server itself
-  as a true MCP server.
+- Skills (`.claude/skills/`): `start-demo`, `stop-demo`, `rebuild-mcp`,
+  `run-e2e`. Invoke with `/start-demo` and so on.
+- `.claude/MCP.md` — the project-scoped `.mcp.json` dev servers, and how the Go
+  tool server would be exposed as a real MCP server.
+- `.claude/hooks/go_check.py` — `PostToolUse` hook: after an edit to any `.go`
+  file it runs `go build`/`go vet` in `mcp-server/` and fails the edit on error.

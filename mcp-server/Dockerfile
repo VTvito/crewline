@@ -1,4 +1,4 @@
-# SkillMatch MCP server (Go) — tool implementations + session memory.
+# Crewline tool server (Go, MCP-style HTTP JSON) — tool implementations + session memory.
 # Multi-stage: build a static binary, then ship it on a tiny distroless image.
 FROM golang:1.25 AS build
 

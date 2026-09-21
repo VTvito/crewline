@@ -3,11 +3,10 @@
 ### 1. Crea nuova gara (success)
 POST http://localhost:8080/api/gare
 Content-Type: application/json
-X-Scenario: success
 
 {
-  "tender_name": "Gara Digital Transformation 2025",
-  "data_prevista": "2025-03-15",
+  "tender_name": "Gara Digital Transformation 2026",
+  "data_prevista": "2027-03-15",
   "ambito": "IT Infrastructure",
   "priorita": "alta",
   "requisiti": [
@@ -35,48 +34,41 @@ X-Scenario: success
 
 ### 2. Lista tutte le gare (success)
 GET http://localhost:8080/api/gare
-X-Scenario: success
 
 ###
 
 ### 3. Lista gare filtrate per priorità alta
 GET http://localhost:8080/api/gare?priorita=alta
-X-Scenario: success
 
 ###
 
 ### 4. Lista gare filtrate per stato
 GET http://localhost:8080/api/gare?stato=pianificata
-X-Scenario: success
 
 ###
 
 ### 5. Lista gare vuota
 GET http://localhost:8080/api/gare
-X-Scenario: empty
 
 ###
 
 ### 6. Dettaglio gara specifica (success)
-GET http://localhost:8080/api/gare/TENDER-2025-001
-X-Scenario: success
+GET http://localhost:8080/api/gare/TENDER-2026-001
 
 ###
 
 ### 7. Dettaglio gara non trovata
 GET http://localhost:8080/api/gare/TENDER-9999-999
-X-Scenario: notfound
 
 ###
 
 ### 8. Aggiorna gara esistente
-PUT http://localhost:8080/api/gare/TENDER-2025-001
+PUT http://localhost:8080/api/gare/TENDER-2026-001
 Content-Type: application/json
-X-Scenario: success
 
 {
-  "tender_name": "Gara Digital Transformation 2025 - UPDATED",
-  "data_prevista": "2025-03-20",
+  "tender_name": "Gara Digital Transformation 2026 - UPDATED",
+  "data_prevista": "2027-03-20",
   "ambito": "IT Infrastructure",
   "priorita": "alta",
   "requisiti": [
@@ -99,13 +91,11 @@ X-Scenario: success
 ###
 
 ### 9. Analisi gap competenze (success)
-GET http://localhost:8080/api/gare/TENDER-2025-001/gap
-X-Scenario: success
+GET http://localhost:8080/api/gare/TENDER-2026-001/gap
 
 ###
 
 ### 10. Analisi gap - gara non trovata
 GET http://localhost:8080/api/gare/TENDER-9999-999/gap
-X-Scenario: notfound
 
 ###

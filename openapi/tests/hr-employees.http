@@ -2,44 +2,37 @@
 
 ### 1. Ricerca dipendenti con competenze Java e Azure
 GET http://localhost:8080/api/dipendenti?competenze=Java,Azure
-X-Scenario: success
 
 ###
 
 ### 2. Ricerca dipendenti disponibili
 GET http://localhost:8080/api/dipendenti?disponibile=true
-X-Scenario: success
 
 ###
 
 ### 3. Ricerca dipendenti con esperienza minima
 GET http://localhost:8080/api/dipendenti?anni_esperienza_min=5&livello_competenza=esperto
-X-Scenario: success
 
 ###
 
 ### 4. Ricerca dipendenti - nessun risultato
 GET http://localhost:8080/api/dipendenti?competenze=Rust,Go&anni_esperienza_min=10
-X-Scenario: empty
 
 ###
 
 ### 5. Dettaglio dipendente specifico
 GET http://localhost:8080/api/dipendenti/EMP-12345
-X-Scenario: success
 
 ###
 
 ### 6. Dettaglio dipendente non trovato
 GET http://localhost:8080/api/dipendenti/EMP-99999
-X-Scenario: notfound
 
 ###
 
 ### 7. Crea nuovo dipendente
 POST http://localhost:8080/api/dipendenti
 Content-Type: application/json
-X-Scenario: success
 
 {
   "nome": "Laura",
@@ -72,7 +65,7 @@ X-Scenario: success
   "certificazioni": [],
   "disponibilita": {
     "disponibile": true,
-    "data_disponibilita": "2025-11-01"
+    "data_disponibilita": "2026-11-01"
   }
 }
 
@@ -81,19 +74,18 @@ X-Scenario: success
 ### 8. Aggiorna competenze dipendente
 PUT http://localhost:8080/api/dipendenti/EMP-12345/competenze
 Content-Type: application/json
-X-Scenario: success
 
 {
   "competenze_da_aggiungere": [
     {
       "nome": "Kubernetes",
       "livello": "intermedio",
-      "data_acquisizione": "2025-10-30"
+      "data_acquisizione": "2026-10-30"
     },
     {
       "nome": "Docker",
       "livello": "esperto",
-      "data_acquisizione": "2025-09-15"
+      "data_acquisizione": "2026-09-15"
     }
   ],
   "competenze_da_rimuovere": ["PHP", "jQuery"]
@@ -104,12 +96,11 @@ X-Scenario: success
 ### 9. Aggiorna disponibilità - alloca su gara
 PUT http://localhost:8080/api/dipendenti/EMP-12345/disponibilita
 Content-Type: application/json
-X-Scenario: success
 
 {
   "disponibile": false,
-  "data_disponibilita": "2026-01-15",
-  "motivo": "Allocato su TENDER-2025-001",
+  "data_disponibilita": "2027-01-15",
+  "motivo": "Allocato su TENDER-2026-001",
   "progetto_corrente": "Gara Digital Transformation"
 }
 
@@ -118,11 +109,10 @@ X-Scenario: success
 ### 10. Aggiorna disponibilità - libera dipendente
 PUT http://localhost:8080/api/dipendenti/EMP-12345/disponibilita
 Content-Type: application/json
-X-Scenario: success
 
 {
   "disponibile": true,
-  "data_disponibilita": "2025-11-01",
+  "data_disponibilita": "2026-11-01",
   "motivo": "Progetto completato",
   "progetto_corrente": null
 }

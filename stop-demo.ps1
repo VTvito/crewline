@@ -1,6 +1,6 @@
-# Stop Demo - SkillMatch HR Skills Platform with MCP
+# Stop Demo - Crewline (Agentic HR Copilot): Flask agent, Go tool server, hr-api
 
-Write-Host "🛑 Stopping HR Skills Platform Demo..." -ForegroundColor Red
+Write-Host "🛑 Stopping Crewline demo..." -ForegroundColor Red
 Write-Host "======================================" -ForegroundColor Red
 Write-Host ""
 

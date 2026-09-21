@@ -1,34 +1,57 @@
-# SkillMatch — full stack in one command.
+# Crewline — full stack in one command.
 #
 #   1. cp flask-agent/.env.example flask-agent/.env   # then set your API key
 #   2. docker compose up --build
 #   3. open http://localhost:5000
 #
-# Services talk to each other by name on the default compose network, so no host
-# ports are hard-coded between them. Only Flask (5000) and hr-api (8080) are
+# Services talk to each other by name on the default compose network. Flask
+# (5000), the Go tool server (8083, for curl smoke checks) and hr-api (8080) are
 # published to the host.
+#
+# MCP_SHARED_TOKEN is injected into both Flask and the tool server so that only
+# the agent can call /execute_tool (the human-in-the-loop gate cannot be bypassed
+# from the host). Override it from the host env: MCP_SHARED_TOKEN=... docker compose up
+#
+# Healthchecks: the Go images are distroless (no shell/curl), so only the Flask
+# service declares one (python + urllib). Its `depends_on` chain keeps the plain
+# start-order; each service retries its upstream at request time anyway.
+
+# Project name, so images and containers are crewline-* whatever the folder is
+# called. Override with `docker compose -p <name>` or COMPOSE_PROJECT_NAME.
+name: crewline
 
 services:
-  # Stateful HR REST API (SQLite, seeded from the OpenAPI examples). Replaces the
-  # former stateless mock so writes (create/update) persist on a durable volume.
+  # Stateful HR REST API (SQLite, seeded from the OpenAPI examples). Writes
+  # (create/update) persist on a durable volume and honour Idempotency-Key.
   hr-api:
     build: ./hr-api
     environment:
       - HR_API_PORT=8080
       - HR_DB_PATH=/data/hr.db
+      # Writes require this token (sent by the tool server as X-Agent-Token), so
+      # nothing can mutate HR data by calling :8080 directly and skipping the
+      # human-in-the-loop confirmation gate. Reads stay open for smoke checks.
+      - HR_API_TOKEN=${HR_API_TOKEN:-crewline-dev-token}
     ports:
       - "8080:8080"
     volumes:
       - hr-api-data:/data
     restart: unless-stopped
 
-  # Go MCP server — tool implementations + per-session context. It only calls
+  # Go tool server — tool implementations + per-session context. It only calls
   # hr-api at request time, so plain start-order ordering is enough.
   mcp-server:
     build: ./mcp-server
     environment:
       - HR_API_URL=http://hr-api:8080
       - MCP_PORT=8083
+      - MCP_SHARED_TOKEN=${MCP_SHARED_TOKEN:-crewline-dev-token}
+      - HR_API_TOKEN=${HR_API_TOKEN:-crewline-dev-token}
+      - MAX_SESSIONS=${MAX_SESSIONS:-500}
+      - SESSION_TTL_MIN=${SESSION_TTL_MIN:-120}
+      - MAX_SESSION_RESULTS=${MAX_SESSION_RESULTS:-50}
+    ports:
+      - "8083:8083"
     depends_on:
       - hr-api
     restart: unless-stopped
@@ -43,13 +66,23 @@ services:
       - FLASK_HOST=0.0.0.0
       - FLASK_PORT=5000
       - MCP_SERVER_URL=http://mcp-server:8083
+      - MCP_SHARED_TOKEN=${MCP_SHARED_TOKEN:-crewline-dev-token}
       - CHAT_DB_PATH=/app/data/chat.db
+      - LOG_FORMAT=${LOG_FORMAT:-text}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     ports:
       - "5000:5000"
     volumes:
       - chat-data:/app/data
     depends_on:
       - mcp-server
+    healthcheck:
+      # /health answers 200 only when the tool server is reachable too.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=5).status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
 
 volumes:

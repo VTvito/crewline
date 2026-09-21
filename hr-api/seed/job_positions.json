@@ -1,6 +1,6 @@
 [
   {
-    "id_job_position": "JP-2025-042",
+    "id_job_position": "JP-2026-001",
     "ruolo": "Azure Solutions Architect",
     "stato": "aperta",
     "candidature_ricevute": 5,
@@ -10,10 +10,10 @@
     "remote": "ibrido",
     "ral_min": 50000,
     "ral_max": 65000,
-    "data_pubblicazione": "2025-10-15"
+    "data_pubblicazione": "2026-09-03"
   },
   {
-    "id_job_position": "JP-2025-038",
+    "id_job_position": "JP-2026-002",
     "ruolo": "DevOps Engineer",
     "stato": "aperta",
     "candidature_ricevute": 12,
@@ -23,23 +23,23 @@
     "remote": "ibrido",
     "ral_min": 45000,
     "ral_max": 55000,
-    "data_pubblicazione": "2025-10-08"
+    "data_pubblicazione": "2026-08-27"
   },
   {
-    "id_job_position": "JP-2025-035",
+    "id_job_position": "JP-2026-003",
     "ruolo": "Full Stack Developer",
     "stato": "aperta",
     "candidature_ricevute": 8,
-    "giorni_apertura": 30,
+    "giorni_apertura": 60,
     "urgenza": "media",
     "sede": "Napoli",
     "remote": "full_remote",
     "ral_min": 35000,
     "ral_max": 45000,
-    "data_pubblicazione": "2025-10-01"
+    "data_pubblicazione": "2026-07-20"
   },
   {
-    "id_job_position": "JP-2025-044",
+    "id_job_position": "JP-2026-004",
     "ruolo": "Machine Learning Engineer",
     "stato": "aperta",
     "candidature_ricevute": 3,
@@ -49,10 +49,10 @@
     "remote": "ibrido",
     "ral_min": 48000,
     "ral_max": 60000,
-    "data_pubblicazione": "2025-10-20"
+    "data_pubblicazione": "2026-09-08"
   },
   {
-    "id_job_position": "JP-2025-045",
+    "id_job_position": "JP-2026-005",
     "ruolo": "Data Engineer Senior",
     "stato": "aperta",
     "candidature_ricevute": 7,
@@ -62,23 +62,23 @@
     "remote": "ibrido",
     "ral_min": 45000,
     "ral_max": 58000,
-    "data_pubblicazione": "2025-10-12"
+    "data_pubblicazione": "2026-08-31"
   },
   {
-    "id_job_position": "JP-2025-046",
+    "id_job_position": "JP-2026-006",
     "ruolo": "Network Engineer",
     "stato": "aperta",
     "candidature_ricevute": 4,
-    "giorni_apertura": 25,
+    "giorni_apertura": 55,
     "urgenza": "media",
     "sede": "Torino",
     "remote": "on_site",
     "ral_min": 38000,
     "ral_max": 48000,
-    "data_pubblicazione": "2025-10-05"
+    "data_pubblicazione": "2026-07-25"
   },
   {
-    "id_job_position": "JP-2025-047",
+    "id_job_position": "JP-2026-007",
     "ruolo": "Cloud FinOps Specialist",
     "stato": "aperta",
     "candidature_ricevute": 2,
@@ -88,23 +88,23 @@
     "remote": "full_remote",
     "ral_min": 42000,
     "ral_max": 52000,
-    "data_pubblicazione": "2025-10-22"
+    "data_pubblicazione": "2026-09-10"
   },
   {
-    "id_job_position": "JP-2025-048",
+    "id_job_position": "JP-2026-008",
     "ruolo": "Test Automation Engineer",
     "stato": "aperta",
     "candidature_ricevute": 6,
-    "giorni_apertura": 20,
+    "giorni_apertura": 40,
     "urgenza": "media",
     "sede": "Bologna",
     "remote": "full_remote",
     "ral_min": 35000,
     "ral_max": 45000,
-    "data_pubblicazione": "2025-10-10"
+    "data_pubblicazione": "2026-08-09"
   },
   {
-    "id_job_position": "JP-2025-049",
+    "id_job_position": "JP-2026-009",
     "ruolo": "Platform Engineer",
     "stato": "aperta",
     "candidature_ricevute": 9,
@@ -114,23 +114,23 @@
     "remote": "ibrido",
     "ral_min": 50000,
     "ral_max": 62000,
-    "data_pubblicazione": "2025-10-18"
+    "data_pubblicazione": "2026-09-06"
   },
   {
-    "id_job_position": "JP-2025-050",
+    "id_job_position": "JP-2026-010",
     "ruolo": "Scrum Master Certified",
     "stato": "aperta",
     "candidature_ricevute": 10,
-    "giorni_apertura": 35,
+    "giorni_apertura": 70,
     "urgenza": "media",
     "sede": "Milano",
     "remote": "ibrido",
     "ral_min": 40000,
     "ral_max": 50000,
-    "data_pubblicazione": "2025-09-25"
+    "data_pubblicazione": "2026-07-10"
   },
   {
-    "id_job_position": "JP-2025-051",
+    "id_job_position": "JP-2026-011",
     "ruolo": "Business Intelligence Analyst",
     "stato": "aperta",
     "candidature_ricevute": 5,
@@ -140,23 +140,23 @@
     "remote": "full_remote",
     "ral_min": 32000,
     "ral_max": 42000,
-    "data_pubblicazione": "2025-10-16"
+    "data_pubblicazione": "2026-09-04"
   },
   {
-    "id_job_position": "JP-2025-052",
+    "id_job_position": "JP-2026-012",
     "ruolo": "Java Microservices Developer",
     "stato": "aperta",
     "candidature_ricevute": 11,
-    "giorni_apertura": 28,
+    "giorni_apertura": 58,
     "urgenza": "alta",
     "sede": "Roma",
     "remote": "ibrido",
     "ral_min": 40000,
     "ral_max": 52000,
-    "data_pubblicazione": "2025-10-02"
+    "data_pubblicazione": "2026-07-22"
   },
   {
-    "id_job_position": "JP-2025-053",
+    "id_job_position": "JP-2026-013",
     "ruolo": "Service Quality Manager",
     "stato": "aperta",
     "candidature_ricevute": 4,
@@ -166,23 +166,23 @@
     "remote": "ibrido",
     "ral_min": 45000,
     "ral_max": 55000,
-    "data_pubblicazione": "2025-10-14"
+    "data_pubblicazione": "2026-09-02"
   },
   {
-    "id_job_position": "JP-2025-054",
+    "id_job_position": "JP-2026-014",
     "ruolo": "UX/UI Designer",
     "stato": "aperta",
     "candidature_ricevute": 7,
-    "giorni_apertura": 22,
+    "giorni_apertura": 45,
     "urgenza": "bassa",
     "sede": "Milano",
     "remote": "full_remote",
     "ral_min": 32000,
     "ral_max": 42000,
-    "data_pubblicazione": "2025-10-08"
+    "data_pubblicazione": "2026-08-04"
   },
   {
-    "id_job_position": "JP-2025-055",
+    "id_job_position": "JP-2026-015",
     "ruolo": "Solution Architect",
     "stato": "aperta",
     "candidature_ricevute": 3,
@@ -192,6 +192,6 @@
     "remote": "ibrido",
     "ral_min": 55000,
     "ral_max": 70000,
-    "data_pubblicazione": "2025-10-21"
+    "data_pubblicazione": "2026-09-09"
   }
 ]

@@ -1,21 +1,154 @@
 package main
 
 import (
+	"bytes"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 // API wires the HTTP handlers to the store.
-type API struct{ store *Store }
+type API struct {
+	store *Store
+	// idemMu serialises requests that carry an Idempotency-Key so two
+	// concurrent retries with the same key cannot both perform the write.
+	idemMu sync.Mutex
+	// createMu serialises "compute next id + insert" so two concurrent
+	// creates cannot get the same sequential id.
+	createMu sync.Mutex
+}
 
 func NewAPI(s *Store) *API { return &API{store: s} }
 
-func (a *API) Routes() *http.ServeMux {
+// Routes returns the full handler: the REST mux wrapped by the write guard and
+// the idempotency middleware.
+func (a *API) Routes() http.Handler {
+	return a.writeGuard(a.idempotencyMiddleware(a.mux()))
+}
+
+// ---- write guard ------------------------------------------------------------
+
+// hrAPIToken is the shared secret callers must present as X-Agent-Token. It is
+// read once at startup; when empty the guard only enforces the Content-Type
+// rule, so a plain local run keeps working (the tool server behaves the same).
+var hrAPIToken = os.Getenv("HR_API_TOKEN")
+
+// writeGuard protects mutating requests. Reads stay open (the demo exposes them
+// for smoke checks), but POST/PUT/PATCH/DELETE must:
+//
+//  1. carry a JSON Content-Type — this alone blocks cross-site form posts, which
+//     can only send text/plain, multipart or urlencoded bodies and are not
+//     preflighted;
+//  2. present the shared secret in X-Agent-Token when HR_API_TOKEN is set, so a
+//     write cannot skip the tool server (and therefore the human-in-the-loop
+//     confirmation gate) by calling this service directly.
+func (a *API) writeGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		default:
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		ct := r.Header.Get("Content-Type")
+		if i := strings.IndexByte(ct, ';'); i >= 0 {
+			ct = ct[:i]
+		}
+		if !strings.EqualFold(strings.TrimSpace(ct), "application/json") {
+			writeErr(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+			return
+		}
+
+		if hrAPIToken != "" {
+			got := r.Header.Get("X-Agent-Token")
+			if subtle.ConstantTimeCompare([]byte(got), []byte(hrAPIToken)) != 1 {
+				log.Printf("🔒 rejected %s %s: missing or invalid X-Agent-Token", r.Method, r.URL.Path)
+				writeErr(w, http.StatusUnauthorized, "missing or invalid X-Agent-Token")
+				return
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ---- idempotency ------------------------------------------------------------
+
+// responseRecorder captures status + body so they can be stored for replay
+// while still streaming them to the real client.
+type responseRecorder struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (r *responseRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *responseRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	r.body.Write(b)
+	return r.ResponseWriter.Write(b)
+}
+
+// idempotencyMiddleware honours the Idempotency-Key header on POST/PUT: the
+// first request with a given key is executed and its status+body stored; any
+// later request with the same key replays that response without touching the
+// data. Requests without the header behave exactly as before. Responses with
+// status >= 500 are not stored, so a transient failure can be retried.
+func (a *API) idempotencyMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+		if key == "" || (r.Method != http.MethodPost && r.Method != http.MethodPut) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if len(key) > 200 {
+			writeErr(w, http.StatusBadRequest, "Idempotency-Key too long (max 200 chars)")
+			return
+		}
+
+		a.idemMu.Lock()
+		defer a.idemMu.Unlock()
+
+		if status, body, found, err := a.store.getIdempotent(key); err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		} else if found {
+			log.Printf("🔁 Idempotency-Key %s: replaying stored response (HTTP %d)", key, status)
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Idempotent-Replayed", "true")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+			return
+		}
+
+		rec := &responseRecorder{ResponseWriter: w}
+		next.ServeHTTP(rec, r)
+		if rec.status == 0 {
+			rec.status = http.StatusOK
+		}
+		if rec.status < 500 {
+			if err := a.store.putIdempotent(key, rec.status, rec.body.String()); err != nil {
+				log.Printf("⚠️  could not store idempotency record %s: %v", key, err)
+			}
+		}
+	})
+}
+
+func (a *API) mux() *http.ServeMux {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", a.health)
@@ -93,8 +226,76 @@ func getNum(m map[string]interface{}, key string) float64 {
 	return 0
 }
 
-func genID(prefix string) string {
-	return fmt.Sprintf("%s-%d", prefix, time.Now().UnixNano()/1e6)
+// idScheme describes how new ids of a table are generated: PREFIX-YYYY-NNN
+// (yearly sequence, e.g. TENDER-2026-016, JP-2026-016) or PREFIX-NNNNN
+// (e.g. EMP-12346), matching the formats used by the seed data.
+type idScheme struct {
+	prefix   string
+	withYear bool
+	width    int
+}
+
+var idSchemes = map[string]idScheme{
+	"employees":     {"EMP", false, 5},
+	"tenders":       {"TENDER", true, 3},
+	"job_positions": {"JP", true, 3},
+	"candidatures":  {"CAND", true, 3},
+	"enrollments":   {"ISCR", true, 3},
+}
+
+// nextID returns the next free sequential id for table: the highest numeric
+// suffix already stored under the same base, plus one. Caller holds createMu.
+func (a *API) nextID(table string, now time.Time) (string, error) {
+	sc, ok := idSchemes[table]
+	if !ok {
+		return "", fmt.Errorf("no id scheme for table %s", table)
+	}
+	base := sc.prefix + "-"
+	if sc.withYear {
+		base += strconv.Itoa(now.Year()) + "-"
+	}
+	ids, err := a.store.ids(table)
+	if err != nil {
+		return "", err
+	}
+	max := 0
+	for _, id := range ids {
+		if !strings.HasPrefix(id, base) {
+			continue
+		}
+		if n, err := strconv.Atoi(strings.TrimPrefix(id, base)); err == nil && n > max {
+			max = n
+		}
+	}
+	return fmt.Sprintf("%s%0*d", base, sc.width, max+1), nil
+}
+
+// create inserts a NEW entity: it assigns the next sequential id when the
+// body carries none, and refuses (409) a client-supplied id that already
+// exists, so a POST can never silently overwrite a record.
+// It reports whether the entity was stored.
+func (a *API) create(w http.ResponseWriter, table string, body map[string]interface{}) bool {
+	a.createMu.Lock()
+	defer a.createMu.Unlock()
+
+	idField := entityIDField[table]
+	if id := getStr(body, idField); id != "" {
+		if _, found, err := a.store.get(table, id); err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return false
+		} else if found {
+			writeErr(w, http.StatusConflict, fmt.Sprintf("%s %q already exists", table, id))
+			return false
+		}
+	} else {
+		id, err := a.nextID(table, time.Now())
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return false
+		}
+		body[idField] = id
+	}
+	return a.putAndReturn(w, table, body, http.StatusCreated)
 }
 
 func (a *API) health(w http.ResponseWriter, r *http.Request) {
@@ -209,13 +410,10 @@ func (a *API) createEmployee(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if getStr(body, "id_dipendente") == "" {
-		body["id_dipendente"] = genID("EMP")
-	}
 	if _, ok := body["disponibilita"]; !ok {
 		body["disponibilita"] = map[string]interface{}{"disponibile": true}
 	}
-	a.putAndReturn(w, "employees", body, http.StatusCreated)
+	a.create(w, "employees", body)
 }
 
 func (a *API) updateEmployeeSkills(w http.ResponseWriter, r *http.Request) {
@@ -317,13 +515,19 @@ func (a *API) createTender(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if getStr(body, "tender_id") == "" {
-		body["tender_id"] = genID("TENDER")
-	}
 	if _, ok := body["stato"]; !ok {
 		body["stato"] = "pianificata"
 	}
-	a.putAndReturn(w, "tenders", body, http.StatusCreated)
+	// A new gara starts with no assigned resources: without stato_copertura
+	// it would be invisible to the coverage-based listings and gap analysis.
+	if _, ok := body["stato_copertura"]; !ok {
+		gap := 0
+		if skills, ok := body["required_skills"].([]interface{}); ok {
+			gap = len(skills)
+		}
+		body["stato_copertura"] = map[string]interface{}{"coperto": gap == 0, "gap_totali": gap}
+	}
+	a.create(w, "tenders", body)
 }
 
 func (a *API) updateTender(w http.ResponseWriter, r *http.Request) {
@@ -445,15 +649,14 @@ func (a *API) enrollInCourse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	enrollment := map[string]interface{}{
-		"iscrizione_id": genID("ISCR"),
-		"id_corso":      courseID,
-		"corso":         getStr(course, "nome"),
-		"dipendenti":    body["dipendenti"],
-		"data_inizio":   body["data_inizio"],
-		"stato":         "confermata",
-		"created_at":    time.Now().Format(time.RFC3339),
+		"id_corso":    courseID,
+		"corso":       getStr(course, "nome"),
+		"dipendenti":  body["dipendenti"],
+		"data_inizio": body["data_inizio"],
+		"stato":       "confermata",
+		"created_at":  time.Now().Format(time.RFC3339),
 	}
-	a.putAndReturn(w, "enrollments", enrollment, http.StatusCreated)
+	a.create(w, "enrollments", enrollment)
 }
 
 // ---- job positions ----------------------------------------------------------
@@ -490,9 +693,6 @@ func (a *API) createJobPosition(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if getStr(body, "id_job_position") == "" {
-		body["id_job_position"] = genID("JP")
-	}
 	if _, ok := body["stato"]; !ok {
 		body["stato"] = "aperta"
 	}
@@ -502,7 +702,7 @@ func (a *API) createJobPosition(w http.ResponseWriter, r *http.Request) {
 	if _, ok := body["data_pubblicazione"]; !ok {
 		body["data_pubblicazione"] = time.Now().Format("2006-01-02")
 	}
-	a.putAndReturn(w, "job_positions", body, http.StatusCreated)
+	a.create(w, "job_positions", body)
 }
 
 func (a *API) listCandidatures(w http.ResponseWriter, r *http.Request) {
@@ -523,7 +723,8 @@ func (a *API) listCandidatures(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) createCandidature(w http.ResponseWriter, r *http.Request) {
 	jobID := r.PathValue("id")
-	if _, found, err := a.store.get("job_positions", jobID); err != nil {
+	job, found, err := a.store.get("job_positions", jobID)
+	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	} else if !found {
@@ -535,17 +736,22 @@ func (a *API) createCandidature(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if getStr(body, "id_candidatura") == "" {
-		body["id_candidatura"] = genID("CAND")
-	}
 	body["id_job_position"] = jobID
 	if _, ok := body["stato"]; !ok {
-		body["stato"] = "da_valutare"
+		// Same initial state as the seeded candidature.
+		body["stato"] = "ricevuta"
 	}
 	if _, ok := body["data_candidatura"]; !ok {
 		body["data_candidatura"] = time.Now().Format("2006-01-02")
 	}
-	a.putAndReturn(w, "candidatures", body, http.StatusCreated)
+	if a.create(w, "candidatures", body) {
+		// Keep the position's counter in step with the stored candidature
+		// (best effort: the candidature itself is already persisted).
+		job["candidature_ricevute"] = getNum(job, "candidature_ricevute") + 1
+		if _, err := a.store.put("job_positions", job); err != nil {
+			log.Printf("⚠️  could not update candidature_ricevute for %s: %v", jobID, err)
+		}
+	}
 }
 
 // ---- shared CRUD plumbing ---------------------------------------------------
@@ -576,11 +782,12 @@ func (a *API) mustGet(w http.ResponseWriter, table, id string) (map[string]inter
 	return obj, true
 }
 
-func (a *API) putAndReturn(w http.ResponseWriter, table string, obj map[string]interface{}, status int) {
+func (a *API) putAndReturn(w http.ResponseWriter, table string, obj map[string]interface{}, status int) bool {
 	if _, err := a.store.put(table, obj); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
+		return false
 	}
-	log.Printf("✅ %s upserted: %s", table, obj[entityIDField[table]])
+	log.Printf("✅ %s upserted: %v", table, obj[entityIDField[table]])
 	writeJSON(w, status, obj)
+	return true
 }

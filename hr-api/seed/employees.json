@@ -21,19 +21,19 @@
         "nome": "Java",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Azure",
         "livello": "intermedio",
         "anni_esperienza_specifica": 3,
-        "ultimo_utilizzo": "2025-09"
+        "ultimo_utilizzo": "2026-07"
       },
       {
         "nome": "Spring Boot",
         "livello": "esperto",
         "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -41,13 +41,13 @@
         "nome": "AWS Certified Solutions Architect",
         "ente_certificante": "Amazon",
         "data_conseguimento": "2023-06-15",
-        "data_scadenza": "2026-06-15",
+        "data_scadenza": "2027-06-15",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-01",
+      "data_disponibilita": "2026-10-01",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -86,19 +86,19 @@
         "nome": "Azure",
         "livello": "esperto",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Kubernetes",
         "livello": "esperto",
         "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Terraform",
         "livello": "intermedio",
         "anni_esperienza_specifica": 3,
-        "ultimo_utilizzo": "2025-09"
+        "ultimo_utilizzo": "2026-07"
       }
     ],
     "certificazioni": [
@@ -106,7 +106,7 @@
         "nome": "Azure Solutions Architect Expert",
         "ente_certificante": "Microsoft",
         "data_conseguimento": "2023-03-10",
-        "data_scadenza": "2025-03-10",
+        "data_scadenza": "2027-03-10",
         "valida": true
       },
       {
@@ -119,7 +119,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2025-12-15",
+      "data_disponibilita": "2026-12-01",
       "progetto_corrente": "Migrazione Cloud Infrastruttura"
     },
     "progetti_passati": [
@@ -158,25 +158,31 @@
         "nome": "Docker",
         "livello": "esperto",
         "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Jenkins",
-        "livello": "esperto",
+        "livello": "intermedio",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Python",
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
+      },
+      {
+        "nome": "Kubernetes",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-09"
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-10-31",
+      "data_disponibilita": "2026-10-03",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -215,25 +221,25 @@
         "nome": "Security Assessment",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Penetration Testing",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "SIEM",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Ethical Hacking",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [
@@ -241,20 +247,20 @@
         "nome": "CISSP - Certified Information Systems Security Professional",
         "ente_certificante": "ISC2",
         "data_conseguimento": "2020-05-15",
-        "data_scadenza": "2026-05-15",
+        "data_scadenza": "2027-05-15",
         "valida": true
       },
       {
         "nome": "CEH - Certified Ethical Hacker",
         "ente_certificante": "EC-Council",
         "data_conseguimento": "2019-08-20",
-        "data_scadenza": "2025-08-20",
+        "data_scadenza": "2027-08-20",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-05",
+      "data_disponibilita": "2026-10-05",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -293,19 +299,19 @@
         "nome": "Program Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Agile",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Stakeholder Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -319,7 +325,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-10",
+      "data_disponibilita": "2026-10-07",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -358,19 +364,19 @@
         "nome": "SCRUM",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Agile Coaching",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Jira",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -378,7 +384,7 @@
         "nome": "CSM - Certified Scrum Master",
         "ente_certificante": "Scrum Alliance",
         "data_conseguimento": "2020-05-10",
-        "data_scadenza": "2026-05-10",
+        "data_scadenza": "2027-05-10",
         "valida": true
       },
       {
@@ -391,7 +397,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2025-12-20",
+      "data_disponibilita": "2026-12-05",
       "progetto_corrente": "Agile Transformation"
     },
     "progetti_passati": [
@@ -430,31 +436,31 @@
         "nome": "Python",
         "livello": "esperto",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Machine Learning",
         "livello": "intermedio",
         "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "SQL",
-        "livello": "esperto",
+        "livello": "intermedio",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "TensorFlow",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 3,
-        "ultimo_utilizzo": "2025-09"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
       }
     ],
     "certificazioni": [],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-01",
+      "data_disponibilita": "2026-10-09",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -493,19 +499,19 @@
         "nome": "ITIL",
         "livello": "esperto",
         "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Service Management",
         "livello": "intermedio",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Change Management",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [
@@ -519,7 +525,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-15",
+      "data_disponibilita": "2026-10-11",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -558,31 +564,31 @@
         "nome": "SQL",
         "livello": "intermedio",
         "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "PostgreSQL",
         "livello": "intermedio",
         "anni_esperienza_specifica": 3,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "MySQL",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-03"
       },
       {
         "nome": "Database Optimization",
         "livello": "junior",
         "anni_esperienza_specifica": 2,
-        "ultimo_utilizzo": "2025-09"
+        "ultimo_utilizzo": "2026-03"
       }
     ],
     "certificazioni": [],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-10-28",
+      "data_disponibilita": "2026-10-13",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -621,19 +627,19 @@
         "nome": "Project Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 13,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Leadership",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Budget Management",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -647,7 +653,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-02-01",
+      "data_disponibilita": "2026-12-09",
       "progetto_corrente": "Enterprise Modernization"
     },
     "progetti_passati": [
@@ -665,7 +671,7 @@
     ]
   },
   {
-    "id_dipendente": "EMP-12345",
+    "id_dipendente": "EMP-12348",
     "nome": "Valentina",
     "cognome": "Barbieri",
     "email": "valentina.barbieri@example.com",
@@ -686,25 +692,25 @@
         "nome": "SQL",
         "livello": "esperto",
         "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Power BI",
-        "livello": "esperto",
+        "livello": "intermedio",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
       },
       {
         "nome": "Excel Advanced",
         "livello": "esperto",
         "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -712,13 +718,13 @@
         "nome": "Microsoft Certified: Data Analyst Associate",
         "ente_certificante": "Microsoft",
         "data_conseguimento": "2022-09-10",
-        "data_scadenza": "2025-09-10",
+        "data_scadenza": "2027-09-10",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-20",
+      "data_disponibilita": "2026-10-15",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -736,7 +742,7 @@
     ]
   },
   {
-    "id_dipendente": "EMP-23456",
+    "id_dipendente": "EMP-23459",
     "nome": "Giulia",
     "cognome": "Caruso",
     "email": "giulia.caruso@example.com",
@@ -757,25 +763,25 @@
         "nome": "Linux",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "VMware",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Networking",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Infrastructure Automation",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 4,
-        "ultimo_utilizzo": "2025-09"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [
@@ -783,13 +789,13 @@
         "nome": "VMware Certified Professional",
         "ente_certificante": "VMware",
         "data_conseguimento": "2021-11-15",
-        "data_scadenza": "2026-11-15",
+        "data_scadenza": "2027-11-15",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-12",
+      "data_disponibilita": "2026-10-17",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -807,7 +813,7 @@
     ]
   },
   {
-    "id_dipendente": "EMP-34567",
+    "id_dipendente": "EMP-34570",
     "nome": "Giorgio",
     "cognome": "Parisi",
     "email": "giorgio.parisi@example.com",
@@ -828,25 +834,25 @@
         "nome": "Product Strategy",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Market Analysis",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Roadmap Planning",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "User Experience",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-09"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-03"
       }
     ],
     "certificazioni": [
@@ -860,7 +866,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-01-15",
+      "data_disponibilita": "2026-12-13",
       "progetto_corrente": "Digital Banking Product"
     },
     "progetti_passati": [
@@ -878,7 +884,7 @@
     ]
   },
   {
-    "id_dipendente": "EMP-45678",
+    "id_dipendente": "EMP-45681",
     "nome": "Emanuele",
     "cognome": "Bianco",
     "email": "emanuele.bianco@example.com",
@@ -899,31 +905,31 @@
         "nome": "React",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Node.js",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "TypeScript",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "MongoDB",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-04"
       }
     ],
     "certificazioni": [],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-05",
+      "data_disponibilita": "2026-10-19",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -962,19 +968,19 @@
         "nome": "Service Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "ITIL",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Team Leadership",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -988,7 +994,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-03-01",
+      "data_disponibilita": "2026-12-17",
       "progetto_corrente": "IT Service Optimization"
     },
     "progetti_passati": [
@@ -1027,31 +1033,31 @@
         "nome": "Vue.js",
         "livello": "intermedio",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Django",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       },
       {
         "nome": "PostgreSQL",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-08",
+      "data_disponibilita": "2026-10-21",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1090,25 +1096,25 @@
         "nome": "Azure",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "AWS",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Cloud Architecture",
         "livello": "esperto",
         "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Terraform",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -1116,7 +1122,7 @@
         "nome": "Azure Solutions Architect Expert",
         "ente_certificante": "Microsoft",
         "data_conseguimento": "2020-11-20",
-        "data_scadenza": "2026-11-20",
+        "data_scadenza": "2027-11-20",
         "valida": true
       },
       {
@@ -1129,7 +1135,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-01-20",
+      "data_disponibilita": "2026-12-21",
       "progetto_corrente": "Multi-Cloud Strategy"
     },
     "progetti_passati": [
@@ -1168,25 +1174,31 @@
         "nome": "Ansible",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "CI/CD",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-10"
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "GitLab CI",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-04"
+      },
+      {
+        "nome": "Kubernetes",
+        "livello": "junior",
+        "anni_esperienza_specifica": 1,
+        "ultimo_utilizzo": "2026-05"
       }
     ],
     "certificazioni": [
@@ -1194,13 +1206,13 @@
         "nome": "Red Hat Certified Engineer",
         "ente_certificante": "Red Hat",
         "data_conseguimento": "2019-07-22",
-        "data_scadenza": "2026-07-22",
+        "data_scadenza": "2027-07-22",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-18",
+      "data_disponibilita": "2026-10-23",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1239,19 +1251,19 @@
         "nome": "Service Operations",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "ITIL",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Process Improvement",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
       }
     ],
     "certificazioni": [
@@ -1265,7 +1277,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-25",
+      "data_disponibilita": "2026-10-25",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1304,25 +1316,25 @@
         "nome": "Service Desk",
         "livello": "intermedio",
         "anni_esperienza_specifica": 3,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Ticket Management",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 3,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       },
       {
         "nome": "Customer Support",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 3,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-01",
+      "data_disponibilita": "2026-10-27",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1361,19 +1373,19 @@
         "nome": "Process Optimization",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Lean Six Sigma",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Business Analysis",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -1387,7 +1399,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-02-15",
+      "data_disponibilita": "2026-12-25",
       "progetto_corrente": "Process Transformation"
     },
     "progetti_passati": [
@@ -1426,19 +1438,19 @@
         "nome": "Product Strategy",
         "livello": "esperto",
         "anni_esperienza_specifica": 14,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Business Development",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 15,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "P&L Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -1452,7 +1464,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-04-01",
+      "data_disponibilita": "2026-12-29",
       "progetto_corrente": "Strategic Product Portfolio"
     },
     "progetti_passati": [
@@ -1491,19 +1503,19 @@
         "nome": "Solution Architecture",
         "livello": "esperto",
         "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Enterprise Architecture",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Cloud Solutions",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -1517,7 +1529,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-01-10",
+      "data_disponibilita": "2027-01-02",
       "progetto_corrente": "Enterprise Architecture Program"
     },
     "progetti_passati": [
@@ -1556,19 +1568,19 @@
         "nome": "Solution Design",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Azure",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Microservices",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [
@@ -1582,7 +1594,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-22",
+      "data_disponibilita": "2026-10-29",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1621,25 +1633,25 @@
         "nome": "Machine Learning",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Deep Learning",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "TensorFlow",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -1647,13 +1659,13 @@
         "nome": "TensorFlow Developer Certificate",
         "ente_certificante": "Google",
         "data_conseguimento": "2021-08-15",
-        "data_scadenza": "2026-08-15",
+        "data_scadenza": "2027-08-15",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-15",
+      "data_disponibilita": "2026-10-31",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1691,32 +1703,32 @@
       {
         "nome": "Java",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Spring Boot",
         "livello": "intermedio",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "PostgreSQL",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-04"
       },
       {
         "nome": "REST API",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-03",
+      "data_disponibilita": "2026-11-02",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1755,25 +1767,25 @@
         "nome": "SRE Practices",
         "livello": "intermedio",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Kubernetes",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Monitoring",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
       },
       {
         "nome": "Prometheus",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
       }
     ],
     "certificazioni": [
@@ -1781,13 +1793,13 @@
         "nome": "CKA - Certified Kubernetes Administrator",
         "ente_certificante": "CNCF",
         "data_conseguimento": "2023-03-10",
-        "data_scadenza": "2026-03-10",
+        "data_scadenza": "2027-03-10",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-12",
+      "data_disponibilita": "2026-11-04",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1826,25 +1838,25 @@
         "nome": "Data Engineering",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Apache Spark",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Databricks",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [
@@ -1852,13 +1864,13 @@
         "nome": "Databricks Certified Data Engineer Professional",
         "ente_certificante": "Databricks",
         "data_conseguimento": "2022-09-05",
-        "data_scadenza": "2026-09-05",
+        "data_scadenza": "2027-09-05",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2025-12-15",
+      "data_disponibilita": "2027-01-06",
       "progetto_corrente": "Data Lake Modernization"
     },
     "progetti_passati": [
@@ -1897,25 +1909,25 @@
         "nome": "Network Design",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Cisco",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "SD-WAN",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Network Security",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -1923,13 +1935,13 @@
         "nome": "CCNP Enterprise",
         "ente_certificante": "Cisco",
         "data_conseguimento": "2021-11-18",
-        "data_scadenza": "2026-11-18",
+        "data_scadenza": "2027-11-18",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-08",
+      "data_disponibilita": "2026-11-06",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -1967,20 +1979,20 @@
       {
         "nome": "Solution Design",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Business Analysis",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Requirements Engineering",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-04"
       }
     ],
     "certificazioni": [
@@ -1994,7 +2006,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-01",
+      "data_disponibilita": "2026-11-08",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2033,25 +2045,25 @@
         "nome": "Business Intelligence",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Data Strategy",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Analytics",
         "livello": "esperto",
         "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "SQL",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2065,7 +2077,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-18",
+      "data_disponibilita": "2026-11-10",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2102,27 +2114,33 @@
     "competenze": [
       {
         "nome": "Platform Engineering",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Product Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Cloud Platforms",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       },
       {
         "nome": "Agile",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
+      },
+      {
+        "nome": "Kubernetes",
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 3,
+        "ultimo_utilizzo": "2026-09"
       }
     ],
     "certificazioni": [
@@ -2136,7 +2154,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-01-05",
+      "data_disponibilita": "2027-01-10",
       "progetto_corrente": "DevOps Platform Initiative"
     },
     "progetti_passati": [
@@ -2175,25 +2193,25 @@
         "nome": "FinOps",
         "livello": "esperto",
         "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Cloud Cost Optimization",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Azure",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-03"
       },
       {
         "nome": "Financial Reporting",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2201,13 +2219,13 @@
         "nome": "FinOps Certified Practitioner",
         "ente_certificante": "FinOps Foundation",
         "data_conseguimento": "2022-08-15",
-        "data_scadenza": "2026-08-15",
+        "data_scadenza": "2027-08-15",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-20",
+      "data_disponibilita": "2026-11-12",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2246,25 +2264,25 @@
         "nome": "Java",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Spring Framework",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Microservices",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "Docker",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-04"
       }
     ],
     "certificazioni": [
@@ -2278,7 +2296,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-06",
+      "data_disponibilita": "2026-11-14",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2317,25 +2335,25 @@
         "nome": "Data Engineering",
         "livello": "esperto",
         "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Apache Kafka",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
         "livello": "esperto",
         "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Data Architecture",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2343,13 +2361,13 @@
         "nome": "Confluent Certified Developer for Apache Kafka",
         "ente_certificante": "Confluent",
         "data_conseguimento": "2021-10-08",
-        "data_scadenza": "2026-10-08",
+        "data_scadenza": "2027-10-08",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2025-12-20",
+      "data_disponibilita": "2027-01-14",
       "progetto_corrente": "Real-time Data Streaming Platform"
     },
     "progetti_passati": [
@@ -2387,20 +2405,20 @@
       {
         "nome": "Scrum",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Agile Coaching",
-        "livello": "intermedio",
-        "anni_esperienza_specifica": 5,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       },
       {
         "nome": "Team Facilitation",
         "livello": "intermedio",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-10"
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2408,13 +2426,13 @@
         "nome": "Certified Scrum Master (CSM)",
         "ente_certificante": "Scrum Alliance",
         "data_conseguimento": "2020-09-15",
-        "data_scadenza": "2026-09-15",
+        "data_scadenza": "2027-09-15",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-10",
+      "data_disponibilita": "2026-11-16",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2453,25 +2471,25 @@
         "nome": "Test Automation",
         "livello": "esperto",
         "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Selenium",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Quality Assurance",
         "livello": "esperto",
         "anni_esperienza_specifica": 13,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Test Strategy",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2485,7 +2503,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-02-01",
+      "data_disponibilita": "2027-01-18",
       "progetto_corrente": "Quality Engineering Initiative"
     },
     "progetti_passati": [
@@ -2524,25 +2542,25 @@
         "nome": "React",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Node.js",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "TypeScript",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "MongoDB",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2550,13 +2568,13 @@
         "nome": "AWS Certified Developer - Associate",
         "ente_certificante": "Amazon",
         "data_conseguimento": "2022-07-18",
-        "data_scadenza": "2025-07-18",
+        "data_scadenza": "2027-07-18",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-05",
+      "data_disponibilita": "2026-11-18",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2595,25 +2613,25 @@
         "nome": "Data Analysis",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
       },
       {
         "nome": "SQL",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Power BI",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2621,13 +2639,13 @@
         "nome": "Microsoft Certified: Data Analyst Associate",
         "ente_certificante": "Microsoft",
         "data_conseguimento": "2021-11-10",
-        "data_scadenza": "2026-11-10",
+        "data_scadenza": "2027-11-10",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-14",
+      "data_disponibilita": "2026-11-20",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2666,25 +2684,25 @@
         "nome": "Quality Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "ITIL",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Service Improvement",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       },
       {
         "nome": "KPI Management",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 8,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-06"
       }
     ],
     "certificazioni": [
@@ -2698,7 +2716,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-22",
+      "data_disponibilita": "2026-11-22",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2737,25 +2755,25 @@
         "nome": "UX Design",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "UI Design",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Figma",
         "livello": "esperto",
         "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "User Research",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-03"
       }
     ],
     "certificazioni": [
@@ -2769,7 +2787,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-09",
+      "data_disponibilita": "2026-11-24",
       "progetto_corrente": null
     },
     "progetti_passati": [
@@ -2808,25 +2826,25 @@
         "nome": "Machine Learning",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Python",
         "livello": "esperto",
         "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Statistics",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "R",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-04"
       }
     ],
     "certificazioni": [
@@ -2834,13 +2852,13 @@
         "nome": "Google Cloud Professional ML Engineer",
         "ente_certificante": "Google",
         "data_conseguimento": "2022-06-12",
-        "data_scadenza": "2026-06-12",
+        "data_scadenza": "2027-06-12",
         "valida": true
       }
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2025-12-10",
+      "data_disponibilita": "2027-01-22",
       "progetto_corrente": "Advanced Analytics Platform"
     },
     "progetti_passati": [
@@ -2885,25 +2903,25 @@
         "nome": "Platform Strategy",
         "livello": "esperto",
         "anni_esperienza_specifica": 10,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Product Management",
         "livello": "esperto",
         "anni_esperienza_specifica": 12,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Team Leadership",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 11,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "Cloud Platforms",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "junior",
+        "anni_esperienza_specifica": 2,
+        "ultimo_utilizzo": "2026-05"
       }
     ],
     "certificazioni": [
@@ -2917,7 +2935,7 @@
     ],
     "disponibilita": {
       "disponibile": false,
-      "data_disponibilita": "2026-03-01",
+      "data_disponibilita": "2027-01-26",
       "progetto_corrente": "Enterprise Platform Transformation"
     },
     "progetti_passati": [
@@ -2956,25 +2974,25 @@
         "nome": "React",
         "livello": "esperto",
         "anni_esperienza_specifica": 7,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "TypeScript",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 6,
-        "ultimo_utilizzo": "2025-11"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "CSS",
         "livello": "esperto",
         "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-11"
+        "ultimo_utilizzo": "2026-09"
       },
       {
         "nome": "JavaScript",
-        "livello": "esperto",
-        "anni_esperienza_specifica": 9,
-        "ultimo_utilizzo": "2025-10"
+        "livello": "intermedio",
+        "anni_esperienza_specifica": 5,
+        "ultimo_utilizzo": "2026-08"
       }
     ],
     "certificazioni": [
@@ -2988,7 +3006,7 @@
     ],
     "disponibilita": {
       "disponibile": true,
-      "data_disponibilita": "2025-11-16",
+      "data_disponibilita": "2026-11-26",
       "progetto_corrente": null
     },
     "progetti_passati": [

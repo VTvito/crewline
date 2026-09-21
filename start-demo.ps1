@@ -1,20 +1,13 @@
-# Start Demo - SkillMatch HR Skills Platform with MCP
+# Start Demo - Crewline (Agentic HR Copilot): hr-api + Go tool server + Flask agent
+# Runs the three services as local processes (no Docker needed; for Docker use
+# `docker compose up --build` from the repo root).
 
-Write-Host "🚀 Starting HR Skills Platform Demo..." -ForegroundColor Cyan
+Write-Host "🚀 Starting Crewline demo..." -ForegroundColor Cyan
 Write-Host "=====================================" -ForegroundColor Cyan
 Write-Host ""
 
 # Check prerequisites
 Write-Host "📋 Checking prerequisites..." -ForegroundColor Yellow
-
-# Check Docker
-try {
-    docker --version | Out-Null
-    Write-Host "✅ Docker installed" -ForegroundColor Green
-} catch {
-    Write-Host "❌ Docker not found. Please install Docker Desktop." -ForegroundColor Red
-    exit 1
-}
 
 # Check Python
 try {
@@ -36,12 +29,37 @@ try {
     Write-Host "   Tip: Install uv for 10x faster setup: https://docs.astral.sh/uv/" -ForegroundColor Gray
 }
 
-# Check Go
-try {
-    go version | Out-Null
-    Write-Host "✅ Go installed" -ForegroundColor Green
-} catch {
-    Write-Host "❌ Go not found. Please install Go 1.20+." -ForegroundColor Red
+# Shared secrets. The tool server refuses to start without MCP_SHARED_TOKEN (an
+# unauthenticated :8083 would let anything run a write tool without the
+# confirmation gate), and hr-api rejects writes that do not carry HR_API_TOKEN.
+# Values are taken from flask-agent/.env when present so the Flask agent, the
+# tool server and hr-api always agree; otherwise the compose default is used.
+function Get-EnvValue([string]$File, [string]$Key, [string]$Fallback) {
+    if (Test-Path $File) {
+        $line = Select-String -Path $File -Pattern "^\s*$Key\s*=\s*(.+)$" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($line) { return $line.Matches[0].Groups[1].Value.Trim().Trim('"').Trim("'") }
+    }
+    return $Fallback
+}
+$envFile = Join-Path $PWD 'flask-agent\.env'
+$mcpToken = Get-EnvValue $envFile 'MCP_SHARED_TOKEN' 'crewline-dev-token'
+$hrToken  = Get-EnvValue $envFile 'HR_API_TOKEN' 'crewline-dev-token'
+$env:MCP_SHARED_TOKEN = $mcpToken
+$env:HR_API_TOKEN = $hrToken
+$tokenPrelude = "`$env:MCP_SHARED_TOKEN='$mcpToken'; `$env:HR_API_TOKEN='$hrToken'; "
+Write-Host "🔒 Shared tokens set for all three services" -ForegroundColor Green
+
+# Check Go (on PATH, or in the default Windows install folder)
+$goCmd = Get-Command go -ErrorAction SilentlyContinue
+if (-not $goCmd -and (Test-Path "C:\Program Files\Go\bin\go.exe")) {
+    $env:Path = "C:\Program Files\Go\bin;$env:Path"
+    $goCmd = Get-Command go -ErrorAction SilentlyContinue
+}
+if ($goCmd) {
+    $goVersion = (& go version) -replace '^go version ', ''
+    Write-Host "✅ Go installed ($goVersion)" -ForegroundColor Green
+} else {
+    Write-Host "❌ Go not found. Please install Go 1.25+ (https://go.dev/dl/)." -ForegroundColor Red
     exit 1
 }
 
@@ -56,7 +74,7 @@ try {
     Write-Host "   ⚠️  hr-api already running" -ForegroundColor Yellow
 } catch {
     Write-Host "   Starting hr-api in background..." -ForegroundColor Gray
-    $hrProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\hr-api'; go run ." -PassThru -WindowStyle Normal
+    $hrProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\hr-api'; go run ." -PassThru -WindowStyle Normal
     Start-Sleep -Seconds 3
 
     $maxAttempts = 12
@@ -95,9 +113,7 @@ try {
     Write-Host "   Starting MCP Server in background..." -ForegroundColor Gray
     
     # Start in new PowerShell window
-        Write-Host "🚀 Starting MCP Server (Go)..." -ForegroundColor Cyan
-    
-    $mcpProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\mcp-server'; go run . hrserver" -PassThru -WindowStyle Normal
+    $mcpProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\mcp-server'; go run . hrserver" -PassThru -WindowStyle Normal
     
     if (-not $mcpProcess) {
         Write-Host "   ❌ Failed to start MCP Server process" -ForegroundColor Red
@@ -211,7 +227,7 @@ try {
     }
     
     # Start in new PowerShell window with correct venv path
-    $flaskProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\flask-agent'; $activateScript; python app.py" -PassThru -WindowStyle Normal
+    $flaskProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\flask-agent'; $activateScript; python app.py" -PassThru -WindowStyle Normal
     
     if (-not $flaskProcess) {
         Write-Host "   ❌ Failed to start Flask process" -ForegroundColor Red
@@ -232,14 +248,14 @@ Write-Host "   🗄️  hr-api:      http://localhost:8080" -ForegroundColor Whi
 Write-Host "   🔧 MCP Server:  http://localhost:8083" -ForegroundColor White
 Write-Host "   🌐 Flask Agent: http://localhost:5000" -ForegroundColor White
 Write-Host ""
-Write-Host "🎬 Demo is ready!" -ForegroundColor Green
+Write-Host "🎬 Crewline demo is ready!" -ForegroundColor Green
 Write-Host "   Open your browser: http://localhost:5000" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "💡 Demo Scenarios:" -ForegroundColor Cyan
 Write-Host "   1. 'Plan Project Apollo: Senior Developer with AWS and Kubernetes'" -ForegroundColor Gray
 Write-Host "   2. 'Find available employees with Azure skills'" -ForegroundColor Gray
-Write-Host "   3. 'Analyze tender TENDER-2025-001 and suggest courses'" -ForegroundColor Gray
-Write-Host "   4. 'Which courses do you recommend for Terraform?'" -ForegroundColor Gray
+Write-Host "   3. 'Analyze tender TENDER-2026-001 and suggest courses'" -ForegroundColor Gray
+Write-Host "   4. 'Which courses do you recommend for Kubernetes?'" -ForegroundColor Gray
 Write-Host ""
 Write-Host "🛑 To stop all services, run: .\stop-demo.ps1" -ForegroundColor Yellow
 Write-Host ""

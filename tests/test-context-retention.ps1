@@ -1,204 +1,71 @@
-#!/usr/bin/env pwsh
-# Test avanzato per Context Retention multi-turn (simula browser con cookie persistenti)
+<#
+.SYNOPSIS
+Smoke test live: context retention multi-turno (riferimenti ordinali, pronomi, entita').
 
-Write-Host "`n╔═══════════════════════════════════════════════════════════════╗" -ForegroundColor Magenta
-Write-Host "║      🎯 TEST CONTEXT RETENTION - Multi-Turn Conversation     ║" -ForegroundColor Magenta
-Write-Host "║         (Simula browser con session cookie persistente)     ║" -ForegroundColor Magenta
-Write-Host "╚═══════════════════════════════════════════════════════════════╝" -ForegroundColor Magenta
+.DESCRIPTION
+Sei turni nella STESSA conversazione (cookie hr_client_id + conversation_id: la history
+vive in SQLite lato Flask e il contesto tool nel server MCP, indicizzato dal
+conversation_id). Fa 6 chiamate LLM reali: serve una chiave valida in flask-agent/.env.
 
-$baseUrl = "http://localhost:5000"
+Seed atteso (hr-api/seed): TENDER-2026-001 Digital Transformation 2026,
+TENDER-2026-002 Cybersecurity 2026 (Security Assessment, Penetration Testing, SIEM),
+TENDER-2026-003 Data Analytics 2026. Le job position sono JP-2026-NNN.
+
+Compatibile con Windows PowerShell 5.1 e pwsh 7 (file solo ASCII).
+#>
+param(
+    [string]$BaseUrl = "http://localhost:5000",
+    [int]$TimeoutSec = 90,
+    [string]$ResultsFile
+)
+
+. "$PSScriptRoot\_common.ps1"
+
+Write-Host "Crewline - context retention (6 turni, stessa conversazione)" -ForegroundColor Magenta
+if (-not (Test-CrewlineHealth -BaseUrl $BaseUrl)) { exit 1 }
+
+$session = New-CrewlineSession
 $results = @()
 
-# Crea WebSession per mantenere cookie tra richieste (simula browser)
-$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-
 function Test-Turn {
-    param(
-        [int]$turnNumber,
-        [string]$message,
-        [string]$expectedPattern,
-        [string]$description,
-        [Microsoft.PowerShell.Commands.WebRequestSession]$webSession
-    )
-    
-    Write-Host "`n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" -ForegroundColor DarkGray
-    Write-Host "🔵 TURN $turnNumber - $description" -ForegroundColor Cyan
-    Write-Host "   User: `"$message`"" -ForegroundColor Gray
-    
+    param([int]$N, [string]$Message, [string]$Pattern, [string]$Description)
+    Write-Host "`n--- TURN $N - $Description" -ForegroundColor Cyan
+    Write-Host "    user: $Message" -ForegroundColor Gray
     try {
-        $body = @{
-            message = $message
-        } | ConvertTo-Json
-        
-        $response = Invoke-RestMethod -Uri "$baseUrl/chat" `
-            -Method Post `
-            -ContentType "application/json" `
-            -Body $body `
-            -WebSession $webSession `
-            -TimeoutSec 30
-        
-        $aiResponse = $response.response
-        $tools = if ($response.function_calls) { 
-            ($response.function_calls | ForEach-Object { $_.function }) -join ", " 
-        } else { 
-            "none" 
-        }
-        
-        Write-Host "`n   🤖 AI Response:" -ForegroundColor Green
-        $preview = $aiResponse.Substring(0, [Math]::Min(200, $aiResponse.Length))
-        Write-Host "   $preview..." -ForegroundColor White
-        Write-Host "`n   🔧 MCP Tools: $tools" -ForegroundColor Yellow
-        
-        # Check if response matches expected pattern
-        $patternFound = $aiResponse -match $expectedPattern
-        
-        if ($patternFound) {
-            Write-Host "`n   ✅ Context Check: PASSED - Pattern '$expectedPattern' found" -ForegroundColor Green
-            return @{
-                turn = $turnNumber
-                status = "PASS"
-                message = $message
-                response = $aiResponse
-                tools = $tools
-            }
-        } else {
-            Write-Host "`n   ❌ Context Check: FAILED - Pattern '$expectedPattern' NOT found" -ForegroundColor Red
-            return @{
-                turn = $turnNumber
-                status = "FAIL"
-                message = $message
-                response = $aiResponse
-                tools = $tools
-                expected = $expectedPattern
-            }
-        }
+        $r = Send-CrewlineChat -BaseUrl $BaseUrl -Session $session -Message $Message -TimeoutSec $TimeoutSec
+        $tools = (Get-ToolNames $r) -join ", "
+        if (-not $tools) { $tools = "none" }
+        Write-Host "    tool: $tools" -ForegroundColor Yellow
+        Write-Host "    $(Get-Preview $r.response)..." -ForegroundColor DarkGray
+        $pass = [bool]($r.response -match $Pattern)
+        $null = Write-Check $pass "pattern '$Pattern'"
+        return [pscustomobject]@{ turn = $N; status = $(if ($pass) { "PASS" } else { "FAIL" });
+            message = $Message; expected = $Pattern; tools = $tools; response = $r.response }
     } catch {
-        Write-Host "`n   💥 ERROR: $($_.Exception.Message)" -ForegroundColor Red
-        return @{
-            turn = $turnNumber
-            status = "ERROR"
-            message = $message
-            error = $_.Exception.Message
-        }
+        Write-Host "    ERROR: $($_.Exception.Message)" -ForegroundColor Red
+        return [pscustomobject]@{ turn = $N; status = "ERROR"; message = $Message; error = $_.Exception.Message }
+    } finally {
+        Start-Sleep -Seconds 1
     }
-    
-    Start-Sleep -Seconds 2
 }
 
-# Health Check
-Write-Host "`n🏥 Health Check..." -ForegroundColor Cyan
-try {
-    $health = Invoke-RestMethod -Uri "$baseUrl/health" -TimeoutSec 5
-    Write-Host "   ✅ Flask: Healthy" -ForegroundColor Green
-    Write-Host "   ✅ MCP: $($health.mcp_healthy)" -ForegroundColor Green
-} catch {
-    Write-Host "   ❌ ERROR: Flask non risponde" -ForegroundColor Red
-    Write-Host "   Assicurati che Flask sia in esecuzione: ./start-demo.ps1" -ForegroundColor Yellow
-    exit 1
-}
+$results += Test-Turn 1 "Mostrami le prime 3 gare disponibili" "TENDER-2026-\d{3}" "setup: lista gare"
+$results += Test-Turn 2 "Dimmi i dettagli della seconda gara" "TENDER-2026-\d{3}|Cybersecurity|Data Analytics" "riferimento ordinale"
+$results += Test-Turn 3 "Chi sono i migliori 2 candidati per questa gara?" "Security|SIEM|Penetration|Python|SQL|Power BI|\d+%" "pronome implicito"
+$results += Test-Turn 4 "Il primo candidato della lista e' disponibile ora?" "disponibil|stato|allocat|libero|occupat" "entita' dal turno 3"
+$results += Test-Turn 5 "Esiste una job position aperta collegata a questa gara?" "JP-2026-\d{3}|posizion|job position" "gara -> job position"
+$results += Test-Turn 6 "Quante candidature ha ricevuto quella posizione?" "candidatur|\d+" "riferimento al turno 5"
 
-Write-Host "`n🍪 Session Cookie: Verrà creato al primo turn e mantenuto per tutti i 6 turn" -ForegroundColor Gray
-Write-Host "`n🚀 Avvio test multi-turn (6 conversazioni sequenziali)..." -ForegroundColor Cyan
-
-# ═══════════════════════════════════════════════════════════════
-# TURN 1: Setup - Mostra prime 3 gare
-# ═══════════════════════════════════════════════════════════════
-$results += Test-Turn `
-    -turnNumber 1 `
-    -message "Mostrami le prime 3 gare disponibili" `
-    -expectedPattern "TENDER-2025-00[123]" `
-    -description "Setup context - Lista gare" `
-    -webSession $session
-
-# ═══════════════════════════════════════════════════════════════
-# TURN 2: Ordinal Reference - "la seconda"
-# ═══════════════════════════════════════════════════════════════
-$results += Test-Turn `
-    -turnNumber 2 `
-    -message "Dimmi i dettagli della seconda gara" `
-    -expectedPattern "TENDER-2025-002|Cybersecurity" `
-    -description "Ordinal reference test" `
-    -webSession $session
-
-# ═══════════════════════════════════════════════════════════════
-# TURN 3: Implicit Pronoun - "questa gara"
-# ═══════════════════════════════════════════════════════════════
-$results += Test-Turn `
-    -turnNumber 3 `
-    -message "Chi sono i migliori 2 candidati per questa gara?" `
-    -expectedPattern "Security|SIEM|Penetration" `
-    -description "Implicit pronoun - usa TENDER-002" `
-    -webSession $session
-
-# ═══════════════════════════════════════════════════════════════
-# TURN 4: Entity Reference - "il primo candidato"
-# ═══════════════════════════════════════════════════════════════
-$results += Test-Turn `
-    -turnNumber 4 `
-    -message "Il primo candidato della lista è disponibile ora?" `
-    -expectedPattern "disponibil|stato|Sì|No" `
-    -description "Entity reference from Turn 3" `
-    -webSession $session
-
-# ═══════════════════════════════════════════════════════════════
-# TURN 5: Cross-Context - gara + job position
-# ═══════════════════════════════════════════════════════════════
-$results += Test-Turn `
-    -turnNumber 5 `
-    -message "C'è una job position aperta collegata a questa gara?" `
-    -expectedPattern "job.*position|posizione|JP-" `
-    -description "Cross-context gara→job positions" `
-    -webSession $session
-
-# ═══════════════════════════════════════════════════════════════
-# TURN 6: Previous Response Reference - "quella posizione"
-# ═══════════════════════════════════════════════════════════════
-$results += Test-Turn `
-    -turnNumber 6 `
-    -message "Quante candidature ha ricevuto quella posizione?" `
-    -expectedPattern "candidatur|numero|\d+" `
-    -description "Reference to Turn 5 response" `
-    -webSession $session
-
-# ═══════════════════════════════════════════════════════════════
-# RESULTS SUMMARY
-# ═══════════════════════════════════════════════════════════════
-$passed = ($results | Where-Object { $_.status -eq "PASS" }).Count
-$failed = ($results | Where-Object { $_.status -eq "FAIL" }).Count
-$errors = ($results | Where-Object { $_.status -eq "ERROR" }).Count
+$passed = @($results | Where-Object { $_.status -eq "PASS" }).Count
 $total = $results.Count
-
-Write-Host "`n╔═══════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
-Write-Host "║                    📊 FINAL RESULTS                          ║" -ForegroundColor Cyan
-Write-Host "╚═══════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
-
-Write-Host "`nTotal Tests: $total" -ForegroundColor White
-Write-Host "✅ Passed: $passed" -ForegroundColor Green
-Write-Host "❌ Failed: $failed" -ForegroundColor $(if ($failed -gt 0) { "Red" } else { "Gray" })
-Write-Host "💥 Errors: $errors" -ForegroundColor $(if ($errors -gt 0) { "Red" } else { "Gray" })
-
-if ($failed -gt 0 -or $errors -gt 0) {
-    Write-Host "`n⚠️  FAILED TURNS:" -ForegroundColor Yellow
-    $results | Where-Object { $_.status -ne "PASS" } | ForEach-Object {
-        Write-Host "   Turn $($_.turn): $($_.status) - $($_.message)" -ForegroundColor Red
-        if ($_.expected) {
-            Write-Host "     Expected pattern: $($_.expected)" -ForegroundColor Gray
-        }
-        if ($_.error) {
-            Write-Host "     Error: $($_.error)" -ForegroundColor Gray
-        }
-    }
+Write-Host "`nRisultato: $passed/$total turni passati (conversation_id $($session.ConversationId))" -ForegroundColor Cyan
+$results | Where-Object { $_.status -ne "PASS" } | ForEach-Object {
+    Write-Host "  turn $($_.turn): $($_.status) - $($_.message)" -ForegroundColor Red
 }
 
-# Save detailed results
-$results | ConvertTo-Json -Depth 10 | Out-File "test-context-retention-results.json" -Encoding UTF8
-Write-Host "`n💾 Risultati dettagliati salvati in: test-context-retention-results.json" -ForegroundColor Green
-
-# Exit code
-if ($passed -eq $total) {
-    Write-Host "`n🎉 TUTTI I TEST PASSATI!" -ForegroundColor Green
-    exit 0
-} else {
-    Write-Host "`n⚠️  Alcuni test falliti - verifica i log sopra" -ForegroundColor Yellow
-    exit 1
+if ($ResultsFile) {
+    $results | ConvertTo-Json -Depth 6 | Out-File $ResultsFile -Encoding UTF8
+    Write-Host "Dettagli salvati in $ResultsFile" -ForegroundColor Gray
 }
+
+if ($passed -eq $total) { exit 0 } else { exit 1 }

@@ -1,8 +1,8 @@
 [project]
 name = "crewline-agent"
-version = "1.0.0"
-description = "AI Agent for HR Skills Management with Model Context Protocol"
-requires-python = ">=3.8"
+version = "2.0.0"
+description = "Crewline — Agentic HR Copilot: Flask orchestrator (LLM loop, HITL, SSE) for the Go tool server"
+requires-python = ">=3.10"
 dependencies = [
     "annotated-types==0.7.0",
     "anyio==4.11.0",
@@ -28,6 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "pytest",
     "flake8",
     "pylint",
     "mypy",
@@ -35,10 +36,14 @@ dev = [
 
 [dependency-groups]
 dev = [
+    "pytest",
     "flake8",
     "pylint",
     "mypy",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.uv]
 # Use uv for fast package installation

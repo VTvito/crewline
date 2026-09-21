@@ -1,4 +1,4 @@
-# SkillMatch Flask agent (web UI + LLM orchestrator).
+# Crewline Flask agent (web UI + LLM orchestrator).
 FROM python:3.12-slim
 
 WORKDIR /app

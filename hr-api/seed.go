@@ -48,7 +48,9 @@ func seedIfEmpty(s *Store) error {
 
 		loaded := 0
 		for _, rec := range records {
-			if table == "candidatures" && firstJobID != "" {
+			// Seed candidature already carry their own id_job_position:
+			// only orphan records are attached to the first position.
+			if table == "candidatures" && firstJobID != "" && rec["id_job_position"] == nil {
 				rec["id_job_position"] = firstJobID
 			}
 			if _, err := s.put(table, rec); err != nil {

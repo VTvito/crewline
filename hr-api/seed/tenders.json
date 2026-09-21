@@ -1,8 +1,8 @@
 [
   {
-    "tender_id": "TENDER-2025-001",
-    "tender_name": "Digital Transformation 2025",
-    "data_prevista": "2025-03-15",
+    "tender_id": "TENDER-2026-001",
+    "tender_name": "Digital Transformation 2026",
+    "data_prevista": "2026-11-16",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
@@ -17,9 +17,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-002",
-    "tender_name": "Cybersecurity 2025",
-    "data_prevista": "2025-04-20",
+    "tender_id": "TENDER-2026-002",
+    "tender_name": "Cybersecurity 2026",
+    "data_prevista": "2026-11-30",
     "priorita": "alta",
     "stato": "in_corso",
     "required_skills": [
@@ -33,9 +33,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-003",
-    "tender_name": "Data Analytics 2025",
-    "data_prevista": "2025-05-10",
+    "tender_id": "TENDER-2026-003",
+    "tender_name": "Data Analytics 2026",
+    "data_prevista": "2026-12-14",
     "priorita": "media",
     "stato": "pianificata",
     "required_skills": [
@@ -49,9 +49,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-004",
-    "tender_name": "Machine Learning Platform 2025",
-    "data_prevista": "2025-06-15",
+    "tender_id": "TENDER-2026-004",
+    "tender_name": "Machine Learning Platform 2027",
+    "data_prevista": "2027-01-18",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
@@ -66,9 +66,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-005",
-    "tender_name": "Mobile App Development 2025",
-    "data_prevista": "2025-07-01",
+    "tender_id": "TENDER-2026-005",
+    "tender_name": "Mobile App Development 2027",
+    "data_prevista": "2027-02-08",
     "priorita": "media",
     "stato": "pianificata",
     "required_skills": [
@@ -83,9 +83,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-006",
-    "tender_name": "Network Modernization 2025",
-    "data_prevista": "2025-08-10",
+    "tender_id": "TENDER-2026-006",
+    "tender_name": "Network Modernization 2027",
+    "data_prevista": "2027-02-22",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
@@ -100,9 +100,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-007",
-    "tender_name": "Cloud FinOps Optimization 2025",
-    "data_prevista": "2025-09-05",
+    "tender_id": "TENDER-2026-007",
+    "tender_name": "Cloud FinOps Optimization 2027",
+    "data_prevista": "2027-03-15",
     "priorita": "media",
     "stato": "pianificata",
     "required_skills": [
@@ -116,9 +116,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-008",
-    "tender_name": "Test Automation Framework 2025",
-    "data_prevista": "2025-10-12",
+    "tender_id": "TENDER-2026-008",
+    "tender_name": "Test Automation Framework 2027",
+    "data_prevista": "2027-04-12",
     "priorita": "media",
     "stato": "pianificata",
     "required_skills": [
@@ -133,9 +133,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-009",
-    "tender_name": "Platform Engineering 2025",
-    "data_prevista": "2025-11-20",
+    "tender_id": "TENDER-2026-009",
+    "tender_name": "Platform Engineering 2027",
+    "data_prevista": "2027-04-26",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
@@ -150,9 +150,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-010",
-    "tender_name": "Data Engineering Pipeline 2025",
-    "data_prevista": "2025-12-15",
+    "tender_id": "TENDER-2026-010",
+    "tender_name": "Data Engineering Pipeline 2027",
+    "data_prevista": "2027-05-17",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
@@ -167,9 +167,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-011",
-    "tender_name": "Agile Transformation 2025",
-    "data_prevista": "2026-01-10",
+    "tender_id": "TENDER-2026-011",
+    "tender_name": "Agile Transformation 2027",
+    "data_prevista": "2027-06-07",
     "priorita": "media",
     "stato": "pianificata",
     "required_skills": [
@@ -183,9 +183,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-012",
-    "tender_name": "Business Intelligence Platform 2025",
-    "data_prevista": "2026-02-05",
+    "tender_id": "TENDER-2026-012",
+    "tender_name": "Business Intelligence Platform 2027",
+    "data_prevista": "2027-06-28",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
@@ -200,9 +200,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-013",
-    "tender_name": "Microservices Migration 2025",
-    "data_prevista": "2026-03-12",
+    "tender_id": "TENDER-2026-013",
+    "tender_name": "Microservices Migration 2027",
+    "data_prevista": "2027-07-19",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
@@ -217,9 +217,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-014",
-    "tender_name": "Service Quality Management 2025",
-    "data_prevista": "2026-04-20",
+    "tender_id": "TENDER-2026-014",
+    "tender_name": "Service Quality Management 2027",
+    "data_prevista": "2027-09-06",
     "priorita": "media",
     "stato": "pianificata",
     "required_skills": [
@@ -234,9 +234,9 @@
     }
   },
   {
-    "tender_id": "TENDER-2025-015",
-    "tender_name": "Solution Architecture Review 2025",
-    "data_prevista": "2026-05-15",
+    "tender_id": "TENDER-2026-015",
+    "tender_name": "Solution Architecture Review 2027",
+    "data_prevista": "2027-09-27",
     "priorita": "alta",
     "stato": "pianificata",
     "required_skills": [
