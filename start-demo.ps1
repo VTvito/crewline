@@ -1,4 +1,4 @@
-# Start Demo - Crewline (Agentic HR Copilot): hr-api + Go tool server + Flask agent
+﻿# Start Demo - Crewline (Agentic HR Copilot): hr-api + Go tool server + Flask agent
 # Runs the three services as local processes (no Docker needed; for Docker use
 # `docker compose up --build` from the repo root).
 
@@ -14,7 +14,7 @@ try {
     python --version | Out-Null
     Write-Host "✅ Python installed" -ForegroundColor Green
 } catch {
-    Write-Host "❌ Python not found. Please install Python 3.8+." -ForegroundColor Red
+    Write-Host "❌ Python not found. Please install Python 3.10+." -ForegroundColor Red
     exit 1
 }
 
@@ -100,30 +100,30 @@ try {
 }
 Write-Host ""
 
-# Step 2: Start MCP Server
-Write-Host "2️⃣ Starting MCP Server (Go)..." -ForegroundColor Yellow
+# Step 2: Start tool server
+Write-Host "2️⃣ Starting tool server (Go)..." -ForegroundColor Yellow
 Write-Host "   Port: :8083" -ForegroundColor Gray
 
 # Check if already running
 try {
     $mcpHealth = Invoke-RestMethod -Uri "http://localhost:8083/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
-    Write-Host "   ⚠️  MCP Server already running" -ForegroundColor Yellow
+    Write-Host "   ⚠️  tool server already running" -ForegroundColor Yellow
     Write-Host "   Session ID: $($mcpHealth.server)" -ForegroundColor Gray
 } catch {
-    Write-Host "   Starting MCP Server in background..." -ForegroundColor Gray
+    Write-Host "   Starting tool server in background..." -ForegroundColor Gray
     
     # Start in new PowerShell window
     $mcpProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\mcp-server'; go run . hrserver" -PassThru -WindowStyle Normal
     
     if (-not $mcpProcess) {
-        Write-Host "   ❌ Failed to start MCP Server process" -ForegroundColor Red
+        Write-Host "   ❌ Failed to start tool server process" -ForegroundColor Red
         exit 1
     }
     
     Write-Host "   Started process PID: $($mcpProcess.Id)" -ForegroundColor Gray
     Start-Sleep -Seconds 3
     
-    # Verify MCP Server is running
+    # Verify tool server is running
     $maxAttempts = 10
     $attempt = 0
     $healthy = $false
@@ -132,8 +132,8 @@ try {
         try {
             $mcpHealth = Invoke-RestMethod -Uri "http://localhost:8083/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
             $healthy = $true
-            Write-Host "   ✅ MCP Server is healthy" -ForegroundColor Green
-            Write-Host "   Server: $($mcpHealth.server) v$($mcpHealth.version)" -ForegroundColor Gray
+            Write-Host "   ✅ tool server is healthy" -ForegroundColor Green
+            Write-Host "   Tools: $($mcpHealth.tools_count)" -ForegroundColor Gray
         } catch {
             $attempt++
             Write-Host "   ⏳ Attempt $attempt/$maxAttempts..." -ForegroundColor Gray
@@ -142,7 +142,7 @@ try {
     }
     
     if (-not $healthy) {
-        Write-Host "   ❌ MCP Server failed to start" -ForegroundColor Red
+        Write-Host "   ❌ tool server failed to start" -ForegroundColor Red
         exit 1
     }
     
@@ -158,8 +158,8 @@ try {
             Write-Host "   ✅ All $toolCount tools loaded" -ForegroundColor Green
         }
     } catch {
-        Write-Host "   ❌ MCP Server tools not available" -ForegroundColor Red
-        Write-Host "   Check MCP Server window for errors" -ForegroundColor Yellow
+        Write-Host "   ❌ tool server tools not available" -ForegroundColor Red
+        Write-Host "   Check tool server window for errors" -ForegroundColor Yellow
         exit 1
     }
 }
@@ -173,7 +173,7 @@ Write-Host "   Port: :5000" -ForegroundColor Gray
 if (-not (Test-Path "flask-agent\.env")) {
     Write-Host "   ⚠️  .env file not found!" -ForegroundColor Red
     Write-Host "   Please create flask-agent\.env with:" -ForegroundColor Yellow
-    Write-Host "   OPENAI_API_KEY=your-key-here" -ForegroundColor Yellow
+    Write-Host "   OPENAI_API_KEY=... or OPENROUTER_API_KEY=... (see flask-agent/.env.example)" -ForegroundColor Yellow
     exit 1
 }
 
@@ -245,7 +245,7 @@ Write-Host "✅ All services are running!" -ForegroundColor Green
 Write-Host ""
 Write-Host "📊 Service Status:" -ForegroundColor Cyan
 Write-Host "   🗄️  hr-api:      http://localhost:8080" -ForegroundColor White
-Write-Host "   🔧 MCP Server:  http://localhost:8083" -ForegroundColor White
+Write-Host "   🔧 tool server:  http://localhost:8083" -ForegroundColor White
 Write-Host "   🌐 Flask Agent: http://localhost:5000" -ForegroundColor White
 Write-Host ""
 Write-Host "🎬 Crewline demo is ready!" -ForegroundColor Green

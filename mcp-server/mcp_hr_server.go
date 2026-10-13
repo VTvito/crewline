@@ -968,7 +968,7 @@ func (s *HRServer) toolDefineProject(params map[string]interface{}) ToolResponse
 		projectName, sessionID, len(roles), totalSkills)
 
 	return succeed(map[string]interface{}{
-		"message":      fmt.Sprintf("Progetto '%s' salvato con successo", projectName),
+		"message":      fmt.Sprintf("Project '%s' saved", projectName),
 		"project_name": projectName,
 		"roles_count":  len(roles),
 		"roles":        roles,
@@ -1113,7 +1113,7 @@ func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolRespon
 	if target == nil {
 		return failf(CodeNotFound, "Tender %s not found. Check the ID and try again.", tenderID)
 	}
-	log.Printf("✅ Found gara: %v - %v", target["tender_id"], target["tender_name"])
+	log.Printf("✅ Found tender: %v - %v", target["tender_id"], target["tender_name"])
 
 	statoCopertura, ok := target["stato_copertura"].(map[string]interface{})
 	if !ok {
@@ -1725,7 +1725,7 @@ func (s *HRServer) toolCreateJobPosition(params map[string]interface{}) ToolResp
 	result, status, err := s.hrRequest(http.MethodPost, "/api/job-positions", body, idem)
 	auditWrite(sessionID, "create_job_position", idem, status, err, body,
 		map[string]interface{}{"tender_reference": body["tender_reference"], "id_job_position": idOf(result, "id_job_position")})
-	return hrWriteResponse(fmt.Sprintf("Posizione '%s' creata", ruolo), result, status, err)
+	return hrWriteResponse(fmt.Sprintf("Job position '%s' created", ruolo), result, status, err)
 }
 
 func (s *HRServer) toolEnrollEmployeesInCourse(params map[string]interface{}) ToolResponse {
@@ -1760,7 +1760,7 @@ func (s *HRServer) toolEnrollEmployeesInCourse(params map[string]interface{}) To
 	result, status, err := s.hrRequest(http.MethodPost, "/api/corsi/"+url.PathEscape(idCorso)+"/iscrizioni", body, idem)
 	auditWrite(sessionID, "enroll_employees_in_course", idem, status, err, body,
 		map[string]interface{}{"id_corso": idCorso, "dipendenti": dipendenti, "iscrizione_id": idOf(result, "iscrizione_id")})
-	return hrWriteResponse("Iscrizione al corso registrata", result, status, err)
+	return hrWriteResponse("Course enrollment registered", result, status, err)
 }
 
 func (s *HRServer) toolUpdateEmployeeAvailability(params map[string]interface{}) ToolResponse {
@@ -1784,7 +1784,7 @@ func (s *HRServer) toolUpdateEmployeeAvailability(params map[string]interface{})
 	result, status, err := s.hrRequest(http.MethodPut, "/api/dipendenti/"+url.PathEscape(id)+"/disponibilita", body, idem)
 	auditWrite(sessionID, "update_employee_availability", idem, status, err, body,
 		map[string]interface{}{"id_dipendente": id})
-	return hrWriteResponse("Disponibilità aggiornata", result, status, err)
+	return hrWriteResponse("Availability updated", result, status, err)
 }
 
 func (s *HRServer) toolCreateTender(params map[string]interface{}) ToolResponse {
@@ -1813,7 +1813,7 @@ func (s *HRServer) toolCreateTender(params map[string]interface{}) ToolResponse 
 	result, status, err := s.hrRequest(http.MethodPost, "/api/gare", body, idem)
 	auditWrite(sessionID, "create_tender", idem, status, err, body,
 		map[string]interface{}{"tender_id": idOf(result, "tender_id")})
-	return hrWriteResponse(fmt.Sprintf("Gara '%s' creata", name), result, status, err)
+	return hrWriteResponse(fmt.Sprintf("Tender '%s' created", name), result, status, err)
 }
 
 func (s *HRServer) toolSubmitCandidature(params map[string]interface{}) ToolResponse {
@@ -1840,7 +1840,7 @@ func (s *HRServer) toolSubmitCandidature(params map[string]interface{}) ToolResp
 	result, status, err := s.hrRequest(http.MethodPost, "/api/job-positions/"+url.PathEscape(jobID)+"/candidature", body, idem)
 	auditWrite(sessionID, "submit_candidature", idem, status, err, body,
 		map[string]interface{}{"id_job_position": jobID, "id_candidatura": idOf(result, "id_candidatura")})
-	return hrWriteResponse("Candidatura registrata", result, status, err)
+	return hrWriteResponse("Application registered", result, status, err)
 }
 
 // idOf extracts a string id field from an hr-api response (nil when absent).

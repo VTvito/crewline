@@ -1,7 +1,8 @@
 # Roadmap
 
-What exists, what is missing, what would be worth building. No dates: this is a portfolio
-project, not a product plan.
+What exists, what is known to be wrong, and what would be worth building. No dates: this
+is a teaching codebase, not a product plan. Several items below are worked into
+[EXERCISES.md](EXERCISES.md).
 
 ## Done
 
@@ -25,7 +26,7 @@ then the same checks repeated under `docker compose`):
 - **Session memory**: ordinal references ("the second tender") resolved from the tool
   server's per-conversation context, with LRU eviction and a TTL.
 - **Durable chat history** in SQLite, scoped to a browser cookie, with a bounded window
-  and compaction so per-turn cost stays flat.
+  and compaction so per-turn cost stays bounded.
 - **Observability**: `request_id` on every log line and response header, `turn_id` per
   turn, structured logs with personal values redacted, token and cost per turn,
   `GET /conversations/<id>/trace`, `GET /audit`.
@@ -36,12 +37,12 @@ then the same checks repeated under `docker compose`):
   write guard, idempotency, validation, token handling and enum-vs-seed coverage, a
   Playwright UI check with a mock backend, and PowerShell smoke tests against a live
   stack. CI runs the residue gate, Go, Python, the UI check and a Docker build.
-- **A bilingual UI** (Italian and English) with a three-panel workspace, dark mode,
+- **A bilingual UI** (English and Italian) with a three-panel workspace, dark mode,
   Markdown rendering, streaming with a stop button, and no build step.
 
 ## Next
 
-Ordered by what would most change the project's usefulness.
+Ordered by how much a reader would learn from building them.
 
 **A native MCP endpoint (JSON-RPC over stdio and HTTP).** Today the tool server speaks a
 small HTTP JSON contract shaped like MCP but not MCP
@@ -59,29 +60,45 @@ tokens, cost, outcomes); it is emitted as structured logs and stored in `turn_ev
 Exporting spans instead would make a turn readable in any tracing backend, with the tool
 calls as child spans.
 
+**Tool-result pagination.** Results are cut at `TOOL_RESULT_MAX_CHARS` with a plain
+character slice, so a broad `search_employees` reaches the model truncated mid-record.
+Returning whole records with a count of what was left out, or adding `limit`/`offset` to
+the list tools, fixes a failure the system prompt's own examples can trigger.
+
+**The gate at the tool boundary.** The confirmation is enforced in Flask. The tool server
+runs a mutating tool for any caller holding `MCP_SHARED_TOKEN`. Requiring a proof of
+approval for the exact call would make the gate hold even if the agent is bypassed.
+
+**Resuming the loop after approval.** After a confirmed write the model gets one call with
+tools disabled. A real resume would let it continue with the remaining steps of a plan.
+
 **Scenario evaluations in CI.** The current suite proves the plumbing, not the answers.
 A fixed set of scenarios (skill gap on a known tender, ordinal reference, a write that
 must trigger confirmation, a prompt-injection attempt in tool data) scored against
 expected tool sequences would catch prompt regressions, which are today only caught by
 running the live smoke tests by hand.
 
-**Review findings not yet verified.** An adversarial review produced 29 findings; the
-three high-severity ones and four security-related medium/low ones were fixed and tested.
-The rest are recorded as hypotheses, not confirmed defects, and should be reproduced
-before being fixed:
+**Known issues.** An adversarial review produced 29 findings; the three high-severity ones
+and four security-related medium/low ones were fixed and tested. The rest are open. Those
+marked *confirmed* were verified by reading the code; the others still need reproducing:
 
 - A turn that stops on a confirmation may not persist the assistant message, so reopening
   the conversation shows the question without a reply.
-- `/chat/confirm` does not return a `result_status`, so the UI may present a failed write
-  as successful.
-- A provider error may drop the user message from the transcript; the legacy "show all"
-  rewrite can alter the persisted message; a model that rejects `stream_options` disables
-  token counting for every model afterwards; `resolve_model` accepts an arbitrary id when
-  the OpenRouter catalog is unreachable.
+- *Confirmed.* `/chat/confirm` answers `confirmed: true` with no success flag, so the UI
+  can present a failed write as successful.
+- *Confirmed.* A provider error can drop the user message from the transcript; the legacy
+  "show all" rewrite alters the persisted message; a model that rejects `stream_options`
+  disables token counting for every model afterwards; `resolve_model` accepts an arbitrary
+  id when the OpenRouter catalog is unreachable.
 - Upstream exception text may reach the browser or the model on some provider paths.
-- `analyze_skill_gap` may report every skill as missing, contradicting its own gap count;
-  the `livello_competenza` and `ruolo` filters are exact matches against composite titles;
-  `enroll_employees_in_course` accepts employee ids that do not exist.
+- *Confirmed.* `analyze_skill_gap` reports every required skill as missing whenever the
+  tender is uncovered, contradicting its own gap count; `enroll_employees_in_course`
+  accepts employee ids that do not exist. The `livello_competenza` and `ruolo` filters are
+  exact matches against composite titles.
+- *Confirmed.* `GET /gare/{tender_id}/gap` is in `openapi/tender-planning.yaml` but is not
+  served by hr-api.
+- *Confirmed.* The default model ids in `app.py` and `.env.example` are dated; pick a
+  current one in the model picker or set `LLM_MODEL`.
 - Smaller data issues: `risorse_assegnate` always null, `total_unfiltered` equal to the
   filtered count, application dates without a time component, `required_skills` returned
   as strings where objects would be more useful.

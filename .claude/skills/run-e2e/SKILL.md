@@ -47,14 +47,14 @@ hr-api.
    ```
    curl -s -X POST http://localhost:5000/chat \
      -H 'Content-Type: application/json' \
-     -d '{"message":"Quante gare ci sono in totale?","lang":"it"}'
+     -d '{"message":"How many tenders are there in total?","lang":"en"}'
    ```
    Expect a reply citing real ids (`TENDER-2026-...`), which proves the tool call
    reached hr-api's data.
 
 5. **Optional — streaming and the write gate:**
    - `POST /chat/stream` returns `text/event-stream`, starting with `event: meta`.
-   - A write request ("apri una posizione per Data Engineer...") answers
+   - A write request ("open a position for a Data Engineer...") answers
      `requires_confirmation` with a `pending_action.token`; decide it with
      `POST /chat/confirm {"token":"...","confirmed":false}` (use `true` only if a
      real write is wanted). Replaying the same token → 409, unknown token → 404.

@@ -9,8 +9,8 @@
 # published to the host.
 #
 # MCP_SHARED_TOKEN is injected into both Flask and the tool server so that only
-# the agent can call /execute_tool (the human-in-the-loop gate cannot be bypassed
-# from the host). Override it from the host env: MCP_SHARED_TOKEN=... docker compose up
+# the agent can call /execute_tool. The default value is public, so the gate is
+# only as strong as the token you set. Override it from the host env: MCP_SHARED_TOKEN=... docker compose up
 #
 # Healthchecks: the Go images are distroless (no shell/curl), so only the Flask
 # service declares one (python + urllib). Its `depends_on` chain keeps the plain

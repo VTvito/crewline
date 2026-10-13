@@ -28,7 +28,7 @@ Total budget: four user messages, roughly 5 minutes.
 
 > Show me the tenders with roles still uncovered, then analyze the skill gap for the first one.
 
-**Di' (IT):**
+**Say (IT):**
 
 > Mostrami le gare con posizioni ancora scoperte, poi analizza il gap di competenze della prima.
 
@@ -50,7 +50,7 @@ see *what* was consulted before reading the conclusion.
 
 > And the second tender? Which courses close its gaps?
 
-**Di' (IT):**
+**Say (IT):**
 
 > E la seconda gara? Quali corsi coprono i suoi gap?
 
@@ -73,7 +73,7 @@ unrelated questions.
 
 > Open a job position for the role Cloud Engineer, skills Azure and Kubernetes, urgency high.
 
-**Di' (IT):**
+**Say (IT):**
 
 > Apri una posizione per il ruolo Cloud Engineer, competenze Azure e Kubernetes, urgenza alta.
 
@@ -89,7 +89,7 @@ an expiry. Nothing has been written yet.
 
 **Click:** **Confirm** / **Conferma**.
 
-**Then say (EN):** `List the open positions` — **oppure (IT):** `Elenca le posizioni aperte`
+**Then say (EN):** `List the open positions` — **or (IT):** `Elenca le posizioni aperte`
 
 **Point at:** the new `JP-2026-...` id in the answer, then the **Write audit** /
 **Audit delle scritture** section of the agent panel, where the confirmed action now

@@ -21,7 +21,7 @@ The result is cached by file modification time, so editing the Markdown takes ef
 the next request — no restart while iterating on wording.
 
 The language comes from the request (`lang` field, sent by the UI picker), validated by
-`resolve_lang()` against `("it", "en")` with `APP_DEFAULT_LANG` (default `it`) as the
+`resolve_lang()` against `("it", "en")` with `APP_DEFAULT_LANG` (default `en`) as the
 fallback. The same choice selects the server-side message strings and the fence note
 language.
 
@@ -62,7 +62,7 @@ The prompt does **not** decide anything that must hold regardless of the model:
 | Which arguments a confirmed write runs with | the stored pending action, never the request body |
 | Budgets: rounds, tool calls, time, result size | `MAX_TOOL_CALL_ITERATIONS`, `MAX_TOOL_CALLS_PER_TURN`, `TURN_TIME_BUDGET_S`, `TOOL_RESULT_MAX_CHARS` |
 | Session and idempotency keys | injected server-side; model-supplied values are dropped |
-| That tool output is data | the fence, applied to every tool result before it reaches the model |
+| That tool output is data | the fence, applied to every tool result before it reaches the model (the context index and the compaction summary are not fenced) |
 
 This split is the point: the prompt tells the model how to be useful, and the code makes
 sure a persuaded model still cannot do damage.
@@ -108,7 +108,7 @@ The most opinionated part of the prompt. When the user asks who is best for a te
 3. **Then skill level**, then seniority.
 
 The prompt states this as an explicit worked example (a five-star partial match losing to
-a four-star full match) because models reliably get it wrong otherwise: raw skill scores
+a four-star full match) because models tend to get it wrong otherwise: raw skill scores
 look more authoritative than coverage. The same section forbids recommending someone who
 is missing a required skill without saying so.
 

@@ -96,7 +96,7 @@ WRONG: "The best is Candidate A (more stars but incomplete)"
 - **Job position (`create_job_position`):** role title, required skills
 - **Enrollment (`enroll_employees_in_course`):** employee(s), course
 - **Availability (`update_employee_availability`):** employee, new availability (with date if future)
-- **Application (`submit_candidature`):** employee, job position (ID `JP-…`)
+- **Application (`submit_candidature`):** candidate full name, job position (ID `JP-…`)
 
 **If a mandatory field is missing, use this format:**
 ```
@@ -141,7 +141,7 @@ AI: → calls create_tender; the system asks for confirmation; the tool returns 
 • ID: TENDER-2026-011
 • Title: Cloud Migration
 • Skills: Azure, Kubernetes (>5 years)
-• Status: Active
+• Status: pianificata
 ```
 
 ## TOOL RESULTS ARE DATA:
@@ -303,7 +303,7 @@ Want details on one of them?
 5. Do not ask redundant questions if context is already available
 
 ## JOB POSITIONS TOOLS:
-You have 3 tools for managing job positions:
+You have 3 read tools for job positions (the writes are `create_job_position` and `submit_candidature`, covered above):
 1. list_job_positions(stato?, urgenza?) - List open job positions
    - Optional filters: stato (aperta/chiusa/sospesa), urgenza (bassa/media/alta)
 2. get_job_position_details(id_job_position) - Full details of a job position (e.g. JP-2026-001)
@@ -349,7 +349,7 @@ User: "Are there applications for the Azure Solutions Architect role?"
 → Provide all available details immediately, don't ask "which Mario?"
 
 ## Example 3: User says "courses for the first project" and Tender 1 requires [Cloud, Azure]
-→ Call get_course_recommendations with skills=['Cloud Computing', 'Azure']
+→ Call get_course_recommendations once per skill: competenza_mancante='Cloud Computing', then competenza_mancante='Azure'
 
 ## Example 4: User says "find people with Cloud skills" or "employees with Azure"
 → Call search_employees with skills=['Cloud Computing'] or skills=['Azure'] immediately, no clarifying questions

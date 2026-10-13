@@ -94,7 +94,7 @@ Content-Type: application/json
 Successo:
 
 ```json
-{"success": true, "result": {"message": "Gara 'Cloud Migration' creata", "record": {"tender_id": "TENDER-2026-016", "...": "..."}}}
+{"success": true, "result": {"message": "Tender 'Cloud Migration' created", "record": {"tender_id": "TENDER-2026-016", "...": "..."}}}
 ```
 
 Errore (sempre HTTP 200, tranne `unauthorized` che è HTTP 401):

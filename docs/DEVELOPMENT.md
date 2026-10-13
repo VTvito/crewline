@@ -33,8 +33,8 @@ docs/                   this documentation
 
 ### Docker (all three services)
 
-```powershell
-copy flask-agent\.env.example flask-agent\.env   # then set your API key
+```bash
+cp flask-agent/.env.example flask-agent/.env   # Windows: copy; then set your API key
 docker compose up --build
 # http://localhost:5000
 ```
@@ -102,7 +102,7 @@ The tool server refuses to start without `MCP_SHARED_TOKEN` (see
 | `CHAT_DB_PATH` | `./data/chat.db` | Chat history database |
 | `MAX_HISTORY_MESSAGES` | `20` | Messages sent to the model per turn |
 | `COMPACT_THRESHOLD` | `30` | Un-summarized messages before auto-compaction; 0 disables |
-| `APP_DEFAULT_LANG` | `it` | Server fallback language (`it` or `en`) |
+| `APP_DEFAULT_LANG` | `en` | Server fallback language (`en` or `it`) |
 | `FLASK_SECRET_KEY` | random per process | Set it explicitly outside a demo |
 | `FLASK_HOST` | `127.0.0.1` | Set `0.0.0.0` only when you mean to expose the app |
 | `FLASK_PORT` | `5000` | |
@@ -178,7 +178,7 @@ Content-Type: application/json
 Success:
 
 ```json
-{"success": true, "result": {"message": "Gara 'Cloud Migration' creata", "record": {"tender_id": "TENDER-2026-016"}}}
+{"success": true, "result": {"message": "Tender 'Cloud Migration' created", "record": {"tender_id": "TENDER-2026-016"}}}
 ```
 
 Failure — always HTTP 200 with `success:false`, except a bad token which is HTTP 401:
@@ -229,14 +229,15 @@ discovered at request time.
         {Name: "certificazione", Type: "string", Required: true,
          Description: "Certification name, exact match.", Example: "AZ-305"},
         {Name: "livello", Type: "string", Required: false,
-         Description: "Minimum level.", Enum: []string{"base", "intermedio", "avanzato"}},
+         Description: "Minimum level.", Enum: []string{"base", "intermedio", "avanzato"},
+         Example: "intermedio"},
     },
 },
 ```
 
    The `Description` is prompt text: say *when* to use the tool and *what it returns*.
    `Enum`, `Format` (for example `YYYY-MM-DD`) and `Example` reach the model through the
-   schema converter and measurably reduce invalid calls. For an array of objects set
+   schema converter and help the model produce valid calls. For an array of objects set
    `Items` to the real element schema, otherwise the converter defaults to
    array-of-strings.
 
@@ -248,7 +249,10 @@ discovered at request time.
 3. **Handler + dispatch** — write `func (s *HRServer) toolListCertifications(params map[string]interface{}) ToolResponse`
    and add its `case` to `dispatch()`.
 
-4. **Build and test**:
+4. **Update the tests.** `TestListToolsShape` and `TestHealth` pin the tool count at 15,
+   and the shape test requires an `Example` on every parameter.
+
+5. **Build and test**:
 
 ```powershell
 cd mcp-server; go build ./...; go vet ./...; go test ./...
@@ -300,6 +304,7 @@ third calls a real LLM and is run by hand. Details: [../tests/README.md](../test
 
 ```powershell
 # 1a. Python, offline (fake LLM + fake tool server, no network)
+#     pytest is not in requirements.txt: pip install pytest into the venv first
 cd flask-agent
 .\venv\Scripts\python.exe -m pytest tests -q
 
@@ -312,7 +317,8 @@ gofmt -l hr-api mcp-server        # must print nothing
 cd tools\ui-eval
 npm ci
 npx playwright install chromium
-node eval.mjs --mock
+node eval.mjs --mock              # English set, docs/screenshots/
+node eval.mjs --mock --lang it    # Italian set, docs/screenshots/it/
 
 # 3. Live smoke (needs the stack running and a real API key; costs credit)
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-full-flow.ps1

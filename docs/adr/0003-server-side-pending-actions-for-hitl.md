@@ -36,8 +36,9 @@ When a turn produces a call to a tool flagged `Mutating: true`:
    and a `confirm_result` trace event is recorded.
 
 A shared secret on each hop (`MCP_SHARED_TOKEN`, `HR_API_TOKEN`) plus a JSON content-type
-rule on hr-api writes make sure the gate cannot be bypassed by calling the lower services
-directly.
+rule on hr-api writes keep callers without the secret from reaching the lower services
+directly. This holds only with a non-default secret: the tool server does not itself check
+that a write was confirmed, so whoever holds the token can call a mutating tool.
 
 ## Consequences
 
@@ -57,9 +58,9 @@ Good:
 
 Bad, and accepted:
 
-- **The turn is split in two.** The confirmation path re-enters the loop in
-  `/chat/confirm`, which rebuilds the message window from the persisted history and makes
-  one LLM call to phrase the outcome. That is a second code path to keep in agreement with
+- **The turn is split in two.** The confirmation path does not resume the loop:
+  `/chat/confirm` rebuilds the message window from the persisted history and makes one
+  LLM call, with tools disabled, to phrase the outcome. That is a second code path to keep in agreement with
   the main loop, and one of the recorded open findings is that the interrupted turn may not
   persist its assistant message.
 - **Pending actions hold user-supplied data at rest**, including whatever personal fields

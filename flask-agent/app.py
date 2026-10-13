@@ -195,9 +195,9 @@ CLIENT_ID_MAX_AGE = 60 * 60 * 24 * 365  # 1 year
 
 # ── Language / localization ──────────────────────────────────────────────────
 SUPPORTED_LANGS = ("it", "en")
-DEFAULT_LANG = os.getenv("APP_DEFAULT_LANG", "it").strip().lower()
+DEFAULT_LANG = os.getenv("APP_DEFAULT_LANG", "en").strip().lower()
 if DEFAULT_LANG not in SUPPORTED_LANGS:
-    DEFAULT_LANG = "it"
+    DEFAULT_LANG = "en"
 
 # User-facing strings returned by the API, per language. Prompt-engineering text
 # fed to the model (tool budget notes, ordinal hints) stays English on purpose.
@@ -1590,7 +1590,7 @@ def _turn_body(ctx, state):
     # ── Finish: persist, usage, done ─────────────────────────────────────────
     _check_abort(ctx)  # client left while the last step ran: persist with marker
     if LLM_PROVIDER == "openrouter":
-        _record_observed_health(model_to_use, "ok", "risposta recente OK")
+        _record_observed_health(model_to_use, "ok", "recent answer OK")
     # Output guardrail: never persist/return a reply that dumps the system prompt.
     # (Deltas already streamed are superseded by done.response in the UI.)
     assistant_message, leaked = _guard_answer(assistant_message, messages[0]["content"], lang)
@@ -1902,7 +1902,7 @@ def model_health():
     ids = (request.get_json(silent=True) or {}).get("ids", []) or []
     ids = [str(i) for i in ids if i][:60]  # cap to avoid abuse
     if LLM_PROVIDER != "openrouter":
-        return jsonify({mid: {"state": "unknown", "reason": "provider non OpenRouter"} for mid in ids})
+        return jsonify({mid: {"state": "unknown", "reason": "provider is not OpenRouter"} for mid in ids})
     return jsonify(get_model_health(ids))
 
 

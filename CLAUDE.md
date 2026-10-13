@@ -5,15 +5,21 @@ before editing or running anything.
 
 ## What this is
 
-Crewline is an agentic HR copilot. A chat UI lets HR users search employees by
+Crewline is a teaching codebase: a small, complete, framework-free reference
+agent (one tool-calling loop with a human-approval gate on every write), meant
+to be read, taken apart and rebuilt. HR staffing is the worked example. A chat
+UI lets HR users search employees by
 skill, analyze the skill gap of a tender, get training recommendations, and
 **take actions** (open a job position, create a tender, enroll employees, update
 availability, register a candidature). Every write goes through a
 human-in-the-loop confirmation: the model proposes, the server holds the action,
 the user confirms, and only then is it executed and written to the audit log.
 
-It is a portfolio-grade proof of concept on synthetic data, not a product: no
-login, one shared dataset, data seeded from the OpenAPI examples.
+It runs on synthetic data and is not a product: no login, one shared dataset,
+data seeded from the OpenAPI examples. Keep the docs honest about depth: the
+README says which patterns are solid, which are demonstration level and which
+are left out as exercises (`docs/EXERCISES.md`). Do not add claims such as
+"production-ready" or "follows best practices".
 
 ## Architecture
 
@@ -47,12 +53,14 @@ hr-api (hr-api/, Go + SQLite, :8080)      the 4 OpenAPI specs, durable writes
   `openrouter` (multi-model gateway, live catalog in the model picker).
 - Model and language are runtime choices from the UI. `resolve_model()` refuses
   ids that are not on offer and falls back to the default; `resolve_lang()`
-  validates against `SUPPORTED_LANGS` (`it` default, `en`) and picks which
+  validates against `SUPPORTED_LANGS` (`en` default, `it`) and picks which
   `SYSTEM_PROMPT.<lang>.md` and which server-side `MESSAGES[lang]` are used. UI
   chrome is translated client-side in `static/i18n.js`.
 
 Deeper dives: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md),
+[docs/LEARNING-PATH.md](docs/LEARNING-PATH.md),
+[docs/EXERCISES.md](docs/EXERCISES.md),
 [docs/SYSTEM-PROMPT.md](docs/SYSTEM-PROMPT.md),
 [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md),
 [docs/ROADMAP.md](docs/ROADMAP.md), [docs/adr/](docs/adr/).
@@ -128,7 +136,7 @@ query-param filtering.
 - `flask-agent/static/` — `index.html`, `style.css`, `i18n.js`, and ES modules in
   `static/js/` (`main`, `chat`, `agentPanel`, `conversations`, `markdown`,
   `modelPicker`, `api`, `state`, `ui`); `static/vendor/` holds marked +
-  DOMPurify (no build step, no CDN at runtime).
+  DOMPurify (no build step, no script CDN; only the Inter font is loaded from Google Fonts).
 - `mcp-server/mcp_hr_server.go` — every tool definition, handler and HTTP route.
 - `hr-api/` — `handlers.go` (routes, write guard, idempotency), `store.go`
   (SQLite document store), `seed.go` + `seed/*.json` (embedded).
@@ -168,7 +176,7 @@ cd mcp-server; go build ./...; go vet ./...; go test ./...
 gofmt -l hr-api mcp-server        # must print nothing
 
 # UI — Playwright against a mock backend, no Flask, no LLM; also regenerates
-# the screenshots in docs/screenshots/
+# the screenshots in docs/screenshots/ (English; add --lang it for docs/screenshots/it/)
 cd tools\ui-eval; npm ci; npx playwright install chromium; node eval.mjs --mock
 
 # Residue gate — must exit 0
@@ -211,7 +219,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-full-flow.ps1
 - **Chat history is persistent (SQLite), not in the cookie**, scoped to the
   durable `hr_client_id` cookie (there is no login). Persistence is not the
   context window: the model gets the last `MAX_HISTORY_MESSAGES` plus a
-  compaction summary, so per-turn cost stays flat.
+  compaction summary, so per-turn cost stays bounded.
 - **`conversation_id` doubles as the tool-server `session_id`.** Tool context is
   keyed by it, lives in RAM and is TTL-evicted; business data lives in hr-api.
 - **`normalize_window()` must keep `tool_calls` and `tool` messages paired.**
@@ -223,7 +231,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-full-flow.ps1
 - Italian is the data and domain language (`gara` = tender, `competenza` =
   skill, `candidature` = applications). Match the surrounding language when
   editing: docs under `docs/` are English, service READMEs and `tests/README.md`
-  are Italian.
+  are Italian. English is the default UI and server language; tool-server
+  messages and errors are English.
 - **Never write a term from `tools/scrub-denylist.txt`** anywhere in the repo,
   and do not quote the list itself. The gate runs in CI.
 
@@ -231,7 +240,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-full-flow.ps1
 
 - Skills (`.claude/skills/`): `start-demo`, `stop-demo`, `rebuild-mcp`,
   `run-e2e`. Invoke with `/start-demo` and so on.
-- `.claude/MCP.md` — the project-scoped `.mcp.json` dev servers, and how the Go
+- `.claude/MCP.md` — why the repo ships no project `.mcp.json`, and how the Go
   tool server would be exposed as a real MCP server.
-- `.claude/hooks/go_check.py` — `PostToolUse` hook: after an edit to any `.go`
-  file it runs `go build`/`go vet` in `mcp-server/` and fails the edit on error.
+- `.claude/hooks/go_check.py` — `PostToolUse` hook: after an edit to a `.go`
+  file it runs `go build`/`go vet` in the module that owns it (`hr-api/` or
+  `mcp-server/`) and fails the edit on error.

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/go_check.py\""
+            "command": "if command -v python >/dev/null 2>&1; then python \"$CLAUDE_PROJECT_DIR/.claude/hooks/go_check.py\"; else python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/go_check.py\"; fi"
           }
         ]
       }

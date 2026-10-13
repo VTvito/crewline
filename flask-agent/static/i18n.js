@@ -1,6 +1,6 @@
 // ── Lightweight client-side i18n ─────────────────────────────────────────────
 // One dictionary per language, keyed by a stable string key. The active language
-// is a per-browser choice persisted in localStorage (default Italian), mirroring
+// is a per-browser choice persisted in localStorage (default English), mirroring
 // how the model picker stores its selection. Adding a new language = add an entry
 // to I18N below + an <option> to #lang-picker in index.html. Nothing else changes.
 //
@@ -11,7 +11,7 @@
 // This file is a classic (non-module) script so that t()/applyTranslations() are
 // globals shared by every module under static/js/.
 
-const DEFAULT_LANG = 'it';
+const DEFAULT_LANG = 'en';
 const LANG_KEY = 'crewline.language';
 // Old brand prefix (assembled so the residue gate never sees the literal).
 const LEGACY_LANG_KEY = ['skill', 'match'].join('') + '.language';

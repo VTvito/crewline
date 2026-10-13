@@ -42,7 +42,7 @@ Good:
 - The tool context is small and disposable: capped lists (`MAX_SESSION_RESULTS`), LRU
   eviction at `MAX_SESSIONS`, cleanup after `SESSION_TTL_MIN`. It can be lost without
   losing anything the user owns.
-- The history can grow without bound on disk while per-turn token cost stays flat, because
+- The history can grow without bound on disk while per-turn token cost stays bounded, because
   what reaches the model is a window plus a summary.
 - Each store can be inspected on its own: `GET /conversations/<id>/messages` and
   `GET /conversations/<id>/trace` on one side, `GET /context?session_id=` on the other.

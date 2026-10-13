@@ -1,6 +1,6 @@
 // Crewline mock backend for UI checks (no dependencies, Node http only).
 //
-//   node mock-server.mjs [--port 5055]      # standalone
+//   node mock-server.mjs [--port 5055] [--lang it]   # standalone (seed language, default en)
 //   import { startMockServer } from './mock-server.mjs'   # from eval.mjs
 //
 // Serves flask-agent/static/ and fakes every endpoint of the Crewline
@@ -53,7 +53,7 @@ const EMPLOYEES = [
 ];
 
 function answerFor(lang) {
-    const it = lang !== 'en';
+    const it = lang === 'it';
     const rows = EMPLOYEES.map((e) => `| ${e.nome} | ${e.ruolo} | ${e.skills} | ${it ? e.disponibile : e.availableEn} |`).join('\n');
     return it
         ? `Ho trovato **3 dipendenti** con competenze **Azure** e **Kubernetes**:\n\n` +
@@ -73,24 +73,39 @@ const audit = [];
 
 const now = () => new Date().toISOString();
 
+// Language of the seeded sidebar conversations; set by startMockServer({lang}).
+let seedLang = 'en';
+
+const SEED = {
+    en: {
+        titles: ['Staffing the Cybersecurity 2026 tender', 'Kubernetes courses for the DevOps team'],
+        reply: 'Here is a summary of the request.',
+    },
+    it: {
+        titles: ['Staffing gara Cybersecurity 2026', 'Corsi Kubernetes per il team DevOps'],
+        reply: 'Ecco un riepilogo della richiesta.',
+    },
+};
+
 function seedConversations() {
+    conversations.clear();
     const yesterday = new Date(Date.now() - 86400000).toISOString();
     const week = new Date(Date.now() - 4 * 86400000).toISOString();
+    const { titles, reply } = SEED[seedLang];
     [
-        { title: 'Staffing gara Cybersecurity 2026', ts: yesterday },
-        { title: 'Corsi Kubernetes per il team DevOps', ts: week },
+        { title: titles[0], ts: yesterday },
+        { title: titles[1], ts: week },
     ].forEach(({ title, ts }) => {
         const id = randomUUID();
         conversations.set(id, {
             id, title, created_at: ts, updated_at: ts, trace: [], context: null,
             messages: [
                 { id: 1, role: 'user', content: title, created_at: ts, turn_id: 't0' },
-                { id: 2, role: 'assistant', content: 'Ecco un riepilogo della richiesta.', created_at: ts, turn_id: 't0' },
+                { id: 2, role: 'assistant', content: reply, created_at: ts, turn_id: 't0' },
             ],
         });
     });
 }
-seedConversations();
 
 function getOrCreateConversation(id, firstMessage) {
     let c = id && conversations.get(id);
@@ -146,7 +161,7 @@ async function serveStatic(res, pathname) {
 // Produces [kind, payload, delayMs] steps; the stream writes them with delays.
 function buildTurn(body) {
     const message = String(body.message || '');
-    const lang = body.lang === 'en' ? 'en' : 'it';
+    const lang = body.lang === 'it' ? 'it' : 'en';
     const model = MODELS.some((m) => m.id === body.model) ? body.model : MODELS[0].id;
     const conv = getOrCreateConversation(body.conversation_id, message);
     const turnId = randomUUID();
@@ -163,7 +178,7 @@ function buildTurn(body) {
         add('tools', { tools: ['list_incomplete_tenders'] }, 120);
         add('tool_call', { id: listId, name: 'list_incomplete_tenders', args: {} });
         add('status', { tool: 'list_incomplete_tenders' });
-        add('tool_result', { id: listId, name: 'list_incomplete_tenders', ok: true, duration_ms: 212, summary: '3 gare con posizioni scoperte (TENDER-2026-001, TENDER-2026-003, TENDER-2026-004)', count: 3 }, 400);
+        add('tool_result', { id: listId, name: 'list_incomplete_tenders', ok: true, duration_ms: 212, summary: lang === 'en' ? '3 tenders with uncovered roles (TENDER-2026-001, TENDER-2026-003, TENDER-2026-004)' : '3 gare con posizioni scoperte (TENDER-2026-001, TENDER-2026-003, TENDER-2026-004)', count: 3 }, 400);
         const token = randomUUID();
         const args = {
             ruolo: 'Senior Go Developer', required_skills: ['Go', 'Kubernetes', 'AWS'], sede: 'Roma',
@@ -180,7 +195,7 @@ function buildTurn(body) {
             ? `I prepared the action below. **Review it in the Agent panel** and confirm to open the position.\n\n> ${summary}`
             : `Ho preparato l'azione qui sotto. **Rivedila nel pannello Agente** e conferma per aprire la posizione.\n\n> ${summary}`;
         traceEvent(conv, turnId, 'tool_call', { id: listId, name: 'list_incomplete_tenders', args: {} });
-        traceEvent(conv, turnId, 'tool_result', { id: listId, name: 'list_incomplete_tenders', ok: true, duration_ms: 212, summary: '3 gare', count: 3 }, 212);
+        traceEvent(conv, turnId, 'tool_result', { id: listId, name: 'list_incomplete_tenders', ok: true, duration_ms: 212, summary: lang === 'en' ? '3 tenders' : '3 gare', count: 3 }, 212);
         traceEvent(conv, turnId, 'confirmation', pa);
         conv.context = { projects: {}, last_queried_tenders: TENDERS, last_search_results: [] };
         pushMessage(conv, 'assistant', response, { turn_id: turnId, model });
@@ -196,7 +211,7 @@ function buildTurn(body) {
     add('tools', { tools: ['search_employees'] }, 150);
     add('tool_call', { id: callId, name: 'search_employees', args });
     add('status', { tool: 'search_employees' });
-    add('tool_result', { id: callId, name: 'search_employees', ok: true, duration_ms: 348, summary: '3 dipendenti trovati: Giulia Bianchi, Francesco Esposito, Mario Rossi', count: 3 }, 700);
+    add('tool_result', { id: callId, name: 'search_employees', ok: true, duration_ms: 348, summary: (lang === 'en' ? '3 employees found' : '3 dipendenti trovati') + ': Giulia Bianchi, Francesco Esposito, Mario Rossi', count: 3 }, 700);
     const answer = answerFor(lang);
     // Stream the answer in small chunks so the Stop button is observable.
     const chunks = answer.match(/[\s\S]{1,24}/g) || [];
@@ -208,10 +223,10 @@ function buildTurn(body) {
         session_id: conv.id, conversation_id: conv.id, model, provider: 'openrouter', turn_id: turnId, usage,
     });
     traceEvent(conv, turnId, 'tool_call', { id: callId, name: 'search_employees', args });
-    traceEvent(conv, turnId, 'tool_result', { id: callId, name: 'search_employees', ok: true, duration_ms: 348, summary: '3 dipendenti trovati', count: 3 }, 348);
+    traceEvent(conv, turnId, 'tool_result', { id: callId, name: 'search_employees', ok: true, duration_ms: 348, summary: lang === 'en' ? '3 employees found' : '3 dipendenti trovati', count: 3 }, 348);
     traceEvent(conv, turnId, 'usage', usage, usage.duration_ms);
     conv.context = {
-        projects: { apollo: { name: 'Progetto Apollo', roles: [{ title: 'Cloud Architect' }, { title: 'DevOps Engineer' }] } },
+        projects: { apollo: { name: lang === 'en' ? 'Project Apollo' : 'Progetto Apollo', roles: [{ title: 'Cloud Architect' }, { title: 'DevOps Engineer' }] } },
         last_queried_tenders: TENDERS,
         last_search_results: EMPLOYEES.map((e) => ({ id: e.id_dipendente, name: e.nome, role: e.ruolo })),
     };
@@ -222,7 +237,7 @@ function buildTurn(body) {
 }
 
 async function handleStream(req, res, body) {
-    if (!String(body.message || '').trim()) { sendJSON(res, 400, { error: 'Messaggio obbligatorio', code: 'validation_error' }); return; }
+    if (!String(body.message || '').trim()) { sendJSON(res, 400, { error: 'Message is required', code: 'validation_error' }); return; }
     const { steps } = buildTurn(body);
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     let closed = false;
@@ -236,7 +251,7 @@ async function handleStream(req, res, body) {
 }
 
 function handleChat(res, body) {
-    if (!String(body.message || '').trim()) { sendJSON(res, 400, { error: 'Messaggio obbligatorio', code: 'validation_error' }); return; }
+    if (!String(body.message || '').trim()) { sendJSON(res, 400, { error: 'Message is required', code: 'validation_error' }); return; }
     const { steps } = buildTurn(body);
     const last = steps[steps.length - 1];
     sendJSON(res, 200, last[1]);
@@ -244,8 +259,8 @@ function handleChat(res, body) {
 
 function handleConfirm(res, body) {
     const p = pending.get(String(body.token || ''));
-    if (!p) { sendJSON(res, 404, { error: 'Richiesta sconosciuta o scaduta', code: 'not_found' }); return; }
-    if (p.used) { sendJSON(res, 409, { error: 'Azione già decisa', code: 'already_used' }); return; }
+    if (!p) { sendJSON(res, 404, { error: 'Unknown or expired request', code: 'not_found' }); return; }
+    if (p.used) { sendJSON(res, 409, { error: 'Action already decided', code: 'already_used' }); return; }
     p.used = true;
     const conv = conversations.get(p.conversationId);
     const confirmed = body.confirmed === true;
@@ -266,7 +281,7 @@ function handleConfirm(res, body) {
     if (conv) {
         traceEvent(conv, p.turnId, 'confirm_result', {
             token: body.token, tool: p.tool, decision: confirmed ? 'confirmed' : 'cancelled', ok: confirmed,
-            duration_ms: confirmed ? 184 : null, audit_id: auditId, summary: confirmed ? 'JP-2026-016 creata' : '',
+            duration_ms: confirmed ? 184 : null, audit_id: auditId, summary: confirmed ? (lang === 'en' ? 'JP-2026-016 created' : 'JP-2026-016 creata') : '',
         }, confirmed ? 184 : null);
         pushMessage(conv, 'assistant', response, { turn_id: p.turnId, model: p.model });
     }
@@ -326,7 +341,7 @@ async function route(req, res) {
     const cm = p.match(/^\/conversations\/([^/]+)(\/(messages|trace|compact))?$/);
     if (cm) {
         const c = conversations.get(decodeURIComponent(cm[1]));
-        if (!c) return sendJSON(res, 404, { error: 'Conversazione non trovata', code: 'not_found' });
+        if (!c) return sendJSON(res, 404, { error: 'Conversation not found', code: 'not_found' });
         const sub = cm[3];
         if (!sub && m === 'PATCH') {
             const body = await readBody(req);
@@ -336,7 +351,7 @@ async function route(req, res) {
             return sendJSON(res, 200, { success: true, id: c.id, title: c.title });
         }
         if (!sub && m === 'DELETE') { conversations.delete(c.id); return sendJSON(res, 200, { success: true, id: c.id }); }
-        if (sub === 'messages' && m === 'GET') return sendJSON(res, 200, { id: c.id, title: c.title, model: MODELS[0].id, lang: 'it', messages: c.messages });
+        if (sub === 'messages' && m === 'GET') return sendJSON(res, 200, { id: c.id, title: c.title, model: MODELS[0].id, lang: seedLang, messages: c.messages });
         if (sub === 'trace' && m === 'GET') return sendJSON(res, 200, { events: c.trace });
         if (sub === 'compact' && m === 'POST') {
             const n = Math.max(0, c.messages.length - 4);
@@ -349,7 +364,9 @@ async function route(req, res) {
     return sendJSON(res, 404, { error: 'not found' });
 }
 
-export function startMockServer(port = 0, host = '127.0.0.1') {
+export function startMockServer(port = 0, host = '127.0.0.1', { lang = 'en' } = {}) {
+    seedLang = lang === 'it' ? 'it' : 'en';
+    seedConversations();
     const server = http.createServer((req, res) => {
         route(req, res).catch((e) => {
             if (!res.headersSent) sendJSON(res, 500, { error: 'mock error', detail: String(e) });
@@ -369,6 +386,7 @@ export function startMockServer(port = 0, host = '127.0.0.1') {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const i = process.argv.indexOf('--port');
     const port = i > -1 ? parseInt(process.argv[i + 1], 10) || 5055 : 5055;
-    const { url } = await startMockServer(port);
+    const li = process.argv.indexOf('--lang');
+    const { url } = await startMockServer(port, '127.0.0.1', { lang: li > -1 ? process.argv[li + 1] : 'en' });
     console.log(`Crewline mock backend listening on ${url}`);
 }

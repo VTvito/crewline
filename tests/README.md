@@ -54,8 +54,8 @@ se la cartella manca).
 (SSE compreso, conferma HITL, conversazioni, trace, audit). `eval.mjs --mock` lo avvia
 su una porta libera e guida Chromium con Playwright: ~70 check (Markdown, timeline
 agente, card di conferma, Stop, palette `/`, dark mode, drawer mobile, nessun errore in
-console) e rigenera gli screenshot `01-08` in `docs/screenshots/` (il `09` e' una
-cattura manuale contro lo stack vero). Esce con 1 se un check fallisce.
+console) e rigenera gli screenshot `01-08` in `docs/screenshots/` (in inglese; con `--lang it`
+la serie italiana in `docs/screenshots/it/`). Esce con 1 se un check fallisce.
 
 ```powershell
 cd tools/ui-eval

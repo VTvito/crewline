@@ -1,11 +1,12 @@
 # Architecture
 
-Crewline is an agentic HR copilot: a chat UI where an HR user asks questions about
-tenders, employees, skill gaps and training, and can also **change** HR data — but only
-after confirming the change in the interface.
+Crewline is a reference agent built for study: a chat UI over a single tool-calling loop,
+where the worked example is an HR user asking about tenders, employees, skill gaps and
+training, and **changing** HR data only after confirming the change in the interface.
 
-This document describes what the running system does, endpoint by endpoint. Every claim
-here was checked against the code; file and line references point at the source of truth.
+This document describes what the running system does, endpoint by endpoint, and names the
+function that does it. For a reading order through the code see
+[LEARNING-PATH.md](LEARNING-PATH.md).
 
 Related: [DEVELOPMENT.md](DEVELOPMENT.md) (how to run and extend it),
 [SYSTEM-PROMPT.md](SYSTEM-PROMPT.md) (prompt design), [DEMO-SCRIPT.md](DEMO-SCRIPT.md)
@@ -38,8 +39,10 @@ hr-api             hr-api/           Go + SQLite port 8080
 | hr-api vs the OpenAPI specs | `openapi/*.yaml` is the contract; `hr-api/seed/*.json` is generated from the examples in those specs (`hr-api/seed/_extract.py`). The demo data and the documented API cannot drift apart. |
 
 The split also draws the security boundary: writes reach the data layer only through the
-tool server, and the tool server runs a write only when the user has confirmed it
-(section 5).
+tool server, and the Flask agent calls a mutating tool only after the user has confirmed
+it ([section 4](#4-the-human-in-the-loop-write-flow)). The tool server itself has no
+notion of confirmation: it runs a write for any caller that holds the shared token, so
+the gate is only as strong as that secret.
 
 ## 2. The two memories
 
@@ -107,7 +110,9 @@ Mechanics worth knowing:
   LLM or tool call is made.
 - **Tool output is fenced.** Every tool result is wrapped by `guardrails.wrap_tool_output()`
   with a per-turn nonce before it is appended to the message list
-  ([SYSTEM-PROMPT.md](SYSTEM-PROMPT.md#4-the-tool-output-fence)).
+  ([SYSTEM-PROMPT.md](SYSTEM-PROMPT.md#4-the-tool-output-fence)). Two paths are not
+  fenced: the tool context index and the compaction summary, both of which contain
+  tool-derived text and are placed in the system prompt.
 - **Budgets are enforced inside the loop**: `MAX_TOOL_CALL_ITERATIONS` (LLM rounds),
   `MAX_TOOL_CALLS_PER_TURN` (executed tools; extra calls get an error result the model can
   act on), `TURN_TIME_BUDGET_S` (wall clock, checked before every LLM and tool call),
@@ -133,7 +138,7 @@ sequenceDiagram
     F->>S: create_pending_action conv, client_id, tool, args, ttl
     S-->>F: token and expires_at
     F-->>B: SSE confirmation with pending_action: token, tool, arguments, summary, expires_at
-    Note over B,F: the turn ends here; arguments stay server-side, only the token is in the browser
+    Note over B,F: the turn ends here. Arguments stay server-side, only the token is in the browser
 
     B->>F: POST /chat/confirm with token and confirmed true
     F->>S: claim_pending_action token, atomic, a replay gets 409
@@ -285,5 +290,8 @@ What it does **not** do, and you should know before exposing it:
 - **The tool server is stateful in RAM.** Running more than one replica would split the
   session context; it is a single-process design.
 
+- **The tool server does not verify the confirmation.** It runs a mutating tool for any
+  caller with `MCP_SHARED_TOKEN`, and the default token is public.
+
 Next: [DEVELOPMENT.md](DEVELOPMENT.md) to run it, [ROADMAP.md](ROADMAP.md) for what is
-missing.
+missing, [EXERCISES.md](EXERCISES.md) to close some of these gaps yourself.

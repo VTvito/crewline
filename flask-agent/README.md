@@ -81,7 +81,7 @@ fonte di verita', qui solo le variabili che servono per partire.
 | `LLM_MODEL` / `LLM_MODELS` | `gpt-4o-mini` / — | modello di default / lista fissa (disattiva il catalogo live) |
 | `MCP_SERVER_URL`, `MCP_SHARED_TOKEN` | `http://localhost:8083`, — | tool server e token `X-Agent-Token` (lo stesso valore sul tool server) |
 | `CHAT_DB_PATH` | `data/chat.db` | SQLite dello storico |
-| `APP_DEFAULT_LANG` | `it` | lingua di fallback (`it`/`en`) |
+| `APP_DEFAULT_LANG` | `en` | lingua di fallback (`it`/`en`) |
 | `FLASK_HOST`, `FLASK_PORT` | `127.0.0.1`, `5000` | bind del server |
 
 Budget e limiti di un turno (`MAX_TOOL_CALL_ITERATIONS`, `MAX_TOOL_CALLS_PER_TURN`,
