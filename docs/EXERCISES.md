@@ -160,8 +160,8 @@ a help desk, a warehouse).
   and a few strings (`SYSTEM_PROMPT_FALLBACK`, the summary prompt in `_summarize()`, the
   "show all" rewrite in `_prepare_turn()`, the content-filter hint in `MESSAGES`); in
   `guardrails.py`, `refusal_message()`
-- in `static/`: the texts and example prompts in `i18n.js`, the follow-up chips in
-  `js/chat.js`, the session-context list in `js/agentPanel.js` (`refreshContext()`)
+- in `static/`: the texts, example prompts and tool and parameter labels (`tool_*`, `arg_*`) in
+  `i18n.js`, the follow-up chips in `js/chat.js`, the record ids in `js/gate.js` (`RECORD_KEYS`), the session-context list in `js/agentPanel.js` (`refreshContext()`)
 - the scripted backend of the UI check, `tools/ui-eval/mock-server.mjs`, and the live smoke
   flows in `tests/`
 

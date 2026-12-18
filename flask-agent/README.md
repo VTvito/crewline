@@ -81,7 +81,7 @@ that file is the source of truth; below are only the ones needed to start.
 |-----|---------|---------|
 | `LLM_PROVIDER` | `openai` | `openai` or `openrouter` |
 | `OPENAI_API_KEY` / `OPENROUTER_API_KEY` | — | provider key (required) |
-| `LLM_MODEL` / `LLM_MODELS` | `gpt-4o-mini` / — | default model / fixed list (disables the live catalog) |
+| `LLM_MODEL` / `LLM_MODELS` | `gpt-4o-mini`, or `nvidia/nemotron-3.5-lightning:free` with OpenRouter / — | default model / fixed list (disables the live catalog) |
 | `MCP_SERVER_URL`, `MCP_SHARED_TOKEN` | `http://localhost:8083`, — | tool server and `X-Agent-Token` value (same value on the tool server) |
 | `CHAT_DB_PATH` | `data/chat.db` | chat history SQLite file |
 | `APP_DEFAULT_LANG` | `en` | fallback language (`en`/`it`) |

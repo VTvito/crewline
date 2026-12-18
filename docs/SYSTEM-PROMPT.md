@@ -20,10 +20,14 @@ Files: `flask-agent/SYSTEM_PROMPT.it.md` and `flask-agent/SYSTEM_PROMPT.en.md`
 The result is cached by file modification time, so editing the Markdown takes effect on
 the next request — no restart while iterating on wording.
 
-The language comes from the request (`lang` field, sent by the UI picker), validated by
+The language of the prompt comes from the request (`lang` field, sent by the UI picker), validated by
 `resolve_lang()` against `("it", "en")` with `APP_DEFAULT_LANG` (default `en`) as the
-fallback. The same choice selects the server-side message strings and the fence note
-language.
+fallback. The same choice selects the server-side message strings, including the sentence that
+describes a write, and the fence note language.
+
+The language of the **answer** is a different thing: both prompts tell the model to follow the
+user's latest message, and to fall back on the prompt's own language when the message does not
+show one. This is an instruction, not a check in the code, so a small model can get it wrong.
 
 ## 2. What the model actually receives
 
@@ -35,6 +39,7 @@ language.
 | Today's date | `date.today()` | so "upcoming" and "past" mean something |
 | Session context | `_fetch_context_info()` -> `GET /context` on the tool server | the engagement and consultant reference index used for ordinal references |
 | Conversation summary | `conv["summary"]`, when compaction has run | the older turns, folded |
+| Reply language | `MESSAGES[lang]["reply_language"]` | kept last, where a small model is more likely to follow it |
 
 Then come the recent messages (`MAX_HISTORY_MESSAGES`) and the new user message. A user
 message that looks like an injection attempt adds one more short system note

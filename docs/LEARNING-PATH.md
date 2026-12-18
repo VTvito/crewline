@@ -8,7 +8,7 @@ Functions are named rather than given line numbers, because lines move. Search f
 
 Before reading, watch a turn happen. Either start the scripted UI
 (`node tools/ui-eval/mock-server.mjs`, then http://localhost:5055) or the real stack
-([DEMO-SCRIPT.md](DEMO-SCRIPT.md)), ask a question, and keep the Agent panel open. Everything
+([DEMO-SCRIPT.md](DEMO-SCRIPT.md)), ask a question, and keep the **Behind the scenes** panel open. Everything
 that panel shows is produced by the code below.
 
 ## Part 1: a turn that reads
@@ -97,7 +97,8 @@ persisted, usage is reported, and a long conversation is folded into a summary.
 
 - `app.py`: the mutating branch inside `_turn_body()`
 - `chat_store.py`: `create_pending_action()`
-- `static/js/agentPanel.js`: `showPending()`
+- `static/js/chat.js`: `finishConfirmation()`
+- `static/js/gate.js`: `createGate()`
 
 When the requested tool is `mutating`, nothing is executed. The call and its arguments are
 stored in SQLite with an owner and an expiry, and the stream ends with a `confirmation` event

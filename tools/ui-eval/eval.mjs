@@ -7,9 +7,9 @@
 //
 // It drives the app with Chromium to (a) capture the README screenshots into
 // docs/screenshots/ and (b) assert the UX: onboarding hint + help guide, model
-// picker, language switch, a streamed answer (Markdown table, Agent timeline,
-// metrics, context), the human-in-the-loop card (confirm → timeline + audit),
-// Stop during streaming, the "/" palette, dark mode persistence, mobile drawers,
+// picker, language switch, a streamed answer (steps, Markdown table, timeline,
+// metrics, context), the gate that holds a write (focus, confirm, cancel, failed
+// write, receipt after a reload), Stop during streaming, the "/" palette, dark mode persistence, mobile drawers,
 // no console errors and no horizontal scroll at 375px.
 //
 // The chat/HITL checks need the scripted mock backend (deterministic answers,
@@ -52,15 +52,13 @@ const check = (name, cond) => {
 };
 const shot = (page, name, opts = {}) => page.screenshot({ path: resolve(SHOTS, `${name}.png`), ...opts });
 
-// Third-party font loading may fail offline: not an app error.
-const IGNORED = [/fonts\.googleapis\.com/, /fonts\.gstatic\.com/];
+// Everything is served locally: a request to another host is a regression.
 function trackErrors(page, sink) {
+    const origin = new URL(BASE_URL).origin;
+    page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(origin)) sink.push(`third-party request: ${r.url()}`); });
     page.on('console', (m) => {
         if (m.type() !== 'error') return;
-        const text = m.text();
-        const loc = (m.location() && m.location().url) || '';
-        if (IGNORED.some((r) => r.test(text) || r.test(loc))) return;
-        sink.push(text);
+        sink.push(m.text());
     });
     page.on('pageerror', (e) => sink.push(String(e)));
 }
@@ -90,9 +88,13 @@ try {
 
     console.log('\n# Shell');
     check('page title is Crewline', (await page.title()).startsWith('Crewline'));
-    check('empty state shows 4 example prompts', (await page.locator('#chat-container .example-btn').count()) === 4);
+    check('empty state shows 3 example prompts, the last one a write', (await page.locator('#chat-container .example-btn').count()) === 3
+        && (await page.locator('#chat-container .start.is-write').count()) === 1);
     check('conversations sidebar is visible', await page.locator('#conv-sidebar').isVisible());
     check('agent panel is visible', await page.locator('#agent-panel').isVisible());
+    check('empty agent sections are hidden behind one explanation', await page.locator('#agent-intro').isVisible()
+        && (await page.locator('.ap-section:visible').count()) === 0);
+    check('the local font is loaded', await page.evaluate(() => document.fonts.check('16px Barlow')));
 
     console.log('\n# First-visit onboarding');
     const hint = page.locator('#onboard-hint');
@@ -149,7 +151,7 @@ try {
     await page.selectOption('#lang-picker', 'en');
     await page.waitForTimeout(200);
     check('help button title localizes to English', (await page.locator('#help-button').getAttribute('title')) === 'Guide & tips');
-    check('empty state localizes to English', (await page.locator('.empty-title').textContent()) === 'How can I help you today?');
+    check('empty state localizes to English', (await page.locator('.empty-title').textContent()) === 'See how an agent works, and where it stops');
     await page.selectOption('#lang-picker', LANG);
     await page.waitForTimeout(200);
 
@@ -174,18 +176,21 @@ try {
         await input.press('Enter');
         check('Stop button appears during streaming', await visibleSoon(page.locator('#stop-button'), 1500));
         check('send button shows the busy state', await page.locator('#send-button.busy').count() === 1);
-        check('inline tool status is shown', await visibleSoon(page.locator('.message.assistant .bubble-status code'), 2500));
+        check('the running tool is shown as a step', await visibleSoon(page.locator('.steps.is-live .step.is-running code', { hasText: 'search_consultants' }), 2500));
         check('answer finishes with follow-up chips', await visibleSoon(page.locator('.followups .chip'), 10000));
         check('Stop button hidden after the answer', !(await page.locator('#stop-button').isVisible()));
         check('user bubble rendered', (await page.locator('.message.user .bubble').count()) === 1);
         check('markdown table rendered in a scroll wrapper', (await page.locator('.message.assistant .md .table-wrap table tbody tr').count()) === 3);
         check('markdown bold rendered', (await page.locator('.message.assistant .md strong').count()) > 0);
-        check('tools-used line lists search_consultants', ((await page.locator('.bubble-tools').last().textContent()) || '').includes('search_consultants'));
+        check('steps fold into a summary above the answer', (await page.locator('.steps:not([open]):not(.is-live)').count()) === 1 && (await page.locator('.step').count()) === 1);
+        await page.locator('.steps-summary').click();
+        check('the summary opens the steps', await visibleSoon(page.locator('.step code', { hasText: 'search_consultants' }), 1000));
         check('copy and regenerate actions shown', (await page.locator('.copy-btn').count()) >= 1 && (await page.locator('.regen-btn').count()) === 1);
         check('agent timeline has a completed tool entry', (await page.locator('#timeline .tl-entry .tl-status.ok').count()) >= 1);
         check('one timeline entry per tool call (legacy events not duplicated)', (await page.locator('#timeline .tl-turn').last().locator('.tl-entry').count()) === 1);
         check('timeline entry shows item count', ((await page.locator('#timeline .tl-entry .tl-meta').first().textContent()) || '').includes('3'));
         const metricsText = ((await page.locator('#metrics-view').textContent()) || '').replace(/[.,\s  ]/g, '');
+        check('agent intro gives way to the sections', !(await page.locator('#agent-intro').isVisible()));
         check('metrics are shown (tokens + model)', await page.locator('#metrics-view').isVisible()
             && metricsText.includes('3396') && metricsText.includes('openai/gpt-4o-mini'));
         check('session context populated', await visibleSoon(page.locator('#context-view .ctx-block'), 3000));
@@ -194,18 +199,42 @@ try {
         console.log('\n# Human-in-the-loop confirmation');
         await input.fill(PROMPTS.write);
         await input.press('Enter');
-        check('pending action card appears', await visibleSoon(page.locator('#pending-card .pending-card'), 6000));
-        check('pending card lists the arguments', (await page.locator('#pending-card .pending-args tr').count()) >= 5);
-        check('chat shows the review button', await page.locator('.review-btn').isVisible());
+        const gate = page.locator('.message.assistant .gate').last();
+        const gateIs = (st) => visibleSoon(page.locator(`.message.assistant:has(.gate) .gate[data-state="${st}"]`).last(), 6000);
+        check('the gate appears in the chat, waiting', await gateIs('waiting'));
+        check('gate lists the arguments with readable labels', (await gate.locator('.gate-field').count()) >= 5
+            && !((await gate.locator('.gate-fields').textContent()) || '').includes('_'));
+        check('gate can show the exact call', ((await gate.locator('.gate-call pre').textContent()) || '').includes('engagement_reference'));
+        check('focus is on the card, not on Confirm', await page.evaluate(() => document.activeElement?.classList.contains('gate')));
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(300);
+        check('a stray Enter does not confirm the write', (await gate.getAttribute('data-state')) === 'waiting');
         check('timeline shows the action awaiting confirmation', (await page.locator('#timeline .tl-entry.is-confirm').count()) >= 1);
-        await page.waitForTimeout(250);
         await shot(page, '07-agent-panel-hitl');
-        await page.locator('#pending-confirm').click();
+        await gate.locator('.gate-confirm').click();
         check('confirmed outcome appears in the chat', await visibleSoon(page.locator('.message.assistant .md', { hasText: 'SR-2026-016' }), 5000));
         check('timeline marks the action confirmed', await visibleSoon(page.locator('#timeline .tl-entry[data-entry-id^="confirm-"] .tl-status.ok'), 3000));
         check('audit list shows the confirmed write', await visibleSoon(page.locator('#audit-list .audit-item .tag-ok'), 3000));
-        await page.waitForTimeout(2000);
-        check('pending card clears after the decision', (await page.locator('#pending-card .pending-card').count()) === 0);
+        check('the gate stays as a receipt with the record id', await gateIs('recorded') && ((await gate.textContent()) || '').includes('SR-2026-016'));
+        check('a decided gate has no buttons left', (await gate.locator('button').count()) === 0);
+
+        console.log('\n# Cancelled and failed writes');
+        await input.fill(PROMPTS.write);
+        await input.press('Enter');
+        await visibleSoon(page.locator('.gate[data-state="waiting"]'), 6000);
+        await gate.locator('.gate-cancel').click();
+        check('cancelling leaves a receipt that says so', await gateIs('cancelled'));
+        // A confirmed write can fail: the server says so in function_calls[].error.
+        await page.route('**/chat/confirm', (r) => r.fulfill({ json: {
+            response: 'The write failed.', confirmed: true, audit_id: 9, usage: null,
+            function_calls: [{ function: 'create_staffing_request', arguments: {}, error: 'staffing-api is unavailable' }],
+        } }));
+        await input.fill(PROMPTS.write);
+        await input.press('Enter');
+        await visibleSoon(page.locator('.gate[data-state="waiting"]'), 6000);
+        await gate.locator('.gate-confirm').click();
+        check('a failed write is not shown as recorded', await gateIs('failed') && ((await gate.textContent()) || '').includes('staffing-api is unavailable'));
+        await page.unroute('**/chat/confirm');
 
         console.log('\n# Stop');
         await input.fill(PROMPTS.search);
@@ -225,13 +254,22 @@ try {
     await page.waitForTimeout(600);
     check('dark theme persists across reload', (await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === 'dark');
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    check('dark background applied', bg !== 'rgb(241, 245, 249)' && bg !== 'rgb(255, 255, 255)');
+    check('dark background applied', bg === 'rgb(21, 38, 30)');
     if (RUN_CHAT) {
         check('reload reopens the active conversation', (await page.locator('.message').count()) > 0);
         const names = await page.locator('#timeline .tl-name').allTextContents();
-        check('timeline rebuilt from the trace (3 turns, no unnamed entries)',
-            (await page.locator('#timeline .tl-turn').count()) === 3 && names.length > 0 && !names.includes('?'));
-        check('replayed HITL entry shows the confirmed write', (await page.locator('#timeline .tl-entry[data-entry-id^="confirm-"]').count()) === 1);
+        check('timeline rebuilt from the trace (5 turns, no unnamed entries)',
+            (await page.locator('#timeline .tl-turn').count()) === 5 && names.length > 0 && !names.includes('?'));
+        check('timeline replays the three proposed writes', (await page.locator('#timeline .tl-entry[data-entry-id^="confirm-"]').count()) === 3);
+        // The third decision never reached the mock, so that write is still open.
+        const states = await page.locator('.gate').evaluateAll((gs) => gs.map((g) => g.dataset.state));
+        check('receipts and the open gate are back after a reload', states.join() === 'recorded,cancelled,waiting');
+        check('the replayed receipt has the record id', ((await page.locator('.gate').first().locator('.gate-record').textContent()) || '') === 'SR-2026-016');
+    }
+    if (RUN_CHAT) {
+        check('a cancelled write is not listed as an error', !((await page.locator('#timeline').textContent()) || '').includes(LANG === 'it' ? 'errore' : 'error'));
+        await page.locator('.gate').first().evaluate((n) => n.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(200);
     }
     await shot(page, '08-dark-mode');
     await page.locator('#theme-toggle').click();
@@ -272,6 +310,15 @@ try {
     await mpage.waitForTimeout(300);
     check('agent drawer closes from its close button', (await mpage.locator('#agent-panel.open').count()) === 0);
     check('still no horizontal scroll after drawers', await noHorizontalScroll(mpage));
+
+    if (RUN_CHAT) {
+        await mpage.locator('.start.is-write .example-btn').click();
+        check('the write example reaches the gate on mobile', await visibleSoon(mpage.locator('.gate[data-state="waiting"]'), 6000));
+        await mpage.waitForTimeout(400);
+        check('the gate opens from its top, inside the chat', await mpage.evaluate(() =>
+            document.querySelector('.gate').getBoundingClientRect().top >= document.getElementById('chat-scroll').getBoundingClientRect().top));
+        check('no horizontal scroll with the gate', await noHorizontalScroll(mpage));
+    }
 
     await mpage.locator('#help-button').click();
     check('guide opens on mobile', await mpage.locator('#help-modal').isVisible());

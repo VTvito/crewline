@@ -1,14 +1,17 @@
 // Chat pane: message rendering (user / assistant with sanitized Markdown),
-// streaming over SSE (contract v1), inline tool status, Stop (AbortController),
-// Copy / Regenerate, follow-up chips, empty state, textarea autogrow, the "/"
-// command palette and the busy state. Every agent event is also forwarded to the
-// Agent panel (timeline, pending action, metrics, context).
+// streaming over SSE (contract v1), the steps of the running turn, the gate that
+// holds a proposed write (gate.js), Stop (AbortController), Copy / Regenerate,
+// follow-up chips, empty state, textarea autogrow, the "/" command palette and
+// the busy state. Every agent event is also forwarded to the Agent panel
+// (timeline, metrics, context).
 
 import { api, streamChat } from './api.js';
 import { state, t, i18n, emit, on } from './state.js';
-import { el, icon, toast, setPanel, isMobile } from './ui.js';
+import { el, icon, toast, isMobile } from './ui.js';
 import { setMarkdown } from './markdown.js';
 import { setActiveConversation, loadConversations } from './conversations.js';
+import { createGate, outcomeOf, recordIdOf, isWriteTool } from './gate.js';
+import { createSteps } from './steps.js';
 import * as agent from './agentPanel.js';
 
 const chatContainer = document.getElementById('chat-container');
@@ -62,7 +65,7 @@ export function showEmptyState() {
     const node = emptyTpl.content.firstElementChild.cloneNode(true);
     i18n.applyTranslations(node);
     node.querySelectorAll('.example-btn').forEach((btn) => {
-        btn.addEventListener('click', () => usePrompt(btn.dataset.message));
+        btn.addEventListener('click', () => sendMessage(btn.dataset.message));
     });
     chatContainer.appendChild(node);
     chatScroll.scrollTop = 0;
@@ -73,7 +76,7 @@ function removeEmptyState() {
     if (es) es.remove();
 }
 
-// Drop a prompt into the input (examples, help guide) ready to be sent.
+// Drop a prompt into the input (help guide) ready to be sent.
 export function usePrompt(msg) {
     if (!msg) return;
     userInput.value = msg;
@@ -82,60 +85,29 @@ export function usePrompt(msg) {
 }
 
 // ── Message DOM ──────────────────────────────────────────────────────────────
-function avatarFor(role) {
-    if (role === 'user') {
-        const initial = (t('userLabel') || 'U').trim().charAt(0).toUpperCase();
-        return el('div', { class: 'avatar', 'aria-hidden': 'true', text: initial });
-    }
-    const svg = icon('mark', 'avatar-mark');
-    svg.setAttribute('viewBox', '0 0 32 32');
-    return el('div', { class: 'avatar', 'aria-hidden': 'true' }, [svg]);
-}
-
 // Build a message row. Returns handles to the parts callers fill in.
-function addMessage(role, { text = '', createdAt = null, markdown = role === 'assistant' } = {}) {
+function addMessage(role, { text = '', createdAt = null, markdown = role === 'assistant', turnId = '' } = {}) {
     removeEmptyState();
-    const wrap = el('div', { class: 'bubble-wrap' });
-    const meta = el('div', { class: 'bubble-meta' }, [
-        el('span', { class: 'bubble-author', text: role === 'user' ? t('userLabel') : t('assistantLabel') }),
+    const mine = role === 'user';
+    const meta = el('div', { class: `bubble-meta${mine ? ' sr-only' : ''}` }, [
+        el('span', { class: 'bubble-author', text: mine ? t('userLabel') : t('assistantLabel') }),
         el('time', { class: 'bubble-time', text: timeLabel(createdAt) }),
     ]);
     const bubble = el('div', { class: `bubble${markdown ? ' md' : ''}` });
     if (text) {
         if (markdown) setMarkdown(bubble, text); else bubble.textContent = text;
     }
-    wrap.appendChild(meta);
-    wrap.appendChild(bubble);
-    const row = el('div', { class: `message ${role}` }, [avatarFor(role), wrap]);
+    const wrap = el('div', { class: 'bubble-wrap' }, [meta, bubble]);
+    const row = el('div', { class: `message ${role}`, 'data-turn-id': turnId }, [wrap]);
     chatContainer.appendChild(row);
     return { row, wrap, bubble, meta };
 }
 
-function setStatus(bubble, text) {
-    bubble.classList.remove('md');
-    bubble.replaceChildren(el('span', { class: 'bubble-status' }, [el('span', { class: 'spinner-dot', 'aria-hidden': 'true' }), text]));
-}
-
-function setToolStatus(bubble, tool) {
-    const label = t('usingTool', { tool: '\u0000' }).split('\u0000');
-    bubble.classList.remove('md');
-    bubble.replaceChildren(el('span', { class: 'bubble-status' }, [
-        el('span', { class: 'spinner-dot', 'aria-hidden': 'true' }),
-        label[0] || '', el('code', { text: tool }), label[1] || '',
-    ]));
-}
-
-function addToolsLine(wrap, tools) {
-    const names = [...new Set(tools)].filter(Boolean);
-    if (!names.length) return;
-    const parts = t('mcpToolsUsed', { tools: '\u0000' }).split('\u0000');
-    const line = el('div', { class: 'bubble-tools' }, [parts[0] || '']);
-    names.forEach((n, i) => {
-        if (i) line.appendChild(document.createTextNode(', '));
-        line.appendChild(el('code', { text: n }));
-    });
-    if (parts[1]) line.appendChild(document.createTextNode(parts[1]));
-    wrap.appendChild(line);
+// Put the steps of the turn between the author line and the answer.
+function addSteps(reply, options) {
+    reply.steps = createSteps(options);
+    reply.wrap.insertBefore(reply.steps.node, reply.bubble);
+    return reply.steps;
 }
 
 async function copyText(text) {
@@ -205,6 +177,10 @@ function addFollowUps(wrap, tools) {
 }
 
 // ── Rendering a stored conversation ──────────────────────────────────────────
+// Results of the writes confirmed in the open conversation, "turn/tool" -> JSON
+// text: the receipt takes the record id from here.
+const storedResults = new Map();
+
 export function renderConversation(messages) {
     const rows = Array.isArray(messages) ? messages : [];
     if (!rows.some((m) => m.role === 'user' || (m.role === 'assistant' && m.content))) {
@@ -212,6 +188,10 @@ export function renderConversation(messages) {
         return;
     }
     chatContainer.replaceChildren();
+    chatContainer.classList.remove('is-opening');
+    void chatContainer.offsetWidth;   // restart the fade when switching quickly
+    chatContainer.classList.add('is-opening');
+    storedResults.clear();
     let pendingTools = [];
     let lastAssistant = null;
     state.lastUserMessage = '';
@@ -226,13 +206,16 @@ export function renderConversation(messages) {
                 if (name) pendingTools.push(name);
             });
             if (!m.content) return;   // intermediate tool-calling step
-            const parts = addMessage('assistant', { text: m.content, createdAt: m.created_at });
-            addToolsLine(parts.wrap, pendingTools);
+            const parts = addMessage('assistant', { text: m.content, createdAt: m.created_at, turnId: m.turn_id || '' });
+            // A write is drawn as a gate (see restoreGates), not as a step.
+            addSteps(parts, { names: pendingTools.filter((n) => !isWriteTool(n)) });
             addActions(parts.wrap, m.content, { regenerate: false });
             lastAssistant = { parts, tools: pendingTools };
             pendingTools = [];
+        } else if (m.role === 'tool' && isWriteTool(m.name)) {
+            storedResults.set(`${m.turn_id}/${m.name}`, m.content);
         }
-        // role=tool / system rows are part of the trace, not of the chat.
+        // Other tool / system rows are part of the trace, not of the chat.
     });
     if (lastAssistant) {
         const bar = lastAssistant.parts.wrap.querySelector('.bubble-actions');
@@ -240,6 +223,32 @@ export function renderConversation(messages) {
         addFollowUps(lastAssistant.parts.wrap, lastAssistant.tools);
     }
     scrollToBottom(true);
+}
+
+// The trace knows which turns proposed a write and how each one ended: put the
+// gate back where it was, still open or as a receipt.
+function restoreGates({ conversationId, writes }) {
+    if (conversationId !== state.conversationId) return;
+    writes.forEach(({ turnId, pa, result }) => {
+        const rows = [...chatContainer.querySelectorAll('.message.assistant')].filter((r) => r.dataset.turnId === turnId);
+        if (!rows.length || rows.some((r) => r.querySelector('.gate'))) return;
+        // The proposal is followed, once decided, by the message with the outcome.
+        const row = rows[result ? Math.max(rows.length - 2, 0) : rows.length - 1];
+        let outcome = null;
+        if (result) {
+            const cancelled = result.decision === 'cancelled';
+            let stored = null;
+            try { stored = JSON.parse(storedResults.get(`${turnId}/${pa.tool}`)); } catch (e) { /* truncated or missing */ }
+            outcome = {
+                state: cancelled ? 'cancelled' : (result.ok === false ? 'failed' : 'recorded'),
+                error: result.error, auditId: result.audit_id, recordId: recordIdOf(pa.tool, stored),
+            };
+            if (cancelled && rows.length > 1) rows[rows.length - 1].remove();   // the receipt says it
+        }
+        row.querySelectorAll('.bubble-actions').forEach((n) => n.remove());
+        mountGate({ row, wrap: row.querySelector('.bubble-wrap'), bubble: row.querySelector('.bubble') }, pa, outcome);
+    });
+    scrollToBottom();
 }
 
 // ── Busy state ───────────────────────────────────────────────────────────────
@@ -325,7 +334,8 @@ export async function sendMessage(rawText) {
     state.lastUserMessage = text;
     addMessage('user', { text, markdown: false });
     const reply = addMessage('assistant');
-    setStatus(reply.bubble, t('thinking'));
+    const steps = addSteps(reply, { live: true });
+    reply.row.classList.add('is-running');
     scrollToBottom(true);
 
     setBusy(true);
@@ -340,7 +350,6 @@ export async function sendMessage(rawText) {
     const renderAnswer = () => {
         renderQueued = false;
         if (terminal || myController.signal.aborted) return;
-        reply.bubble.classList.add('md', 'is-streaming');
         setMarkdown(reply.bubble, answer);
         scrollToBottom();
     };
@@ -359,23 +368,28 @@ export async function sendMessage(rawText) {
                     setActiveConversation(data.conversation_id);
                 }
                 agent.beginTurn(data.turn_id);
+                reply.row.dataset.turnId = data.turn_id || '';
                 break;
             case 'delta':
+                if (!answer) steps.settle();
                 answer += data.text || '';
                 queueRender();
                 break;
             case 'tool_call':
             case 'status': {
                 const name = data.name || data.tool;
-                if (name) tools.push(name);
-                if (!answer && name) setToolStatus(reply.bubble, name);
+                if (name) {
+                    tools.push(name);
+                    steps.start(data.id, name);
+                    scrollToBottom();
+                }
                 agent.handleEvent(kind, data);
                 if (kind === 'tool_call') emit('agent:activity');
                 break;
             }
             case 'tool_result':
                 agent.handleEvent(kind, data);
-                if (!answer) setStatus(reply.bubble, t('thinking'));
+                steps.finish(data.id, data);
                 break;
             case 'tools':
                 (data.tools || []).forEach((n) => tools.push(n));
@@ -386,7 +400,7 @@ export async function sendMessage(rawText) {
                 break;
             case 'confirmation':
                 terminal = 'confirmation';
-                finishConfirmation(reply, data, tools);
+                finishConfirmation(reply, data);
                 break;
             case 'error':
                 terminal = 'error';
@@ -433,7 +447,7 @@ export async function sendMessage(rawText) {
     } catch (err) {
         if (err && err.name === 'AbortError') {
             agent.finishTurn({ interrupted: true });
-            finishInterrupted(reply, answer, tools);
+            finishInterrupted(reply, answer);
         } else {
             agent.finishTurn({ interrupted: false });
             showError(reply, t('connError'));
@@ -441,85 +455,103 @@ export async function sendMessage(rawText) {
     } finally {
         if (controller === myController) controller = null;
         setBusy(false);
-        reply.bubble.classList.remove('is-streaming');
+        reply.row.classList.remove('is-running');
         if (state.conversationId) {
             loadConversations();
             agent.refreshContext(state.conversationId);
         }
-        if (!isMobile()) userInput.focus();
+        if (!isMobile() && terminal !== 'confirmation') userInput.focus();
     }
 }
 
 function finishAnswer(reply, text, tools) {
-    reply.bubble.classList.remove('is-streaming');
+    if (reply.steps) reply.steps.settle();
     reply.bubble.classList.add('md');
     setMarkdown(reply.bubble, text || t('noResponse'));
     reply.meta.querySelector('.bubble-time').textContent = timeLabel();
-    addToolsLine(reply.wrap, tools);
     addActions(reply.wrap, text || '');
     addFollowUps(reply.wrap, tools);
     scrollToBottom();
 }
 
-function finishInterrupted(reply, text, tools) {
-    reply.bubble.classList.remove('is-streaming');
-    if (text) {
-        reply.bubble.classList.add('md');
-        setMarkdown(reply.bubble, text);
-    } else {
-        reply.bubble.replaceChildren();
-    }
-    reply.wrap.appendChild(el('div', { class: 'bubble-tools bubble-interrupted' }, [icon('alert'), ` ${t('interrupted')}`]));
-    addToolsLine(reply.wrap, tools);
+function finishInterrupted(reply, text) {
+    reply.steps.interrupt();
+    if (text) setMarkdown(reply.bubble, text);
+    reply.wrap.appendChild(el('div', { class: 'bubble-interrupted' }, [icon('alert'), t('interrupted')]));
     if (text) addActions(reply.wrap, text);
     scrollToBottom();
 }
 
 function showError(reply, message) {
-    reply.bubble.classList.remove('md', 'is-streaming');
+    if (reply.steps) reply.steps.interrupt();
+    reply.bubble.classList.remove('md');
     reply.bubble.classList.add('is-error');
-    reply.bubble.replaceChildren(el('span', { class: 'bubble-error' }, [icon('alert'), ` ${message}`]));
+    reply.bubble.replaceChildren(el('span', { class: 'bubble-error' }, [icon('alert'), el('span', { text: message })]));
     addActions(reply.wrap, message);
     scrollToBottom();
 }
 
-// A write tool was requested: the chat says so, the Agent panel holds the card.
-function finishConfirmation(reply, data, tools) {
-    const pa = data.pending_action || {};
-    reply.bubble.classList.remove('is-streaming');
-    reply.bubble.classList.add('md');
-    setMarkdown(reply.bubble, data.response || pa.summary || t('confirmTitle'));
-    addToolsLine(reply.wrap, tools);
-    const review = el('button', {
-        type: 'button', class: 'btn btn-sm btn-warn review-btn',
-        onclick: () => {
-            setPanel('agent-panel', true);
-            const yes = document.getElementById('pending-confirm');
-            if (yes) yes.focus();
-        },
-    }, [icon('alert'), t('confirmReview')]);
-    reply.wrap.appendChild(el('div', { class: 'bubble-confirm' }, [review]));
-    agent.handleEvent('confirmation', data);
-    agent.showPending(data);
-    scrollToBottom();
+// ── Writes: the gate ─────────────────────────────────────────────────────────
+// The card says what the text of the message says, so the text gives way to it.
+function mountGate(reply, pa, outcome = null) {
+    const gate = createGate(pa, { outcome, onDecide: (confirmed) => decide(confirmed, pa, reply) });
+    reply.bubble.hidden = true;
+    reply.bubble.after(gate);
+    return gate;
 }
 
-// Outcome of POST /chat/confirm (called from the Agent panel card).
-async function decide(confirmed, pa) {
-    const res = await api.confirmAction({ token: pa.token, confirmed, lang: lang(), model: state.model || undefined });
-    if (res.ok) {
-        const d = res.data || {};
-        const reply = addMessage('assistant');
-        const tools = toolNamesOf(d.function_calls);
-        finishAnswer(reply, d.response || (confirmed ? t('confirmedOk') : t('cancelledOk')), tools);
-        if (d.usage) agent.setMetrics(d.usage);
-        chatContainer.querySelectorAll('.review-btn').forEach((b) => { b.disabled = true; });
-        if (state.conversationId) {
-            agent.refreshContext(state.conversationId);
-            loadConversations();
-        }
+// Bring the whole card into view; if it is taller than the pane, start from its
+// top, so nobody meets the Confirm button before what it confirms.
+function scrollToGate(gate) {
+    if (!stickToBottom) return;
+    scrollToBottom();
+    const hidden = gate.getBoundingClientRect().top - chatScroll.getBoundingClientRect().top - 12;
+    if (hidden < 0) chatScroll.scrollTop += hidden;
+}
+
+// A write tool was requested: the turn ends here, until the user decides.
+function finishConfirmation(reply, data) {
+    const pa = data.pending_action || {};
+    reply.steps.settle({ instant: true });
+    agent.handleEvent('confirmation', data);
+    if (data.usage) agent.setMetrics(data.usage);
+    if (!pa.token) {
+        setMarkdown(reply.bubble, data.response || pa.summary || '');
+        return;
     }
-    return res;
+    const gate = mountGate(reply, pa);
+    scrollToGate(gate);
+    // Focus the card, never its Confirm button: an Enter typed a moment too late
+    // must not approve a write. Leave the focus alone if the user is typing.
+    if (!userInput.value) gate.focus({ preventScroll: true });
+}
+
+// Send the decision. Resolves to {outcome}, or {error, final} if none was taken.
+async function decide(confirmed, pa, reply) {
+    const res = await api.confirmAction({ token: pa.token, confirmed, lang: lang(), model: state.model || undefined });
+    const d = res.data || {};
+    if (!res.ok) {
+        const known = { 404: 'confirmExpired', 409: 'confirmAlreadyUsed' }[res.status];
+        if (known) return { error: t(known), final: true };
+        return { error: d.error || t('serverError', { status: res.status }), final: res.status === 403 };
+    }
+    const outcome = outcomeOf(confirmed, pa, d);
+    const turnId = reply.row.dataset.turnId || undefined;
+    agent.handleEvent('confirm_result', {
+        token: pa.token, tool: pa.tool, confirmed, ok: outcome.state !== 'failed', error: outcome.error, summary: pa.summary,
+    }, turnId);
+    agent.refreshAudit();
+    if (confirmed) {
+        finishAnswer(addMessage('assistant', { turnId }), d.response || t('confirmedOk'), toolNamesOf(d.function_calls));
+        if (d.usage) agent.setMetrics(d.usage);
+    } else {
+        addFollowUps(reply.wrap, []);
+    }
+    if (state.conversationId) {
+        agent.refreshContext(state.conversationId);
+        loadConversations();
+    }
+    return { outcome };
 }
 
 // ── Input: autogrow, Enter/Shift+Enter, palette keys ─────────────────────────
@@ -570,7 +602,7 @@ export function initChat() {
         }
     });
 
-    agent.onDecision(decide);
+    on('trace:loaded', restoreGates);
 
     // Switching conversation while a turn streams aborts that turn.
     on('conversation:new', () => { stopStreaming(); state.lastUserMessage = ''; });

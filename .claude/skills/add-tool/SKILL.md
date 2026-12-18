@@ -57,6 +57,10 @@ another personal field, add it to **both**. Do not put personal values in
   and the effect. Without it the prompt falls back to "run action <name>".
 - Write tool: add it to the data-modifying tools and to the fields to collect in
   **both** `SYSTEM_PROMPT.en.md` and `SYSTEM_PROMPT.it.md`.
+- UI labels, in both languages of `static/i18n.js`: `tool_<name>` and an
+  `arg_<name>` for each new parameter of a write. Without them the UI shows the
+  bare name. Write tool: add its record id field to `RECORD_KEYS` in
+  `static/js/gate.js`, so the receipt can show the id.
 - Read tool: mention it in both prompts only if the model needs a routing hint.
 
 ## 5. Tests: `mcp-server/tool_server_test.go`

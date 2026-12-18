@@ -152,8 +152,9 @@ OPENAI_API_KEY=sk-...
 Open **http://localhost:5000**. The database is seeded on first start with 44 consultants,
 15 client engagements, 15 open staffing requests, 96 proposals and 18 courses.
 
-- With OpenRouter and no credit, pick a model tagged **FREE** in the model picker before the
-  first message. Not every free model supports tool calling; if one fails, try another.
+- With OpenRouter the default is a small free model, `nvidia/nemotron-3.5-lightning:free`, so no
+  credit is needed. Free models have request limits and are sometimes overloaded: if that
+  happens, pick another one tagged **FREE** in the model picker. Not all of them support tools.
 - `OPENAI_BASE_URL` accepts any OpenAI-compatible endpoint, including a local one.
 - On macOS, port 5000 may be taken by AirPlay Receiver; turn it off or change the published
   port in `docker-compose.yml`.
@@ -166,8 +167,8 @@ Who is available in December with Kubernetes?
 Open a staffing request for a DevOps Engineer with Kubernetes and Terraform in London for the first engagement
 ```
 
-The third one stops at the confirmation card. The interface and the answers are in English by
-default; the header switches both to Italian.
+The third one stops at the confirmation card. The interface is in English by
+default and the header switches it to Italian; the answers follow the language you write in.
 
 ---
 

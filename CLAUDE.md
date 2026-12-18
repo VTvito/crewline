@@ -55,7 +55,8 @@ staffing-api (staffing-api/, Go + SQLite, :8080)   the 4 OpenAPI specs, durable 
 - Model and language are runtime choices from the UI. `resolve_model()` refuses
   ids that are not on offer and falls back to the default; `resolve_lang()`
   validates against `SUPPORTED_LANGS` (`en` default, `it`) and picks which
-  `SYSTEM_PROMPT.<lang>.md` and which server-side `MESSAGES[lang]` are used. UI
+  `SYSTEM_PROMPT.<lang>.md` and which server-side `MESSAGES[lang]` are used.
+  The answer itself follows the user's latest message (a rule in both prompts). UI
   chrome is translated client-side in `static/i18n.js`.
 
 Deeper dives: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
@@ -153,9 +154,11 @@ session JSON carries `projects`, `last_queried_engagements`,
 - `flask-agent/SYSTEM_PROMPT.{en,it}.md` — the system prompt, one file per
   language. Keep them in sync when editing rules.
 - `flask-agent/static/` — `index.html`, `style.css`, `i18n.js`, and ES modules in
-  `static/js/` (`main`, `chat`, `agentPanel`, `conversations`, `markdown`,
-  `modelPicker`, `api`, `state`, `ui`); `static/vendor/` holds marked +
-  DOMPurify (no build step, no script CDN; only the Inter font is loaded from Google Fonts).
+  `static/js/` (`main`, `chat`, `steps`, `gate`, `agentPanel`, `conversations`,
+  `markdown`, `modelPicker`, `api`, `state`, `ui`); `static/vendor/` holds marked,
+  DOMPurify and the Barlow font (no build step, no third-party request).
+  `gate.js` is the confirmation card: it lives in the chat, holds the write, then
+  stays as its receipt. Focus goes to the card, never to its Confirm button.
 - `mcp-server/tool_server.go` — every tool definition, handler and HTTP route
   (type `ToolServer`); `mcp-server/main.go` — the `serve` subcommand.
 - `staffing-api/` — `handlers.go` (routes, write guard, idempotency), `store.go`

@@ -43,6 +43,7 @@ load_dotenv()
 # refuse to run ES modules served that way. Pin the JavaScript types.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 # ── Logging (LOG_FORMAT=text|json, LOG_LEVEL, request_id on every line) ───────
@@ -260,6 +261,8 @@ MESSAGES = {
         "action_done": "✅ Operazione completata.",
         "action_failed": "❌ L'operazione non è riuscita: {error}",
         "tool_result_truncated": "risultato troncato: {count} elementi totali",
+        "reply_language": ("LINGUA DELLA RISPOSTA: la stessa dell'ultimo messaggio dell'utente, anche per "
+                           "titoli ed etichette. If the user writes in English, reply entirely in English."),
     },
     "en": {
         "message_required": "Message is required",
@@ -320,6 +323,8 @@ MESSAGES = {
         "action_done": "✅ Action completed.",
         "action_failed": "❌ The action failed: {error}",
         "tool_result_truncated": "result truncated: {count} items in total",
+        "reply_language": ("REPLY LANGUAGE: the same as the user's latest message, titles and labels "
+                           "included. Se l'utente scrive in italiano, rispondi interamente in italiano."),
     },
 }
 
@@ -344,9 +349,9 @@ TOOL_SKIPPED_NOTE = (
 # Minimal inline prompt used only if no SYSTEM_PROMPT.<lang>.md file is found.
 SYSTEM_PROMPT_FALLBACK = {
     "it": ("Sei un assistente AI per lo staffing di una società di consulenza. "
-           "Rispondi in modo conciso e utile in italiano."),
+           "Rispondi in modo conciso e utile, nella lingua dell'utente."),
     "en": ("You are an AI staffing assistant for a consulting firm. "
-           "Answer concisely and helpfully in English."),
+           "Answer concisely and helpfully, in the user's language."),
 }
 
 
@@ -526,8 +531,11 @@ if LLM_PROVIDER == "openrouter":
         "HTTP-Referer": os.getenv("OPENROUTER_SITE_URL", "http://localhost:5000"),
         "X-Title": os.getenv("OPENROUTER_APP_NAME", "Crewline"),
     }
-    _default_model = os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini"
+    # A small free model that supports tool calling: a new key works without credit.
+    _free_model = "nvidia/nemotron-3.5-lightning:free"
+    _default_model = os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or _free_model
     _fallback_models = [
+        _free_model,
         "openai/gpt-4o-mini",
         "openai/gpt-4o",
         "anthropic/claude-3.5-sonnet",
@@ -1172,7 +1180,9 @@ def _build_system_prompt(lang, conv, mcp_session_id):
     context_info = _fetch_context_info(mcp_session_id)
     summary_info = (f"\n\n## {MESSAGES[lang]['summary_heading']}\n{conv['summary']}"
                     if conv.get("summary") else "")
-    return f"{base}{date_context}{context_info}{summary_info}"
+    # Kept last: small models follow the end of a long prompt more closely.
+    language = f"\n\n{MESSAGES[lang]['reply_language']}"
+    return f"{base}{date_context}{context_info}{summary_info}{language}"
 
 
 def _history_messages(conversation_id, conv, lang, nonce):

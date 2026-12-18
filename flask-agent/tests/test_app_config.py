@@ -15,6 +15,15 @@ def test_resolve_lang(app_mod, requested, expected):
     assert app_mod.resolve_lang(requested) == expected
 
 
+@pytest.mark.parametrize("lang", ["en", "it"])
+def test_system_prompt_ends_with_the_reply_language_rule(client, script, llm_calls, app_mod, lang):
+    script[:] = [stream_text("Ok.")]
+    client.post("/chat", json={"message": "ciao", "lang": lang})
+    system = llm_calls[0]["messages"][0]
+    assert system["role"] == "system"
+    assert system["content"].endswith(app_mod.MESSAGES[lang]["reply_language"])
+
+
 def test_resolve_model_static(app_mod, monkeypatch):
     monkeypatch.setattr(app_mod, "LIVE_MODELS", False)
     assert app_mod.resolve_model("gpt-4o") == "gpt-4o"
