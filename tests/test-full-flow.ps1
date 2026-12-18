@@ -55,7 +55,7 @@ try {
     # 3. Write action -> confirmation required, nothing executed
     Write-Host "`n[3] Write request (HITL)" -ForegroundColor Yellow
     $r3 = Send-CrewlineChat -BaseUrl $BaseUrl -Session $s -TimeoutSec $TimeoutSec `
-        -Message "Open a new staffing request for a DevOps Engineer linked to engagement ENG-2026-001, high urgency, London office, internal contract."
+        -Message "Open a new staffing request for a DevOps Engineer with skills Kubernetes, Terraform and Azure, linked to engagement ENG-2026-001, high urgency, London office, internal contract."
     $pa = $r3.pending_action
     $ok += Write-Check ([bool]$r3.requires_confirmation) "requires_confirmation = true"
     $ok += Write-Check ($pa -and $pa.token) "pending_action with a token"

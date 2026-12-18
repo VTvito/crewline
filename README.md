@@ -163,7 +163,7 @@ Three questions to start with:
 ```
 Show me the understaffed engagements and the 3 best consultants for the first one
 Who is available in December with Kubernetes?
-Open a staffing request for a DevOps Engineer in London for the first engagement
+Open a staffing request for a DevOps Engineer with Kubernetes and Terraform in London for the first engagement
 ```
 
 The third one stops at the confirmation card. The interface and the answers are in English by

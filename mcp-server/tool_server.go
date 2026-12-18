@@ -687,7 +687,7 @@ func toolDefinitions() []Tool {
 				{Name: "role", Type: "string", Required: true,
 					Description: "Role title to staff. Max 2000 chars.", Example: "Kubernetes Engineer"},
 				{Name: "required_skills", Type: "array", Required: false,
-					Description: "Skill names required for the role. Max 50 items.", Example: []string{"Kubernetes", "Helm"}},
+					Description: "Skill names required for the role. If the user did not give any, ask for them before calling. Max 50 items.", Example: []string{"Kubernetes", "Helm"}},
 				{Name: "office", Type: "string", Required: false,
 					Description: "Office city.", Example: "London"},
 				{Name: "urgency", Type: "string", Required: false,
@@ -758,7 +758,7 @@ func toolDefinitions() []Tool {
 				{Name: "practice_area", Type: "string", Required: false,
 					Description: "Practice area that owns the engagement. Max 2000 chars.", Example: "Cloud & Infrastructure"},
 				{Name: "required_skills", Type: "array", Required: false,
-					Description: "Skill names required by the engagement. Max 50 items.", Example: []string{"Azure", "Terraform"}},
+					Description: "Skill names required by the engagement. If the user did not give any, ask for them before calling. Max 50 items.", Example: []string{"Azure", "Terraform"}},
 			},
 		},
 		{

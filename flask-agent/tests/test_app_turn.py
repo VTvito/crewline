@@ -3,6 +3,8 @@ guardrails and client abort. Offline (FakeOpenAI + FakeMCP, see conftest.py)."""
 import json
 import time
 
+import pytest
+
 import guardrails
 from mcp_client import MCPError
 
@@ -192,6 +194,21 @@ def test_provider_error_is_generic(client, script):
     evs = sse(client, {"message": "ciao"})
     assert evs[0][0] == "meta" and evs[-1][0] == "error"
     assert evs[-1][1]["code"] == "auth_error" and "sk-secret" not in json.dumps(evs[-1][1])
+
+
+@pytest.mark.parametrize("lang", ["en", "it"])
+@pytest.mark.parametrize("provider,named,other", [
+    ("openrouter", "OPENROUTER_API_KEY", "OPENAI_API_KEY"),
+    ("openai", "OPENAI_API_KEY", "OPENROUTER_API_KEY"),
+])
+def test_auth_error_names_the_key_of_the_provider(client, script, app_mod, monkeypatch,
+                                                  lang, provider, named, other):
+    monkeypatch.setattr(app_mod, "LLM_PROVIDER", provider)
+    script[:] = [RuntimeError("Error code: 401 - invalid_api_key")]
+    r = client.post("/chat", json={"message": "ciao", "lang": lang})
+    assert r.status_code == 401
+    text = r.get_json()["error"]
+    assert named in text and other not in text and "{" not in text
 
 
 class _Http429(Exception):

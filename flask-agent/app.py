@@ -215,8 +215,8 @@ MESSAGES = {
         ),
         "auth_error": (
             "❌ **Errore di autenticazione**\n\n"
-            "Il provider LLM ha rifiutato la chiave API. Controlla `OPENAI_API_KEY` nel file "
-            "`.env` (e `OPENAI_BASE_URL` se usi un endpoint personalizzato), poi riavvia l'app."
+            "Il provider LLM ha rifiutato la chiave API. Controlla `{key_var}` nel file "
+            "`.env` (e `{url_var}` se usi un endpoint personalizzato), poi riavvia l'app."
         ),
         "timeout_error": (
             "La richiesta ha impiegato troppo tempo. Il provider LLM potrebbe essere sovraccarico. "
@@ -274,8 +274,8 @@ MESSAGES = {
         ),
         "auth_error": (
             "❌ **Authentication error**\n\n"
-            "The LLM provider rejected the API key. Check `OPENAI_API_KEY` in your "
-            "`.env` (and `OPENAI_BASE_URL` if you use a custom endpoint), then "
+            "The LLM provider rejected the API key. Check `{key_var}` in your "
+            "`.env` (and `{url_var}` if you use a custom endpoint), then "
             "restart the app."
         ),
         "timeout_error": (
@@ -1204,7 +1204,9 @@ def _classify_provider_error(err, model_to_use, lang, msg, request_id):
     if ("invalid_api_key" in error_str or "Incorrect API key" in error_str
             or "AuthenticationError" in error_type or status == 401 or "Error code: 401" in error_str):
         logger.error("🔑 LLM provider authentication error")
-        return _payload("auth_error", msg["auth_error"]), 401
+        prefix = "OPENROUTER" if LLM_PROVIDER == "openrouter" else "OPENAI"
+        return _payload("auth_error", msg["auth_error"].format(
+            key_var=f"{prefix}_API_KEY", url_var=f"{prefix}_BASE_URL")), 401
     if "timeout" in low or "timed out" in low:
         logger.warning("⏱️  LLM provider timeout")
         _record_observed_health(model_to_use, "down", "timeout")

@@ -96,7 +96,7 @@ Tre domande per cominciare:
 ```
 Mostrami gli ingaggi con ruoli scoperti e i 3 consulenti migliori per il primo
 Chi è disponibile a dicembre con Kubernetes?
-Apri una richiesta di staffing per un DevOps Engineer a Londra per il primo ingaggio
+Apri una richiesta di staffing per un DevOps Engineer con Kubernetes e Terraform a Londra per il primo ingaggio
 ```
 
 La terza si ferma alla card di conferma.
