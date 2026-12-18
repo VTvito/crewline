@@ -167,8 +167,8 @@ Who is available in December with Kubernetes?
 Open a staffing request for a DevOps Engineer with Kubernetes and Terraform in London for the first engagement
 ```
 
-The third one stops at the confirmation card. The interface and the answers are in English by
-default; the header switches both to Italian.
+The third one stops at the confirmation card. The interface is in English by
+default and the header switches it to Italian; the answers follow the language you write in.
 
 ---
 

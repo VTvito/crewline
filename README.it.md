@@ -92,7 +92,8 @@ altro marcato **FREE** nel selettore. Al primo
 avvio il database viene popolato con 44 consulenti, 15 ingaggi, 15 richieste di staffing
 aperte, 96 proposte e 18 corsi.
 
-L'interfaccia parte in inglese; il selettore in alto la porta in italiano, risposte comprese.
+L'interfaccia parte in inglese e il selettore in alto la porta in italiano; le risposte seguono la
+lingua in cui scrivi.
 Tre domande per cominciare:
 
 ```

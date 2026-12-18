@@ -55,7 +55,8 @@ staffing-api (staffing-api/, Go + SQLite, :8080)   the 4 OpenAPI specs, durable 
 - Model and language are runtime choices from the UI. `resolve_model()` refuses
   ids that are not on offer and falls back to the default; `resolve_lang()`
   validates against `SUPPORTED_LANGS` (`en` default, `it`) and picks which
-  `SYSTEM_PROMPT.<lang>.md` and which server-side `MESSAGES[lang]` are used. UI
+  `SYSTEM_PROMPT.<lang>.md` and which server-side `MESSAGES[lang]` are used.
+  The answer itself follows the user's latest message (a rule in both prompts). UI
   chrome is translated client-side in `static/i18n.js`.
 
 Deeper dives: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),

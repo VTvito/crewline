@@ -13,7 +13,7 @@ the ids cannot.
 1. Stack running: `docker compose up --build` (or `.\start-demo.ps1` on Windows), then
    open `http://localhost:5000`.
 2. In the header, set **Language / Lingua** to the language you will demo in. It selects
-   both the reply language and the interface strings.
+   the interface strings; the replies follow the language you type in.
 3. Pick a model in **Model / Modello**. For free OpenRouter models the picker shows a
    green / amber / red availability dot; start on a green one.
 4. Keep the right-hand **Behind the scenes / Dietro le quinte** panel open. It is half the demo.
