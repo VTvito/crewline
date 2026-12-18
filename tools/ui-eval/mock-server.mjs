@@ -31,7 +31,7 @@ const MIME = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
     '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json',
-    '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon',
+    '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
 };
 
 // ── Sample data ──────────────────────────────────────────────────────────────
@@ -188,14 +188,14 @@ function buildTurn(body) {
             engagement_reference: 'ENG-2026-001',
         };
         const summary = lang === 'en'
-            ? 'Open a "Kubernetes Engineer" staffing request in London for engagement ENG-2026-001 (urgency high)'
-            : 'Aprire la richiesta di staffing "Kubernetes Engineer" a Londra per l\'ingaggio ENG-2026-001 (urgenza alta)';
+            ? "open a staffing request for role 'Kubernetes Engineer'"
+            : "aprire una richiesta di staffing per il profilo 'Kubernetes Engineer'";
         const expires = new Date(Date.now() + 10 * 60000).toISOString();
         const pa = { token, tool: 'create_staffing_request', arguments: args, summary, expires_at: expires };
         pending.set(token, { conversationId: conv.id, turnId, tool: pa.tool, arguments: args, summary, used: false, lang, model });
         const response = lang === 'en'
-            ? `I prepared the action below. **Review it in the Agent panel** and confirm to open the staffing request.\n\n> ${summary}`
-            : `Ho preparato l'azione qui sotto. **Rivedila nel pannello Agente** e conferma per aprire la richiesta di staffing.\n\n> ${summary}`;
+            ? `⚠️ I'm about to **${summary}**. Do you confirm this action?`
+            : `⚠️ Sto per **${summary}**. Confermi l'operazione?`;
         traceEvent(conv, turnId, 'tool_call', { id: listId, name: 'list_understaffed_engagements', args: {} });
         traceEvent(conv, turnId, 'tool_result', { id: listId, name: 'list_understaffed_engagements', ok: true, duration_ms: 212, summary: lang === 'en' ? '3 engagements' : '3 ingaggi', count: 3 }, 212);
         traceEvent(conv, turnId, 'confirmation', pa);
@@ -277,6 +277,8 @@ function handleConfirm(res, body) {
             ? 'Done: staffing request **SR-2026-016** "Kubernetes Engineer" (London) is now open and linked to engagement `ENG-2026-001`.'
             : 'Fatto: la richiesta di staffing **SR-2026-016** "Kubernetes Engineer" (Londra) è aperta e collegata all\'ingaggio `ENG-2026-001`.')
         : (lang === 'en' ? 'Action cancelled: no staffing request was opened.' : 'Azione annullata: nessuna richiesta di staffing è stata aperta.');
+    // Same shape as the tool server: {message, record}.
+    const result = confirmed ? { message: "Staffing request 'Kubernetes Engineer' created", record: { staffing_request_id: 'SR-2026-016', ...p.arguments } } : { status: 'cancelled' };
     const usage = confirmed
         ? { prompt_tokens: 2210, completion_tokens: 48, total_tokens: 2258, cost_usd: 0.000360, duration_ms: 910, model: p.model, llm_calls: 1 }
         : null;
@@ -285,9 +287,10 @@ function handleConfirm(res, body) {
             token: body.token, tool: p.tool, decision: confirmed ? 'confirmed' : 'cancelled', ok: confirmed,
             duration_ms: confirmed ? 184 : null, audit_id: auditId, summary: confirmed ? (lang === 'en' ? 'SR-2026-016 created' : 'SR-2026-016 creata') : '',
         }, confirmed ? 184 : null);
+        pushMessage(conv, 'tool', JSON.stringify(result), { turn_id: p.turnId, tool_call_id: 'call_write', name: p.tool });
         pushMessage(conv, 'assistant', response, { turn_id: p.turnId, model: p.model });
     }
-    const fc = confirmed ? [{ function: p.tool, arguments: p.arguments, result: { staffing_request_id: 'SR-2026-016' } }] : [];
+    const fc = confirmed ? [{ function: p.tool, arguments: p.arguments, result }] : [];
     sendJSON(res, 200, {
         response, function_calls: fc, mcp_enabled: true, session_id: p.conversationId, conversation_id: p.conversationId,
         model: p.model, provider: 'openrouter', turn_id: p.turnId, usage, audit_id: auditId,

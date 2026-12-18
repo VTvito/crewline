@@ -43,6 +43,7 @@ load_dotenv()
 # refuse to run ES modules served that way. Pin the JavaScript types.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 # ── Logging (LOG_FORMAT=text|json, LOG_LEVEL, request_id on every line) ───────

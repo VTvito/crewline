@@ -3,17 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Crewline — Agentic Staffing Copilot</title>
-    <meta name="description" content="Crewline is an agentic staffing copilot for a consulting firm: it staffs consultants on client engagements, analyzes skill gaps, suggests training and takes actions only with human confirmation.">
-    <meta property="og:title" content="Crewline — Agentic Staffing Copilot">
-    <meta property="og:description" content="Staff a client engagement in minutes, with a human confirming every action. Chat UI + tool server + staffing API demo.">
+    <title>Crewline, a reference agent</title>
+    <meta name="description" content="Crewline is a small reference agent for learning how agents work: one tool-calling loop, with a human confirming every write. The example domain is consulting staffing, on invented data.">
+    <meta property="og:title" content="Crewline, a reference agent">
+    <meta property="og:description" content="Watch an agent look things up on its own and stop before it writes. Chat UI, tool server and staffing API, on invented data.">
     <meta property="og:type" content="website">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#eef3ef" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#15261e" media="(prefers-color-scheme: dark)">
     <meta name="color-scheme" content="light dark">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="vendor/barlow/barlow.css">
     <link rel="stylesheet" href="style.css">
     <script>
         // Apply the persisted theme before first paint to avoid a flash. Mirrors ui.js.
@@ -72,7 +71,7 @@
                 <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
                 <span class="brand-text">
                     <span class="brand-name">Crewline</span>
-                    <span class="brand-tag" data-i18n="brandTag">Agentic Staffing Copilot</span>
+                    <span class="brand-tag" data-i18n="brandTag">A reference agent to take apart</span>
                 </span>
             </a>
         </div>
@@ -123,7 +122,7 @@
                     data-i18n-aria-label="helpBtnTitle" aria-label="Guide &amp; tips"
                     aria-haspopup="dialog">?</button>
             <button type="button" id="toggle-agent" class="icon-btn drawer-toggle" aria-controls="agent-panel" aria-expanded="true"
-                    data-i18n-aria-label="toggleAgentPanel" aria-label="Show/hide Agent panel" data-i18n-title="toggleAgentPanel" title="Show/hide Agent panel">
+                    data-i18n-aria-label="toggleAgentPanel" aria-label="Show/hide behind the scenes" data-i18n-title="toggleAgentPanel" title="Show/hide behind the scenes">
                 <svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>
             </button>
         </div>
@@ -189,14 +188,14 @@
                         <span class="spinner" aria-hidden="true"></span>
                     </button>
                 </form>
-                <p class="footer" data-i18n="footer">Crewline — Agentic Staffing Copilot · demo with sample data</p>
+                <p class="footer" data-i18n="footer">Teaching demo on invented data. Answers can be wrong.</p>
             </div>
         </main>
 
         <!-- Right: agent panel -->
-        <aside class="side-panel agent-panel" id="agent-panel" data-i18n-aria-label="agentPanelTitle" aria-label="Agent">
+        <aside class="side-panel agent-panel" id="agent-panel" data-i18n-aria-label="agentPanelTitle" aria-label="Behind the scenes">
             <div class="panel-header">
-                <h2 class="panel-title" data-i18n="agentPanelTitle">Agent</h2>
+                <h2 class="panel-title" data-i18n="agentPanelTitle">Behind the scenes</h2>
                 <div class="panel-actions">
                     <button type="button" class="icon-btn panel-close" data-close-panel="agent-panel"
                             data-i18n-title="closePanel" title="Close panel"
@@ -206,7 +205,9 @@
                 </div>
             </div>
             <div class="agent-sections">
-                <section class="ap-section" id="ap-timeline">
+                <p class="agent-intro" id="agent-intro" data-i18n="agentIntro">While the agent works, this panel shows every tool call with its arguments, what the agent remembers, what the turn cost and which writes were decided.</p>
+
+                <section class="ap-section" id="ap-timeline" hidden>
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-timeline-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
                         <span data-i18n="agentTimeline">Tool timeline</span>
@@ -214,52 +215,36 @@
                     </button>
                     <div class="ap-section-body" id="ap-timeline-body">
                         <div class="timeline" id="timeline"></div>
-                        <p class="ap-empty" id="timeline-empty" data-i18n="agentTimelineEmpty">Tools used in this turn will show up here.</p>
                     </div>
                 </section>
 
-                <section class="ap-section" id="ap-pending">
-                    <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-pending-body">
-                        <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                        <span data-i18n="agentPending">Pending action</span>
-                        <span class="ap-badge ap-badge-warn" id="ap-pending-badge" hidden>1</span>
-                    </button>
-                    <div class="ap-section-body" id="ap-pending-body">
-                        <div id="pending-card"></div>
-                        <p class="ap-empty" id="pending-empty" data-i18n="pendingNone">No action awaiting confirmation.</p>
-                    </div>
-                </section>
-
-                <section class="ap-section" id="ap-context">
+                <section class="ap-section" id="ap-context" hidden>
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-context-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
                         <span data-i18n="agentContext">Session context</span>
                     </button>
                     <div class="ap-section-body" id="ap-context-body">
                         <div id="context-view"></div>
-                        <p class="ap-empty" id="context-empty" data-i18n="agentContextEmpty">No context yet: ask something to populate it.</p>
                     </div>
                 </section>
 
-                <section class="ap-section" id="ap-metrics">
+                <section class="ap-section" id="ap-metrics" hidden>
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-metrics-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
                         <span data-i18n="agentMetrics">Last turn metrics</span>
                     </button>
                     <div class="ap-section-body" id="ap-metrics-body">
-                        <dl class="metrics" id="metrics-view" hidden></dl>
-                        <p class="ap-empty" id="metrics-empty" data-i18n="agentMetricsEmpty">No metrics yet.</p>
+                        <dl class="metrics" id="metrics-view"></dl>
                     </div>
                 </section>
 
-                <section class="ap-section" id="ap-audit">
+                <section class="ap-section" id="ap-audit" hidden>
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-audit-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
                         <span data-i18n="agentAudit">Write audit</span>
                     </button>
                     <div class="ap-section-body" id="ap-audit-body">
                         <ul class="audit-list" id="audit-list"></ul>
-                        <p class="ap-empty" id="audit-empty" data-i18n="agentAuditEmpty">No confirmed or cancelled writes yet.</p>
                         <button type="button" class="btn btn-sm btn-ghost" id="audit-refresh">
                             <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
                             <span data-i18n="refresh">Refresh</span>
@@ -275,15 +260,28 @@
     <!-- Empty state (cloned into the chat log for every new/empty conversation) -->
     <template id="empty-state-tpl">
         <div class="empty-state" id="empty-state">
-            <svg class="empty-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
-            <h2 class="empty-title" data-i18n="welcomeTitle">How can I help you today?</h2>
-            <p class="empty-text" data-i18n="welcome">I'm Crewline, your staffing copilot. I find the right consultants for client engagements, analyze skill gaps, suggest courses and — with your confirmation — open staffing requests, create engagements and enroll consultants.</p>
-            <div class="examples" id="examples">
-                <button type="button" class="example-btn" data-i18n-msg="exFindAzureMsg" data-i18n="exFindAzure">Azure and Kubernetes skills</button>
-                <button type="button" class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-i18n="exGapAnalysis">Skill gap of an engagement</button>
-                <button type="button" class="example-btn" data-i18n-msg="exListEngagementsMsg" data-i18n="exListEngagements">Understaffed engagements</button>
-                <button type="button" class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-i18n="exTrainingCourses">Kubernetes courses</button>
-            </div>
+            <h2 class="empty-title" data-i18n="welcomeTitle">See how an agent works, and where it stops</h2>
+            <p class="empty-text" data-i18n="welcome">Crewline staffs consultants on client engagements. It looks things up on its own, but anything that changes data waits for you.</p>
+            <ol class="starts" id="examples">
+                <li class="start">
+                    <button type="button" class="example-btn" data-i18n-msg="exReadMsg">
+                        <span class="start-title" data-i18n="exRead">Find consultants who know Azure and Kubernetes</span>
+                        <span class="start-note" data-i18n="exReadNote">One lookup, one answer</span>
+                    </button>
+                </li>
+                <li class="start">
+                    <button type="button" class="example-btn" data-i18n-msg="exGapMsg">
+                        <span class="start-title" data-i18n="exGap">Analyze the skill gap of an engagement</span>
+                        <span class="start-note" data-i18n="exGapNote">Compares what the client needs with who is available</span>
+                    </button>
+                </li>
+                <li class="start is-write">
+                    <button type="button" class="example-btn" data-i18n-msg="exWriteMsg">
+                        <span class="start-title" data-i18n="exWrite">Open a staffing request</span>
+                        <span class="start-note" data-i18n="exWriteNote">This one writes data, so the agent stops and asks you first</span>
+                    </button>
+                </li>
+            </ol>
         </div>
     </template>
 
@@ -298,7 +296,7 @@
                     <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
                 </button>
             </div>
-            <p class="dialog-intro" data-i18n="helpIntro">I'm your staffing copilot. Type in natural language, or use one of these starters. You can reopen this guide any time from the “?” button.</p>
+            <p class="dialog-intro" data-i18n="helpIntro">Type in natural language, or use one of these starters. You can reopen this guide any time from the “?” button.</p>
 
             <div class="help-grid">
                 <div class="help-card">
@@ -328,7 +326,7 @@
                 </div>
                 <div class="help-card">
                     <h3 class="help-card-title" data-i18n="helpCardHistoryTitle">Actions with confirmation</h3>
-                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc">I open staffing requests, create engagements and enroll consultants only after your OK in the Agent panel.</p>
+                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc">I open staffing requests, create engagements and enroll consultants only after you confirm in the chat.</p>
                     <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-i18n="helpExHistory">Try: open a staffing request</button>
                 </div>
             </div>

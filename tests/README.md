@@ -52,8 +52,8 @@ itself when the folder is missing).
 
 `tools/ui-eval/mock-server.mjs` serves `flask-agent/static` and simulates every endpoint
 (SSE included, HITL confirmation, conversations, trace, audit). `eval.mjs --mock` starts
-it on a free port and drives Chromium with Playwright: ~70 checks (Markdown, agent
-timeline, confirmation card, Stop, `/` palette, dark mode, mobile drawer, no console
+it on a free port and drives Chromium with Playwright: ~85 checks (Markdown, steps,
+timeline, the gate that holds a write, Stop, `/` palette, dark mode, mobile drawer, no console
 errors) and regenerates screenshots `01-08` in `docs/screenshots/` (in English; with
 `--lang it` the Italian set in `docs/screenshots/it/`). It exits 1 when a check fails.
 

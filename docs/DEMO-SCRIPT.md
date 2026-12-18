@@ -16,7 +16,7 @@ the ids cannot.
    both the reply language and the interface strings.
 3. Pick a model in **Model / Modello**. For free OpenRouter models the picker shows a
    green / amber / red availability dot; start on a green one.
-4. Keep the right-hand **Agent / Agente** panel open. It is half the demo.
+4. Keep the right-hand **Behind the scenes / Dietro le quinte** panel open. It is half the demo.
 
 Total budget: four user messages, roughly 5 minutes.
 
@@ -32,8 +32,8 @@ Total budget: four user messages, roughly 5 minutes.
 
 > Mostrami gli ingaggi con ruoli ancora scoperti, poi analizza il gap di competenze del primo.
 
-**Point at:** the **Tool timeline** / **Timeline strumenti** section of the agent panel
-while the answer streams. Two entries appear with their durations:
+**Point at:** the steps on the line in the chat, which fold above the answer when it starts,
+and the **Tool calls** / **Chiamate agli strumenti** section on the right. Two entries appear with their durations:
 `list_understaffed_engagements`, then `analyze_skill_gap` (called with `ENG-2026-001`,
 Cloud Migration Program, the first of the 14 understaffed engagements in the seed).
 
@@ -55,7 +55,7 @@ see *what* was consulted before reading the conclusion.
 
 > E il secondo ingaggio? Quali corsi coprono i suoi gap?
 
-**Point at:** **Session context** / **Contesto di sessione** in the agent panel. It lists
+**Point at:** **What the agent remembers** / **Cosa ricorda l'agente** on the right. It lists
 the engagements returned by the previous call, in order. Then point at the new timeline entry
 and note that the tool was called with a real id, not with the word "second". The id is
 `ENG-2026-003`: the second item of the *understaffed* list, because `ENG-2026-002` is fully
@@ -79,23 +79,24 @@ unrelated questions.
 
 > Apri una richiesta di staffing per il ruolo Cloud Engineer, competenze Azure e Kubernetes, urgenza alta.
 
-**What happens:** the turn stops. A confirmation card appears — **Confirmation required** /
-**Conferma richiesta** — showing the tool name and every argument that will be sent, with
-an expiry. Nothing has been written yet.
+**What happens:** the turn stops. A card appears in the chat with the signal down, at
+**Waiting** / **In attesa**: **Nothing is written until you confirm** / **Nulla viene scritto
+finché non confermi**. It shows every argument that will be sent, and an expiry.
 
 **Point at, before clicking:**
 
 - The card lists the arguments: this is what will run, and it is stored on the server. The
   browser only holds a one-time token.
-- The note under the card: the action runs on the staffing-api service only after confirmation.
+- **See the exact call** / **Vedi la chiamata esatta**: the tool name and the raw arguments.
+- The keyboard focus is on the card, not on the button: a stray Enter does not approve a write.
 
-**Click:** **Confirm** / **Conferma**.
+**Click:** **Confirm** / **Conferma**. The signal goes up, the line reaches **Recorded** /
+**Registrata**, and the card stays in the chat as the receipt, with the new id.
 
 **Then say (EN):** `List the open staffing requests` — **or (IT):** `Elenca le richieste di staffing aperte`
 
-**Point at:** the new `SR-2026-...` id (`SR-2026-016` on a fresh seed) in the answer that
-follows the confirmation, and the total of open requests going from 15 to 16. Then the
-**Write audit** / **Audit delle scritture** section of the agent panel, where the confirmed
+**Point at:** the new `SR-2026-...` id (`SR-2026-016` on a fresh seed) on the receipt, and the total of open requests going from 15 to 16. Then the
+**Decided writes** / **Scritture decise** section on the right, where the confirmed
 action now appears with its outcome.
 
 **What it proves:** the assistant can act, not just read, and every action passes through a
@@ -108,17 +109,16 @@ action is recorded as cancelled and nothing is written.
 
 ---
 
-## Step 4 — The agent panel (about 45 seconds)
+## Step 4 — Behind the scenes (about 45 seconds)
 
-**Click nothing. Point at the five sections, top to bottom:**
+**Click nothing. Point at the four sections, top to bottom** (each appears once it has content):
 
 | Section (EN / IT) | What to say |
 |---|---|
-| **Tool timeline** / **Timeline strumenti** | Every tool of the turn, with duration and outcome. When an answer looks wrong, this is where you see which call produced it. |
-| **Pending action** / **Azione in attesa** | Where writes wait. Empty unless something needs a decision. |
-| **Session context** / **Contesto di sessione** | What the assistant can refer back to: the last engagements, the last consultant search. |
-| **Last turn metrics** / **Metriche dell'ultimo turno** | Input and output tokens, total, estimated cost, latency, number of LLM calls — per turn. |
-| **Write audit** / **Audit delle scritture** | The confirmed and cancelled writes of this browser, with their outcome — the section from step 3. |
+| **Tool calls** / **Chiamate agli strumenti** | Every tool of the turn, with duration and outcome. When an answer looks wrong, this is where you see which call produced it. |
+| **What the agent remembers** / **Cosa ricorda l'agente** | What the assistant can refer back to: the last engagements, the last consultant search. |
+| **Cost of the last turn** / **Costo dell'ultimo turno** | Input and output tokens, total, estimated cost, latency, number of LLM calls — per turn. |
+| **Decided writes** / **Scritture decise** | The confirmed and cancelled writes of this browser, with their outcome — the section from step 3. |
 
 **What it proves:** the system is observable by the person using it, not only by whoever
 reads the logs. Cost and latency are visible per turn, so a long conversation stays

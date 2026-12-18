@@ -15,7 +15,7 @@ The doc and section, exercise number, or file and function — for example
 **What you were trying to do or understand**
 
 **What you tried, and what happened**
-Commands, the prompt you typed in the chat, what the Agent panel showed. Paste
+Commands, the prompt you typed in the chat, what the Behind the scenes panel showed. Paste
 the output or the error; remove API keys and any personal data first.
 
 **What you expected instead**
