@@ -3,7 +3,7 @@
 **Why**
 
 **Checks run** (CI runs all of these too)
-- [ ] `go build ./... && go vet ./... && go test ./...` in `hr-api/` and `mcp-server/`, `gofmt -l` clean
+- [ ] `go build ./... && go vet ./... && go test ./...` in `staffing-api/` and `mcp-server/`, `gofmt -l` clean
 - [ ] `python -m pytest flask-agent/tests -q`
 - [ ] `node tools/ui-eval/eval.mjs --mock` (only if the UI changed)
 - [ ] `tools/scrub-check.ps1` exits 0

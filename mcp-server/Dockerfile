@@ -12,7 +12,7 @@ COPY --from=build /out/server /app/server
 
 EXPOSE 8083
 
-# The binary's only subcommand is "hrserver" (see main.go). HR_API_URL and
+# The binary's only subcommand is "serve" (see main.go). STAFFING_API_URL and
 # MCP_PORT are injected by docker-compose.
 ENTRYPOINT ["/app/server"]
-CMD ["hrserver"]
+CMD ["serve"]

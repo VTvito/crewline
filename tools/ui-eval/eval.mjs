@@ -1,6 +1,7 @@
 // Crewline UI quality check + README screenshot capture.
 //
 //   node eval.mjs --mock     # starts mock-server.mjs on a free port (no backend needed)
+//   node eval.mjs --mock --lang it   # Italian screenshots into docs/screenshots/it/
 //   node eval.mjs            # uses BASE_URL or http://localhost:5000 (real stack)
 //   BASE_URL=... node eval.mjs
 //
@@ -21,14 +22,23 @@ import { mkdirSync } from 'node:fs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
-const SHOTS = resolve(REPO_ROOT, 'docs', 'screenshots');
+// Screenshot language: English by default (docs/screenshots), --lang it for the
+// Italian set used by README.it.md (docs/screenshots/it).
+const langArg = process.argv.includes('--lang') ? process.argv[process.argv.indexOf('--lang') + 1] : process.env.SHOT_LANG;
+const LANG = langArg === 'it' ? 'it' : 'en';
+const SHOTS = LANG === 'it' ? resolve(REPO_ROOT, 'docs', 'screenshots', 'it') : resolve(REPO_ROOT, 'docs', 'screenshots');
+const LOCALE = { locale: LANG === 'it' ? 'it-IT' : 'en-US', timezoneId: 'Europe/Rome' };
+const PROMPTS = LANG === 'it'
+    ? { search: 'Trova consulenti con competenze Azure e Kubernetes', write: 'Apri una richiesta di staffing per un Kubernetes Engineer sul primo ingaggio' }
+    : { search: 'Find consultants with Azure and Kubernetes skills', write: 'Open a Kubernetes Engineer staffing request for the first engagement' };
+const pinLang = (c) => c.addInitScript((l) => { try { if (!localStorage.getItem('crewline.language')) localStorage.setItem('crewline.language', l); } catch { /* ignore */ } }, LANG);
 const USE_MOCK = process.argv.includes('--mock');
 
 let mock = null;
 let BASE_URL = process.env.BASE_URL || 'http://localhost:5000';
 if (USE_MOCK) {
     const { startMockServer } = await import('./mock-server.mjs');
-    mock = await startMockServer(0);
+    mock = await startMockServer(0, '127.0.0.1', { lang: LANG });
     BASE_URL = mock.url;
 }
 const RUN_CHAT = USE_MOCK || process.env.FULL === '1';
@@ -68,7 +78,8 @@ const browser = await chromium.launch();
 
 try {
     // ── Desktop pass ─────────────────────────────────────────────────────────
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 850 }, colorScheme: 'light' });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 850 }, colorScheme: 'light', ...LOCALE });
+    await pinLang(ctx);
     const page = await ctx.newPage();
     const consoleErrors = [];
     trackErrors(page, consoleErrors);
@@ -132,11 +143,14 @@ try {
     check('Esc closes the model picker', !(await page.locator('#combo-panel').isVisible()));
 
     console.log('\n# Language switch');
+    await page.selectOption('#lang-picker', 'it');
+    await page.waitForTimeout(200);
+    check('document language switches to Italian', (await page.evaluate(() => document.documentElement.lang)) === 'it');
     await page.selectOption('#lang-picker', 'en');
     await page.waitForTimeout(200);
     check('help button title localizes to English', (await page.locator('#help-button').getAttribute('title')) === 'Guide & tips');
     check('empty state localizes to English', (await page.locator('.empty-title').textContent()) === 'How can I help you today?');
-    await page.selectOption('#lang-picker', 'it');
+    await page.selectOption('#lang-picker', LANG);
     await page.waitForTimeout(200);
 
     console.log('\n# Clean home screenshot');
@@ -156,7 +170,7 @@ try {
     if (RUN_CHAT) {
         console.log('\n# Streamed answer');
         const input = page.locator('#user-input');
-        await input.fill('Trova dipendenti con competenze Azure e Kubernetes');
+        await input.fill(PROMPTS.search);
         await input.press('Enter');
         check('Stop button appears during streaming', await visibleSoon(page.locator('#stop-button'), 1500));
         check('send button shows the busy state', await page.locator('#send-button.busy').count() === 1);
@@ -166,7 +180,7 @@ try {
         check('user bubble rendered', (await page.locator('.message.user .bubble').count()) === 1);
         check('markdown table rendered in a scroll wrapper', (await page.locator('.message.assistant .md .table-wrap table tbody tr').count()) === 3);
         check('markdown bold rendered', (await page.locator('.message.assistant .md strong').count()) > 0);
-        check('tools-used line lists search_employees', ((await page.locator('.bubble-tools').last().textContent()) || '').includes('search_employees'));
+        check('tools-used line lists search_consultants', ((await page.locator('.bubble-tools').last().textContent()) || '').includes('search_consultants'));
         check('copy and regenerate actions shown', (await page.locator('.copy-btn').count()) >= 1 && (await page.locator('.regen-btn').count()) === 1);
         check('agent timeline has a completed tool entry', (await page.locator('#timeline .tl-entry .tl-status.ok').count()) >= 1);
         check('one timeline entry per tool call (legacy events not duplicated)', (await page.locator('#timeline .tl-turn').last().locator('.tl-entry').count()) === 1);
@@ -178,7 +192,7 @@ try {
         check('conversation appears (active) in the sidebar', await visibleSoon(page.locator('.conv-item.active'), 3000));
 
         console.log('\n# Human-in-the-loop confirmation');
-        await input.fill('Apri una posizione di Sviluppatore Senior Go per la prima gara');
+        await input.fill(PROMPTS.write);
         await input.press('Enter');
         check('pending action card appears', await visibleSoon(page.locator('#pending-card .pending-card'), 6000));
         check('pending card lists the arguments', (await page.locator('#pending-card .pending-args tr').count()) >= 5);
@@ -187,14 +201,14 @@ try {
         await page.waitForTimeout(250);
         await shot(page, '07-agent-panel-hitl');
         await page.locator('#pending-confirm').click();
-        check('confirmed outcome appears in the chat', await visibleSoon(page.locator('.message.assistant .md', { hasText: 'JP-2026-016' }), 5000));
+        check('confirmed outcome appears in the chat', await visibleSoon(page.locator('.message.assistant .md', { hasText: 'SR-2026-016' }), 5000));
         check('timeline marks the action confirmed', await visibleSoon(page.locator('#timeline .tl-entry[data-entry-id^="confirm-"] .tl-status.ok'), 3000));
         check('audit list shows the confirmed write', await visibleSoon(page.locator('#audit-list .audit-item .tag-ok'), 3000));
         await page.waitForTimeout(2000);
         check('pending card clears after the decision', (await page.locator('#pending-card .pending-card').count()) === 0);
 
         console.log('\n# Stop');
-        await input.fill('Trova dipendenti con competenze Azure e Kubernetes');
+        await input.fill(PROMPTS.search);
         await input.press('Enter');
         await visibleSoon(page.locator('#stop-button'), 1500);
         await page.waitForTimeout(300);
@@ -231,7 +245,8 @@ try {
 
     // ── Mobile pass ──────────────────────────────────────────────────────────
     console.log('\n# Mobile layout (375px)');
-    const mctx = await browser.newContext({ viewport: { width: 375, height: 760 }, colorScheme: 'light', isMobile: true, hasTouch: true });
+    const mctx = await browser.newContext({ viewport: { width: 375, height: 760 }, colorScheme: 'light', isMobile: true, hasTouch: true, ...LOCALE });
+    await pinLang(mctx);
     const mpage = await mctx.newPage();
     const mErrors = [];
     trackErrors(mpage, mErrors);

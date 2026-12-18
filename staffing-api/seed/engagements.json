@@ -1,0 +1,284 @@
+[
+  {
+    "engagement_id": "ENG-2026-001",
+    "engagement_name": "Cloud Migration Program",
+    "client_name": "Bramblewick Bank",
+    "practice_area": "Cloud & Infrastructure",
+    "expected_start": "2026-11-16",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "Kubernetes",
+      "Terraform",
+      "Azure",
+      "Cloud Architecture"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 2
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-002",
+    "engagement_name": "Security Posture Assessment",
+    "client_name": "Larkspur & Wren Insurance",
+    "practice_area": "Cybersecurity",
+    "expected_start": "2026-11-30",
+    "priority": "high",
+    "status": "in_progress",
+    "required_skills": [
+      "Security Assessment",
+      "Penetration Testing",
+      "SIEM"
+    ],
+    "staffing_coverage": {
+      "covered": true,
+      "gap_count": 0
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-003",
+    "engagement_name": "Customer Analytics Dashboards",
+    "client_name": "Quillhaven Retail Group",
+    "practice_area": "Data & AI",
+    "expected_start": "2026-12-14",
+    "priority": "medium",
+    "status": "planned",
+    "required_skills": [
+      "Power BI",
+      "SQL",
+      "Python"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 1
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-004",
+    "engagement_name": "Demand Forecasting ML Platform",
+    "client_name": "Hollowbrook Foods",
+    "practice_area": "Data & AI",
+    "expected_start": "2027-01-18",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "TensorFlow",
+      "MLOps",
+      "Machine Learning",
+      "Python"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 2
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-005",
+    "engagement_name": "Guest Mobile App Redesign",
+    "client_name": "Thistledown Hotels",
+    "practice_area": "Digital Delivery",
+    "expected_start": "2027-02-08",
+    "priority": "medium",
+    "status": "planned",
+    "required_skills": [
+      "TypeScript",
+      "UI Design",
+      "React",
+      "UX Design"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 2
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-006",
+    "engagement_name": "SD-WAN Network Modernization",
+    "client_name": "Dunmoor Telecom",
+    "practice_area": "Cloud & Infrastructure",
+    "expected_start": "2027-02-22",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "SD-WAN",
+      "Network Security",
+      "Network Design",
+      "Cisco"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 2
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-007",
+    "engagement_name": "Cloud Cost Optimization Review",
+    "client_name": "Astrolabe Media",
+    "practice_area": "Cloud & Infrastructure",
+    "expected_start": "2027-03-15",
+    "priority": "medium",
+    "status": "planned",
+    "required_skills": [
+      "FinOps",
+      "Cloud Cost Optimization",
+      "Azure"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 1
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-008",
+    "engagement_name": "Test Automation Framework",
+    "client_name": "Vantablue Motors",
+    "practice_area": "Digital Delivery",
+    "expected_start": "2027-04-12",
+    "priority": "medium",
+    "status": "planned",
+    "required_skills": [
+      "Test Automation",
+      "Selenium",
+      "Quality Assurance",
+      "CI/CD"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 1
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-009",
+    "engagement_name": "Internal Developer Platform",
+    "client_name": "Tallowmere Logistics",
+    "practice_area": "Cloud & Infrastructure",
+    "expected_start": "2027-04-26",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "Platform Engineering",
+      "Kubernetes",
+      "DevOps",
+      "Monitoring"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 3
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-010",
+    "engagement_name": "Real-Time Data Platform",
+    "client_name": "Fennimore Rail",
+    "practice_area": "Data & AI",
+    "expected_start": "2027-05-17",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "Data Engineering",
+      "Databricks",
+      "Apache Kafka",
+      "Apache Spark"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 1
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-011",
+    "engagement_name": "Agile Operating Model Transformation",
+    "client_name": "Wexcombe Utilities",
+    "practice_area": "Strategy & Operations",
+    "expected_start": "2027-06-07",
+    "priority": "medium",
+    "status": "planned",
+    "required_skills": [
+      "Scrum",
+      "SAFe",
+      "Agile Coaching",
+      "Change Management"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 1
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-012",
+    "engagement_name": "ERP Rollout: Finance and Procurement",
+    "client_name": "Osterlind Energy",
+    "practice_area": "Enterprise Applications",
+    "expected_start": "2027-06-28",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "SAP S/4HANA",
+      "ERP Implementation",
+      "Data Migration",
+      "Business Analysis"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 3
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-013",
+    "engagement_name": "Core Systems Microservices Migration",
+    "client_name": "Cindervale Airlines",
+    "practice_area": "Enterprise Applications",
+    "expected_start": "2027-07-19",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "Microservices",
+      "Java",
+      "Spring Boot",
+      "Docker"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 1
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-014",
+    "engagement_name": "IT Service Management Improvement",
+    "client_name": "Pemberfield Health",
+    "practice_area": "Strategy & Operations",
+    "expected_start": "2027-09-06",
+    "priority": "medium",
+    "status": "planned",
+    "required_skills": [
+      "ITIL",
+      "Service Management",
+      "Process Improvement",
+      "KPI Management"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 2
+    }
+  },
+  {
+    "engagement_id": "ENG-2026-015",
+    "engagement_name": "Enterprise Architecture Review",
+    "client_name": "Marrowgate Pharma",
+    "practice_area": "Strategy & Operations",
+    "expected_start": "2027-09-27",
+    "priority": "high",
+    "status": "planned",
+    "required_skills": [
+      "Solution Architecture",
+      "Enterprise Architecture",
+      "Azure",
+      "Business Analysis"
+    ],
+    "staffing_coverage": {
+      "covered": false,
+      "gap_count": 1
+    }
+  }
+]

@@ -1,8 +1,8 @@
 # Demo script (5 minutes)
 
-A guided walkthrough against the seeded demo data: 15 tenders (`TENDER-2026-001` to
-`TENDER-2026-015`, dates in 2026-2027), 15 job positions (`JP-2026-*`), 44 employees,
-18 courses, 96 applications.
+A guided walkthrough against the seeded demo data: 15 client engagements (`ENG-2026-001` to
+`ENG-2026-015`, expected starts in 2026-2027), 15 staffing requests (`SR-2026-*`),
+44 consultants, 18 courses, 96 proposals.
 
 Each step gives the prompt in English and in Italian, what to click, what to point at, and
 what it proves. Prompts are written to work with the current seed; the wording can vary,
@@ -22,23 +22,24 @@ Total budget: four user messages, roughly 5 minutes.
 
 ---
 
-## Step 1 — Skill gap on a tender (about 90 seconds)
+## Step 1 — Skill gap on an engagement (about 90 seconds)
 
 **Say (EN):**
 
-> Show me the tenders with roles still uncovered, then analyze the skill gap for the first one.
+> Show me the engagements that are still understaffed, then analyze the skill gap for the first one.
 
-**Di' (IT):**
+**Say (IT):**
 
-> Mostrami le gare con posizioni ancora scoperte, poi analizza il gap di competenze della prima.
+> Mostrami gli ingaggi con ruoli ancora scoperti, poi analizza il gap di competenze del primo.
 
 **Point at:** the **Tool timeline** / **Timeline strumenti** section of the agent panel
 while the answer streams. Two entries appear with their durations:
-`list_incomplete_tenders`, then `analyze_skill_gap`.
+`list_understaffed_engagements`, then `analyze_skill_gap` (called with `ENG-2026-001`,
+Cloud Migration Program, the first of the 14 understaffed engagements in the seed).
 
 **What it proves:** the assistant is not answering from memory. It chose two tools, ran
-them in one turn against the live HR service, and composed the answer from the results —
-missing skills for the tender, and the employees who best cover the required ones. The
+them in one turn against the live staffing service, and composed the answer from the results —
+missing skills for the engagement, and the consultants who best cover the required ones. The
 text streams token by token while the tool timeline is already filled in, so the user can
 see *what* was consulted before reading the conclusion.
 
@@ -48,18 +49,19 @@ see *what* was consulted before reading the conclusion.
 
 **Say (EN):**
 
-> And the second tender? Which courses close its gaps?
+> And the second engagement? Which courses close its gaps?
 
-**Di' (IT):**
+**Say (IT):**
 
-> E la seconda gara? Quali corsi coprono i suoi gap?
+> E il secondo ingaggio? Quali corsi coprono i suoi gap?
 
 **Point at:** **Session context** / **Contesto di sessione** in the agent panel. It lists
-the tenders returned by the previous call, in order. Then point at the new timeline entry
-and note that the tool was called with a real id (`TENDER-2026-...`), not with the word
-"second".
+the engagements returned by the previous call, in order. Then point at the new timeline entry
+and note that the tool was called with a real id, not with the word "second". The id is
+`ENG-2026-003`: the second item of the *understaffed* list, because `ENG-2026-002` is fully
+covered and was never in it.
 
-**What it proves:** "the second tender" is resolved server-side. The tool server kept the
+**What it proves:** "the second engagement" is resolved server-side. The tool server kept the
 list the previous tool returned, keyed by the conversation, and the agent injects it into
 the prompt as a numbered index. The model translates the ordinal into an id; it never
 invents one. This is what makes a conversation feel like a session rather than a series of
@@ -71,11 +73,11 @@ unrelated questions.
 
 **Say (EN):**
 
-> Open a job position for the role Cloud Engineer, skills Azure and Kubernetes, urgency high.
+> Open a staffing request for the role Cloud Engineer, skills Azure and Kubernetes, urgency high.
 
-**Di' (IT):**
+**Say (IT):**
 
-> Apri una posizione per il ruolo Cloud Engineer, competenze Azure e Kubernetes, urgenza alta.
+> Apri una richiesta di staffing per il ruolo Cloud Engineer, competenze Azure e Kubernetes, urgenza alta.
 
 **What happens:** the turn stops. A confirmation card appears — **Confirmation required** /
 **Conferma richiesta** — showing the tool name and every argument that will be sent, with
@@ -85,19 +87,20 @@ an expiry. Nothing has been written yet.
 
 - The card lists the arguments: this is what will run, and it is stored on the server. The
   browser only holds a one-time token.
-- The note under the card: the action runs on the hr-api service only after confirmation.
+- The note under the card: the action runs on the staffing-api service only after confirmation.
 
 **Click:** **Confirm** / **Conferma**.
 
-**Then say (EN):** `List the open positions` — **oppure (IT):** `Elenca le posizioni aperte`
+**Then say (EN):** `List the open staffing requests` — **or (IT):** `Elenca le richieste di staffing aperte`
 
-**Point at:** the new `JP-2026-...` id in the answer, then the **Write audit** /
-**Audit delle scritture** section of the agent panel, where the confirmed action now
-appears with its outcome.
+**Point at:** the new `SR-2026-...` id (`SR-2026-016` on a fresh seed) in the answer that
+follows the confirmation, and the total of open requests going from 15 to 16. Then the
+**Write audit** / **Audit delle scritture** section of the agent panel, where the confirmed
+action now appears with its outcome.
 
 **What it proves:** the assistant can act, not just read, and every action passes through a
 human. The arguments cannot be tampered with from the browser, the confirmation token
-doubles as an idempotency key (a double-click cannot create two positions), and the
+doubles as an idempotency key (a double-click cannot create two requests), and the
 decision — confirmed or cancelled — is recorded in an audit log the user can read.
 
 If you would rather show the refusal path, click **Cancel** / **Annulla** instead: the
@@ -113,7 +116,7 @@ action is recorded as cancelled and nothing is written.
 |---|---|
 | **Tool timeline** / **Timeline strumenti** | Every tool of the turn, with duration and outcome. When an answer looks wrong, this is where you see which call produced it. |
 | **Pending action** / **Azione in attesa** | Where writes wait. Empty unless something needs a decision. |
-| **Session context** / **Contesto di sessione** | What the assistant can refer back to: the last tenders, the last employee search. |
+| **Session context** / **Contesto di sessione** | What the assistant can refer back to: the last engagements, the last consultant search. |
 | **Last turn metrics** / **Metriche dell'ultimo turno** | Input and output tokens, total, estimated cost, latency, number of LLM calls — per turn. |
 | **Write audit** / **Audit delle scritture** | The confirmed and cancelled writes of this browser, with their outcome — the section from step 3. |
 
@@ -130,13 +133,14 @@ predictable; the same numbers are persisted and can be pulled back per conversat
 |---|---|---|
 | The answer never starts, or you get "model overloaded" | Free models on OpenRouter are shared and frequently saturated | Open the model picker and choose another model — prefer a green dot. A model that just failed is marked red immediately. |
 | The model picker is empty or shows only a default | The catalog could not be fetched: missing or invalid API key, or no network | Check `OPENROUTER_API_KEY` (or `OPENAI_API_KEY` with `LLM_PROVIDER=openai`) in `flask-agent/.env` and restart the agent. `GET /health` tells you whether the tool server is reachable; the key problem shows up as an authentication error in the chat. |
-| The assistant answers but no tools run | The tool server is unreachable, so the tool list came back empty | `curl http://localhost:8083/health` should return `tools_count: 15`. Check `MCP_SERVER_URL` and that `MCP_SHARED_TOKEN` matches on both sides. |
-| A write returns "unauthorized" | `HR_API_TOKEN` differs between the tool server and hr-api | Set the same value in both, or unset it in both for a local run. |
-| "The second tender" is not resolved | The tool server restarted, or the conversation is new: the session context is in RAM | Ask for the list again; the index is rebuilt by the next `list` call. |
-| Ids in the answer look like `TENDER-2025-*` | You are looking at an old screenshot or an old conversation | The current seed only contains 2026/2027 ids. |
+| The assistant answers but no tools run | The tool server is unreachable, so the tool list came back empty | `curl http://localhost:8083/health` should return `tools_count: 15`. Check `MCP_SERVER_URL`. |
+| Every tool in the timeline fails with `unauthorized` | `MCP_SHARED_TOKEN` differs between Flask and the tool server (`/list_tools` needs no token, so the tools are still discovered) | Set the same value on both sides and restart them. |
+| A confirmed write fails with `upstream_error` and `HTTP 401` | `STAFFING_API_TOKEN` differs between the tool server and staffing-api | Set the same value in both, or unset it in both for a local run. |
+| "The second engagement" is not resolved | The tool server restarted, or the conversation is new: the session context is in RAM | Ask for the list again; the index is rebuilt by the next `list` call. |
+| Ids in the answer look like `ENG-2025-*` | The model made the id up, or you reopened a conversation that predates a data reset | Every engagement and staffing request in the seed is a `2026` id (`ENG-2026-*`, `SR-2026-*`). Ask for the list again. |
 
 ## After the demo
 
 - `docker compose down -v` discards both databases and resets the demo data.
-- The written position persists otherwise: the HR data lives in a volume, so a second run
-  starts from where the first one ended.
+- The written staffing request persists otherwise: the staffing data lives in a volume, so a
+  second run starts from where the first one ended.

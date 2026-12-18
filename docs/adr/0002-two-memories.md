@@ -8,7 +8,7 @@ Two different questions have to be answered across turns.
 
 1. *What did we say?* — the transcript, which must survive a restart, must be re-openable
    from the conversation list, and must not grow the cost of every future turn.
-2. *What does "the second tender" refer to?* — the exact list a tool returned, in the order
+2. *What does "the second engagement" refer to?* — the exact list a tool returned, in the order
    it returned it, with the ids the next tool call needs.
 
 Answering the second question from the transcript is possible but fragile: the model would
@@ -23,10 +23,10 @@ Keep two memories, each owned by the service that produces it.
 
 - **Chat history** lives in SQLite next to the Flask agent (`chat_store.py`:
   `conversations`, `messages`, `turn_events`, `pending_actions`, `audit_log`). It is the
-  durable record, scoped to the `hr_client_id` cookie. Only a bounded window of it is sent
+  durable record, scoped to the `crewline_client_id` cookie. Only a bounded window of it is sent
   to the model, plus a compaction summary.
 - **Tool session context** lives in the Go tool server's process memory, keyed by the same
-  `conversation_id`: defined projects, `last_queried_tenders`, `last_search_results`. The
+  `conversation_id`: defined projects, `last_queried_engagements`, `last_search_results`. The
   tools write it as a side effect of returning results; the agent reads it through
   `GET /context` and injects a condensed index into the system prompt.
 
@@ -42,14 +42,14 @@ Good:
 - The tool context is small and disposable: capped lists (`MAX_SESSION_RESULTS`), LRU
   eviction at `MAX_SESSIONS`, cleanup after `SESSION_TTL_MIN`. It can be lost without
   losing anything the user owns.
-- The history can grow without bound on disk while per-turn token cost stays flat, because
+- The history can grow without bound on disk while per-turn token cost stays bounded, because
   what reaches the model is a window plus a summary.
 - Each store can be inspected on its own: `GET /conversations/<id>/messages` and
   `GET /conversations/<id>/trace` on one side, `GET /context?session_id=` on the other.
 
 Bad, and accepted:
 
-- **The tool context is lost on restart.** After a restart "the second tender" cannot be
+- **The tool context is lost on restart.** After a restart "the second engagement" cannot be
   resolved until the user asks for a list again. Business data is unaffected; only the
   shortcut is.
 - **The tool server cannot be scaled horizontally.** Two replicas would answer from two

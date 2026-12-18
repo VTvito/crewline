@@ -131,7 +131,7 @@ class MCPClient:
         ``parameters`` is not mutated. ``session_id`` defaults to the client's
         process-wide id when the caller didn't set one (app.py always does).
         ``idempotency_key`` (mutating tools) is sent as ``params.idempotency_key``;
-        the Go server forwards it to hr-api as the ``Idempotency-Key`` header.
+        the Go server forwards it to staffing-api as the ``Idempotency-Key`` header.
 
         Raises:
             MCPError with the server's ``code`` (or 'unavailable'/'bad_response').

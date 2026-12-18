@@ -177,11 +177,11 @@ function addActions(wrap, text, { regenerate = true } = {}) {
 
 // Follow-up chips, chosen by the intent of the tools used in the turn.
 const FOLLOW_UPS = [
-    [['list_all_tenders', 'list_incomplete_tenders'], ['fuTendersGap', 'fuTendersOpen']],
-    [['search_employees', 'get_employee_by_name'], ['fuSearchAvail', 'fuSearchTrain']],
+    [['list_all_engagements', 'list_understaffed_engagements'], ['fuEngagementsGap', 'fuEngagementsOpen']],
+    [['search_consultants', 'get_consultant_by_name'], ['fuSearchAvail', 'fuSearchTrain']],
     [['analyze_skill_gap'], ['fuGapCourses', 'fuGapOpen']],
     [['get_course_recommendations'], ['fuCoursesEnroll']],
-    [['list_job_positions', 'get_job_position_details'], ['fuJobsApps']],
+    [['list_staffing_requests', 'get_staffing_request_details'], ['fuRequestsProposals']],
 ];
 
 function followUpKeys(tools) {
@@ -189,7 +189,7 @@ function followUpKeys(tools) {
     FOLLOW_UPS.forEach(([names, chips]) => {
         if (tools.some((n) => names.includes(n))) chips.forEach((k) => { if (!keys.includes(k)) keys.push(k); });
     });
-    if (!keys.length) keys.push('fuDefaultTenders', 'fuDefaultJobs');
+    if (!keys.length) keys.push('fuDefaultEngagements', 'fuDefaultRequests');
     return keys.slice(0, 3);
 }
 

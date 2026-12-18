@@ -51,43 +51,43 @@ def _client(*responses, token="s3cret", ttl=60):
 
 # ── execute_tool ─────────────────────────────────────────────────────────────
 def test_execute_sends_token_and_idempotency_key():
-    c = _client(_Resp(200, {"success": True, "result": {"id": "JP-2026-016"}}))
-    params = {"ruolo": "QA", "session_id": "conv-1"}
-    assert c.execute_tool("create_job_position", params, idempotency_key="tok-1") == {"id": "JP-2026-016"}
+    c = _client(_Resp(200, {"success": True, "result": {"id": "SR-2026-016"}}))
+    params = {"role": "QA", "session_id": "conv-1"}
+    assert c.execute_tool("create_staffing_request", params, idempotency_key="tok-1") == {"id": "SR-2026-016"}
     method, url, kw = c.session.calls[0]
     assert method == "POST" and url == "http://127.0.0.1:8083/execute_tool"
     assert kw["headers"]["X-Agent-Token"] == "s3cret"
     assert kw["allow_redirects"] is False
-    assert kw["json"] == {"tool": "create_job_position",
-                          "params": {"ruolo": "QA", "session_id": "conv-1", "idempotency_key": "tok-1"}}
-    assert params == {"ruolo": "QA", "session_id": "conv-1"}  # caller's dict not mutated
+    assert kw["json"] == {"tool": "create_staffing_request",
+                          "params": {"role": "QA", "session_id": "conv-1", "idempotency_key": "tok-1"}}
+    assert params == {"role": "QA", "session_id": "conv-1"}  # caller's dict not mutated
 
 
 def test_execute_without_token_or_session():
     c = _client(_Resp(200, {"success": True, "result": []}), token="  ")
-    c.execute_tool("list_tenders", {})
+    c.execute_tool("list_staffing_requests", {})
     _, _, kw = c.session.calls[0]
     assert "X-Agent-Token" not in kw["headers"]
     assert kw["json"]["params"] == {"session_id": c.session_id}
 
 
 @pytest.mark.parametrize("resp,code", [
-    (_Resp(400, {"success": False, "error": "bad stato", "code": "validation_error"}), "validation_error"),
+    (_Resp(400, {"success": False, "error": "bad status", "code": "validation_error"}), "validation_error"),
     (_Resp(401, {"success": False, "error": "missing token"}), "unauthorized"),
     (_Resp(404, {"success": False, "error": "nope"}), "not_found"),
-    (_Resp(502, {"success": False, "error": "hr-api down"}), "upstream_error"),
+    (_Resp(502, {"success": False, "error": "staffing-api down"}), "upstream_error"),
     (_Resp(500, None, text="<html>"), "bad_response"),
     (requests.exceptions.ConnectionError("refused"), "unavailable"),
 ])
 def test_execute_error_codes(resp, code):
     c = _client(resp)
     with pytest.raises(MCPError) as ei:
-        c.execute_tool("list_tenders", {})
+        c.execute_tool("list_staffing_requests", {})
     assert ei.value.code == code
 
 
 # ── discovery ────────────────────────────────────────────────────────────────
-TOOLS = [{"name": "list_tenders", "parameters": []}]
+TOOLS = [{"name": "list_staffing_requests", "parameters": []}]
 
 
 def test_discover_tools_cached_and_stale_fallback():
@@ -114,20 +114,20 @@ def test_context_unknown_session():
 
 # ── schema conversion ────────────────────────────────────────────────────────
 MCP_TOOLS = [
-    {"name": "create_job_position", "description": "Apre una posizione.", "mutating": True,
+    {"name": "create_staffing_request", "description": "Opens a staffing request.", "mutating": True,
      "parameters": [
-         {"name": "ruolo", "type": "string", "required": True, "description": "Ruolo",
+         {"name": "role", "type": "string", "required": True, "description": "Role",
           "example": "Data Engineer"},
-         {"name": "urgenza", "type": "string", "enum": ["bassa", "media", "alta"]},
-         {"name": "data_inizio", "type": "string", "format": "date"},
+         {"name": "urgency", "type": "string", "enum": ["low", "medium", "high"]},
+         {"name": "start_date", "type": "string", "format": "date"},
          {"name": "skills", "type": "array"},
          {"name": "roles", "type": "array",
-          "items": {"type": "object", "properties": {"ruolo": {"type": "string"}}}},
+          "items": {"type": "object", "properties": {"role": {"type": "string"}}}},
          {"name": "headcount", "type": "integer"},
          {"name": "remote", "type": "boolean"},
          {"name": "session_id", "type": "string", "required": True},
      ]},
-    {"name": "list_tenders", "parameters": None},
+    {"name": "list_staffing_requests", "parameters": None},
 ]
 
 
@@ -135,14 +135,14 @@ def test_convert_to_openai_tools():
     tools = MCPClient("http://x").convert_to_openai_tools(MCP_TOOLS)
     assert [t["type"] for t in tools] == ["function", "function"]
     fn = tools[0]["function"]
-    assert fn["name"] == "create_job_position" and "strict" not in fn
+    assert fn["name"] == "create_staffing_request" and "strict" not in fn
     params = fn["parameters"]
     assert params["type"] == "object" and params["additionalProperties"] is False
     props = params["properties"]
-    assert "session_id" not in props and params["required"] == ["ruolo"]
-    assert props["ruolo"] == {"type": "string", "description": "Ruolo", "example": "Data Engineer"}
-    assert props["urgenza"]["enum"] == ["bassa", "media", "alta"]
-    assert props["data_inizio"]["format"] == "date"
+    assert "session_id" not in props and params["required"] == ["role"]
+    assert props["role"] == {"type": "string", "description": "Role", "example": "Data Engineer"}
+    assert props["urgency"]["enum"] == ["low", "medium", "high"]
+    assert props["start_date"]["format"] == "date"
     assert props["skills"]["items"] == {"type": "string"}  # default array item
     assert props["roles"]["items"]["type"] == "object"     # structured Items forwarded
     assert props["headcount"]["type"] == "integer" and props["remote"]["type"] == "boolean"
@@ -156,9 +156,9 @@ def test_convert_strict_mode():
     assert fn["strict"] is True
     props = fn["parameters"]["properties"]
     assert set(fn["parameters"]["required"]) == set(props)
-    assert props["ruolo"]["type"] == "string"           # required: not nullable
-    assert props["urgenza"]["type"] == ["string", "null"]
+    assert props["role"]["type"] == "string"           # required: not nullable
+    assert props["urgency"]["type"] == ["string", "null"]
 
 
 def test_mutating_tool_names():
-    assert MCPClient.mutating_tool_names(MCP_TOOLS) == {"create_job_position"}
+    assert MCPClient.mutating_tool_names(MCP_TOOLS) == {"create_staffing_request"}

@@ -1,0 +1,3034 @@
+openapi: 3.0.3
+info:
+  title: Consultants API
+  description: |
+    Consultant profiles of the Crewline staffing example: skills, certifications,
+    availability and past engagements.
+
+    This API lets you:
+    - Search consultants by skill, certification, role, experience and availability
+    - Read and create full consultant profiles
+    - Replace the skills and certifications of a consultant
+    - Update availability when a consultant is staffed on, or rolls off, an engagement
+
+    ## Examples
+
+    The `staffing-api` service exposes these routes under `/api` (port 8080):
+
+    ```bash
+    curl "http://localhost:8080/api/consultants?skills=Kubernetes&available=true"
+    curl "http://localhost:8080/api/consultants/CON-10001"
+    ```
+
+    ## Writes
+
+    `POST` and `PUT` need `Content-Type: application/json` (415 otherwise) and, when
+    `STAFFING_API_TOKEN` is set on the service, the `X-Agent-Token` header (401
+    otherwise). An optional `Idempotency-Key` header makes a retry replay the stored
+    response instead of writing twice. Errors are always `{"error": "<message>"}`.
+  version: "1.0.0"
+  contact:
+    name: Crewline maintainers
+    email: maintainers@crewline.example
+
+tags:
+  - name: Consultants
+    description: Consultant profiles and search
+  - name: Skills
+    description: Skills and certifications of a consultant
+  - name: Availability
+    description: Availability and current allocation
+
+servers:
+  - url: http://localhost:8080/api
+    description: staffing-api (local dev server)
+
+paths:
+  /consultants:
+    get:
+      summary: Search consultants
+      tags:
+        - Consultants
+      description: |
+        Returns the consultants that satisfy every filter given. Without filters it
+        returns the whole roster.
+      operationId: listConsultants
+      parameters:
+        - name: skills
+          in: query
+          description: |
+            Comma-separated skill names (e.g. `Azure,Kubernetes`). A consultant matches
+            when they hold ANY of them (case-insensitive, exact name).
+          required: false
+          schema:
+            type: string
+        - name: certifications
+          in: query
+          description: |
+            Comma-separated certification names. A consultant matches when ANY of their
+            certifications contains one of them (case-insensitive substring).
+          required: false
+          schema:
+            type: string
+        - name: role
+          in: query
+          description: Role of the consultant (case-insensitive, exact)
+          required: false
+          schema:
+            type: string
+        - name: min_years_experience
+          in: query
+          description: Minimum total years of professional experience
+          required: false
+          schema:
+            type: integer
+        - name: available
+          in: query
+          description: Filter on the `availability.available` flag
+          required: false
+          schema:
+            type: boolean
+        - name: skill_level
+          in: query
+          description: |
+            Only used together with `skills`: the matching skill must be held at exactly
+            this level.
+          required: false
+          schema:
+            type: string
+            enum: [junior, intermediate, expert]
+      responses:
+        '200':
+          description: Search completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsultantListResponse'
+              examples:
+                success:
+                  summary: The whole roster (staffing-api seed)
+                  value:
+                    consultants:
+                      - consultant_id: CON-10001
+                        first_name: Amara
+                        last_name: Okafor
+                        email: amara.okafor@example.com
+                        phone: +44 20 7946 0100
+                        birth_date: '1990-04-14'
+                        total_years_experience: 12
+                        role: Cloud Architect
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Kestrel Institute of Technology
+                            graduation_year: 2014
+                        skills:
+                          - name: Azure
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Cloud Architecture
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Kubernetes
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-06
+                          - name: Terraform
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-09
+                        certifications:
+                          - name: Azure Solutions Architect Expert
+                            issuer: Microsoft
+                            issued_on: '2024-05-10'
+                            expires_on: '2027-05-10'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-01'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: E-Commerce Cloud Migration
+                            role: Lead Cloud Architect
+                            start_date: 2019-01
+                            end_date: 2025-10
+                            skills_used:
+                              - Azure
+                              - Cloud Architecture
+                              - Kubernetes
+                      - consultant_id: CON-10002
+                        first_name: Lukas
+                        last_name: Brandt
+                        email: lukas.brandt@example.com
+                        phone: +44 20 7946 0101
+                        birth_date: '1992-09-21'
+                        total_years_experience: 9
+                        role: Platform Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Lindenfeld Technical University
+                            graduation_year: 2016
+                        skills:
+                          - name: Kubernetes
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: Docker
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Terraform
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-09
+                          - name: Platform Engineering
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-08
+                        certifications:
+                          - name: CKA - Certified Kubernetes Administrator
+                            issuer: CNCF
+                            issued_on: '2025-08-21'
+                            expires_on: '2028-08-21'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2026-12-01'
+                          current_engagement: Container Platform Build-Out
+                        past_engagements:
+                          - engagement_name: Payments Platform Containerization
+                            role: Platform Engineer
+                            start_date: 2022-03
+                            end_date: 2025-09
+                            skills_used:
+                              - Kubernetes
+                              - Docker
+                              - Terraform
+                      - consultant_id: CON-10003
+                        first_name: Sofia
+                        last_name: Lindqvist
+                        email: sofia.lindqvist@example.com
+                        phone: +44 20 7946 0102
+                        birth_date: '1992-02-01'
+                        total_years_experience: 8
+                        role: DevOps Engineer
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Computer Science
+                            university: Northreach University
+                            graduation_year: 2014
+                        skills:
+                          - name: Docker
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: CI/CD
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Kubernetes
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-08
+                          - name: Python
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-07
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-10-03'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Enterprise CI/CD Pipeline Rollout
+                            role: DevOps Lead
+                            start_date: 2021-06
+                            end_date: 2025-06
+                            skills_used:
+                              - Docker
+                              - CI/CD
+                              - Kubernetes
+                      - consultant_id: CON-10004
+                        first_name: Tariq
+                        last_name: Haddad
+                        email: tariq.haddad@example.com
+                        phone: +44 20 7946 0103
+                        birth_date: '1987-07-08'
+                        total_years_experience: 12
+                        role: Security Consultant
+                        degrees:
+                          - type: Master's degree
+                            field: Cybersecurity
+                            university: Highmere University
+                            graduation_year: 2011
+                        skills:
+                          - name: Security Assessment
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Penetration Testing
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: SIEM
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: Cloud Security
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                        certifications:
+                          - name: CISSP - Certified Information Systems Security Professional
+                            issuer: ISC2
+                            issued_on: '2025-02-16'
+                            expires_on: '2028-02-16'
+                            valid: true
+                          - name: CEH - Certified Ethical Hacker
+                            issuer: EC-Council
+                            issued_on: '2024-07-23'
+                            expires_on: '2027-07-23'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-05'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Enterprise Systems Security Audit
+                            role: Lead Security Auditor
+                            start_date: 2020-09
+                            end_date: 2024-12
+                            skills_used:
+                              - Security Assessment
+                              - Penetration Testing
+                              - SIEM
+                      - consultant_id: CON-10005
+                        first_name: Eleanor
+                        last_name: Whitcombe
+                        email: eleanor.whitcombe@example.com
+                        phone: +44 20 7946 0104
+                        birth_date: '1988-12-15'
+                        total_years_experience: 14
+                        role: Engagement Manager
+                        degrees:
+                          - type: MBA
+                            field: Management
+                            university: Tessaly Business School
+                            graduation_year: 2015
+                        skills:
+                          - name: Program Management
+                            level: expert
+                            years_experience: 12
+                            last_used: 2026-09
+                          - name: Stakeholder Management
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Agile
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-09
+                        certifications:
+                          - name: PgMP - Program Management Professional
+                            issuer: PMI
+                            issued_on: '2024-05-27'
+                            expires_on: '2027-05-27'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-07'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Digital Transformation Program
+                            role: Program Manager
+                            start_date: 2019-04
+                            end_date: 2025-08
+                            skills_used:
+                              - Program Management
+                              - Stakeholder Management
+                              - Agile
+                      - consultant_id: CON-10006
+                        first_name: Kenji
+                        last_name: Morita
+                        email: kenji.morita@example.com
+                        phone: +44 20 7946 0105
+                        birth_date: '1990-05-22'
+                        total_years_experience: 11
+                        role: Agile Coach
+                        degrees:
+                          - type: Master's degree
+                            field: Industrial Engineering
+                            university: Corvane University of Applied Sciences
+                            graduation_year: 2014
+                        skills:
+                          - name: Scrum
+                            level: expert
+                            years_experience: 9
+                            last_used: 2026-09
+                          - name: Agile Coaching
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: Jira
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-08
+                        certifications:
+                          - name: Certified ScrumMaster (CSM)
+                            issuer: Scrum Alliance
+                            issued_on: '2025-08-11'
+                            expires_on: '2028-08-11'
+                            valid: true
+                          - name: ICP-ACC - ICAgile Certified Professional in Agile Coaching
+                            issuer: ICAgile
+                            issued_on: '2024-01-18'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2026-12-05'
+                          current_engagement: Agile Transformation Office
+                        past_engagements:
+                          - engagement_name: Mobile Delivery Squad Coaching
+                            role: Scrum Master
+                            start_date: 2022-08
+                            end_date: 2025-10
+                            skills_used:
+                              - Scrum
+                              - Agile Coaching
+                              - Jira
+                      - consultant_id: CON-10007
+                        first_name: Isabela
+                        last_name: Carvalho
+                        email: isabela.carvalho@example.com
+                        phone: +44 20 7946 0106
+                        birth_date: '1995-10-02'
+                        total_years_experience: 5
+                        role: Data Scientist
+                        degrees:
+                          - type: Master's degree
+                            field: Data Science
+                            university: Mirafield University
+                            graduation_year: 2019
+                        skills:
+                          - name: Python
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Machine Learning
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-08
+                          - name: SQL
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-06
+                          - name: TensorFlow
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-10-09'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Customer Churn Prediction
+                            role: Data Scientist
+                            start_date: 2021-01
+                            end_date: 2025-09
+                            skills_used:
+                              - Python
+                              - Machine Learning
+                              - SQL
+                      - consultant_id: CON-10008
+                        first_name: Henrik
+                        last_name: Solberg
+                        email: henrik.solberg@example.com
+                        phone: +44 20 7946 0107
+                        birth_date: '1993-03-09'
+                        total_years_experience: 6
+                        role: IT Service Management Consultant
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Information Systems
+                            university: Saltmarsh Polytechnic
+                            graduation_year: 2015
+                        skills:
+                          - name: ITIL
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Service Management
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-06
+                          - name: Change Management
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                        certifications:
+                          - name: ITIL 4 Foundation
+                            issuer: PeopleCert
+                            issued_on: '2025-02-06'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-11'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Service Desk Transition
+                            role: Service Transition Analyst
+                            start_date: 2020-03
+                            end_date: 2025-06
+                            skills_used:
+                              - ITIL
+                              - Service Management
+                              - Change Management
+                      - consultant_id: CON-10009
+                        first_name: Nia
+                        last_name: Mensah
+                        email: nia.mensah@example.com
+                        phone: +44 20 7946 0108
+                        birth_date: '1998-08-16'
+                        total_years_experience: 4
+                        role: Database Consultant
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Computer Science
+                            university: Aldermoor University
+                            graduation_year: 2020
+                        skills:
+                          - name: SQL
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-06
+                          - name: PostgreSQL
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-09
+                          - name: MySQL
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-03
+                          - name: Database Optimization
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-07
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-10-13'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Legacy Database Consolidation
+                            role: Database Analyst
+                            start_date: 2019-06
+                            end_date: 2024-12
+                            skills_used:
+                              - SQL
+                              - PostgreSQL
+                              - MySQL
+                      - consultant_id: CON-10010
+                        first_name: Rafael
+                        last_name: Montoya
+                        email: rafael.montoya@example.com
+                        phone: +44 20 7946 0109
+                        birth_date: '1986-01-23'
+                        total_years_experience: 15
+                        role: Engagement Manager
+                        degrees:
+                          - type: MBA
+                            field: Business Administration
+                            university: Halden School of Management
+                            graduation_year: 2013
+                        skills:
+                          - name: Project Management
+                            level: expert
+                            years_experience: 12
+                            last_used: 2026-09
+                          - name: Leadership
+                            level: expert
+                            years_experience: 11
+                            last_used: 2026-09
+                          - name: Budget Management
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-06
+                        certifications:
+                          - name: PMP - Project Management Professional
+                            issuer: PMI
+                            issued_on: '2025-08-01'
+                            expires_on: '2028-08-01'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2026-12-09'
+                          current_engagement: Core Banking Modernization
+                        past_engagements:
+                          - engagement_name: ERP Upgrade Program
+                            role: Project Manager
+                            start_date: 2022-09
+                            end_date: 2025-08
+                            skills_used:
+                              - Project Management
+                              - Leadership
+                              - Budget Management
+                      - consultant_id: CON-10011
+                        first_name: Hannah
+                        last_name: Kowalski
+                        email: hannah.kowalski@example.com
+                        phone: +44 20 7946 0110
+                        birth_date: '1994-06-03'
+                        total_years_experience: 6
+                        role: Data Analyst
+                        degrees:
+                          - type: Master's degree
+                            field: Statistics
+                            university: Castellmar University
+                            graduation_year: 2018
+                        skills:
+                          - name: SQL
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Power BI
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-06
+                          - name: Python
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                          - name: Excel Advanced
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                        certifications:
+                          - name: 'Microsoft Certified: Power BI Data Analyst Associate'
+                            issuer: Microsoft
+                            issued_on: '2024-11-12'
+                            expires_on: '2027-11-12'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-15'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Sales Reporting Overhaul
+                            role: Data Analyst
+                            start_date: 2021-04
+                            end_date: 2025-10
+                            skills_used:
+                              - SQL
+                              - Power BI
+                              - Python
+                      - consultant_id: CON-10012
+                        first_name: Dmitri
+                        last_name: Volkov
+                        email: dmitri.volkov@example.com
+                        phone: +44 20 7946 0111
+                        birth_date: '1991-11-10'
+                        total_years_experience: 8
+                        role: Infrastructure Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Brightwell College of Engineering
+                            graduation_year: 2015
+                        skills:
+                          - name: Linux
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: VMware
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-09
+                          - name: Networking
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-08
+                          - name: Infrastructure Automation
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-07
+                        certifications:
+                          - name: RHCE - Red Hat Certified Engineer
+                            issuer: Red Hat
+                            issued_on: '2025-02-23'
+                            expires_on: '2028-02-23'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-17'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Data Center Consolidation
+                            role: Infrastructure Engineer
+                            start_date: 2020-08
+                            end_date: 2025-09
+                            skills_used:
+                              - Linux
+                              - VMware
+                              - Networking
+                      - consultant_id: CON-10013
+                        first_name: Chiara
+                        last_name: Benedetti
+                        email: chiara.benedetti@example.com
+                        phone: +44 20 7946 0112
+                        birth_date: '1990-04-17'
+                        total_years_experience: 12
+                        role: Product Strategy Consultant
+                        degrees:
+                          - type: Master's degree
+                            field: Economics
+                            university: Tessaly Business School
+                            graduation_year: 2014
+                        skills:
+                          - name: Product Strategy
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Market Analysis
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-08
+                          - name: Roadmap Planning
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: User Research
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                        certifications:
+                          - name: Certified Scrum Product Owner (CSPO)
+                            issuer: Scrum Alliance
+                            issued_on: '2024-05-07'
+                            expires_on: '2027-05-07'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2026-12-13'
+                          current_engagement: Digital Banking Proposition
+                        past_engagements:
+                          - engagement_name: Subscription Product Launch
+                            role: Product Lead
+                            start_date: 2019-01
+                            end_date: 2025-06
+                            skills_used:
+                              - Product Strategy
+                              - Market Analysis
+                              - Roadmap Planning
+                      - consultant_id: CON-10014
+                        first_name: Oluwaseun
+                        last_name: Adeyemi
+                        email: oluwaseun.adeyemi@example.com
+                        phone: +44 20 7946 0113
+                        birth_date: '1992-09-24'
+                        total_years_experience: 9
+                        role: Full-Stack Developer
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Computer Science
+                            university: Northreach University
+                            graduation_year: 2014
+                        skills:
+                          - name: React
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: Node.js
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                          - name: TypeScript
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-09
+                          - name: MongoDB
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-03
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-10-19'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Customer Portal Rebuild
+                            role: Senior Developer
+                            start_date: 2022-03
+                            end_date: 2024-12
+                            skills_used:
+                              - React
+                              - Node.js
+                              - TypeScript
+                      - consultant_id: CON-10015
+                        first_name: Margaux
+                        last_name: Delacroix
+                        email: margaux.delacroix@example.com
+                        phone: +44 20 7946 0114
+                        birth_date: '1987-02-04'
+                        total_years_experience: 13
+                        role: Service Delivery Manager
+                        degrees:
+                          - type: Master's degree
+                            field: Management Engineering
+                            university: Corvane University of Applied Sciences
+                            graduation_year: 2011
+                        skills:
+                          - name: Service Management
+                            level: expert
+                            years_experience: 11
+                            last_used: 2026-09
+                          - name: ITIL
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Team Leadership
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                        certifications:
+                          - name: ITIL 4 Managing Professional
+                            issuer: PeopleCert
+                            issued_on: '2024-11-02'
+                            expires_on: '2027-11-02'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2026-12-17'
+                          current_engagement: Managed Services Transition
+                        past_engagements:
+                          - engagement_name: IT Operations Outsourcing
+                            role: Service Delivery Lead
+                            start_date: 2021-06
+                            end_date: 2025-08
+                            skills_used:
+                              - Service Management
+                              - ITIL
+                              - Team Leadership
+                      - consultant_id: CON-10016
+                        first_name: Arjun
+                        last_name: Mehta
+                        email: arjun.mehta@example.com
+                        phone: +44 20 7946 0115
+                        birth_date: '1992-07-11'
+                        total_years_experience: 7
+                        role: Full-Stack Developer
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Computer Science
+                            university: Kestrel Institute of Technology
+                            graduation_year: 2014
+                        skills:
+                          - name: Vue.js
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-09
+                          - name: Python
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-08
+                          - name: Django
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-07
+                          - name: PostgreSQL
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-10-21'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Booking Engine Refresh
+                            role: Developer
+                            start_date: 2020-09
+                            end_date: 2025-10
+                            skills_used:
+                              - Vue.js
+                              - Python
+                              - Django
+                      - consultant_id: CON-10017
+                        first_name: Ingrid
+                        last_name: Halvorsen
+                        email: ingrid.halvorsen@example.com
+                        phone: +44 20 7946 0116
+                        birth_date: '1988-12-18'
+                        total_years_experience: 14
+                        role: Cloud Architect
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Lindenfeld Technical University
+                            graduation_year: 2012
+                        skills:
+                          - name: Azure
+                            level: expert
+                            years_experience: 12
+                            last_used: 2026-09
+                          - name: AWS
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Cloud Architecture
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Terraform
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-08
+                        certifications:
+                          - name: Azure Solutions Architect Expert
+                            issuer: Microsoft
+                            issued_on: '2024-05-24'
+                            expires_on: '2027-05-24'
+                            valid: true
+                          - name: AWS Certified Solutions Architect - Professional
+                            issuer: Amazon Web Services
+                            issued_on: '2025-10-04'
+                            expires_on: '2028-10-04'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2026-12-21'
+                          current_engagement: Multi-Cloud Landing Zone
+                        past_engagements:
+                          - engagement_name: Global Cloud Foundation
+                            role: Principal Cloud Architect
+                            start_date: 2019-04
+                            end_date: 2025-09
+                            skills_used:
+                              - Azure
+                              - AWS
+                              - Cloud Architecture
+                      - consultant_id: CON-10018
+                        first_name: Diego
+                        last_name: Salazar
+                        email: diego.salazar@example.com
+                        phone: +44 20 7946 0117
+                        birth_date: '1990-05-25'
+                        total_years_experience: 11
+                        role: Automation Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Castellmar University
+                            graduation_year: 2014
+                        skills:
+                          - name: Ansible
+                            level: expert
+                            years_experience: 9
+                            last_used: 2026-09
+                          - name: Python
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-09
+                          - name: CI/CD
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: GitLab CI
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-07
+                          - name: Kubernetes
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                        certifications:
+                          - name: Red Hat Certified Specialist in Ansible Automation
+                            issuer: Red Hat
+                            issued_on: '2025-08-08'
+                            expires_on: '2028-08-08'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-23'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Infrastructure Automation Factory
+                            role: Automation Lead
+                            start_date: 2022-08
+                            end_date: 2025-06
+                            skills_used:
+                              - Ansible
+                              - Python
+                              - CI/CD
+                      - consultant_id: CON-10019
+                        first_name: Aisha
+                        last_name: Rahman
+                        email: aisha.rahman@example.com
+                        phone: +44 20 7946 0118
+                        birth_date: '1990-10-05'
+                        total_years_experience: 10
+                        role: Service Delivery Manager
+                        degrees:
+                          - type: Master's degree
+                            field: Management Engineering
+                            university: Highmere University
+                            graduation_year: 2014
+                        skills:
+                          - name: Service Operations
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: ITIL
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-08
+                          - name: Process Improvement
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-07
+                          - name: KPI Management
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-09
+                        certifications:
+                          - name: ITIL 4 Foundation
+                            issuer: PeopleCert
+                            issued_on: '2024-11-19'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-25'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Service Operations Stabilization
+                            role: Operations Manager
+                            start_date: 2021-01
+                            end_date: 2024-12
+                            skills_used:
+                              - Service Operations
+                              - ITIL
+                              - Process Improvement
+                      - consultant_id: CON-10020
+                        first_name: Tomasz
+                        last_name: Nowak
+                        email: tomasz.nowak@example.com
+                        phone: +44 20 7946 0119
+                        birth_date: '1996-03-12'
+                        total_years_experience: 3
+                        role: Junior Consultant
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Information Systems
+                            university: Saltmarsh Polytechnic
+                            graduation_year: 2018
+                        skills:
+                          - name: Service Desk
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-08
+                          - name: Ticket Management
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-07
+                          - name: Customer Support
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-10-27'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Help Desk Tooling Rollout
+                            role: Support Analyst
+                            start_date: 2020-03
+                            end_date: 2025-08
+                            skills_used:
+                              - Service Desk
+                              - Ticket Management
+                              - Customer Support
+                      - consultant_id: CON-10021
+                        first_name: Yuki
+                        last_name: Tanaka
+                        email: yuki.tanaka@example.com
+                        phone: +44 20 7946 0120
+                        birth_date: '1990-08-19'
+                        total_years_experience: 12
+                        role: Process Excellence Consultant
+                        degrees:
+                          - type: Master's degree
+                            field: Industrial Engineering
+                            university: Brightwell College of Engineering
+                            graduation_year: 2014
+                        skills:
+                          - name: Process Optimization
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Lean Six Sigma
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Business Analysis
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-08
+                        certifications:
+                          - name: Lean Six Sigma Black Belt
+                            issuer: ASQ
+                            issued_on: '2024-05-14'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2026-12-25'
+                          current_engagement: Order-to-Cash Redesign
+                        past_engagements:
+                          - engagement_name: Claims Process Re-Engineering
+                            role: Process Lead
+                            start_date: 2019-06
+                            end_date: 2025-10
+                            skills_used:
+                              - Process Optimization
+                              - Lean Six Sigma
+                              - Business Analysis
+                      - consultant_id: CON-10022
+                        first_name: Callum
+                        last_name: Fraser
+                        email: callum.fraser@example.com
+                        phone: +44 20 7946 0121
+                        birth_date: '1985-01-26'
+                        total_years_experience: 16
+                        role: Principal Consultant
+                        degrees:
+                          - type: MBA
+                            field: Business Administration
+                            university: Halden School of Management
+                            graduation_year: 2012
+                        skills:
+                          - name: Product Strategy
+                            level: expert
+                            years_experience: 12
+                            last_used: 2026-09
+                          - name: Business Development
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-08
+                          - name: P&L Management
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                        certifications: []
+                        availability:
+                          available: false
+                          available_from: '2026-12-29'
+                          current_engagement: Digital Portfolio Strategy
+                        past_engagements:
+                          - engagement_name: Market Entry Strategy
+                            role: Engagement Director
+                            start_date: 2022-09
+                            end_date: 2025-09
+                            skills_used:
+                              - Product Strategy
+                              - Business Development
+                              - P&L Management
+                      - consultant_id: CON-10023
+                        first_name: Zanele
+                        last_name: Dlamini
+                        email: zanele.dlamini@example.com
+                        phone: +44 20 7946 0122
+                        birth_date: '1987-06-06'
+                        total_years_experience: 13
+                        role: Enterprise Architect
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Aldermoor University
+                            graduation_year: 2011
+                        skills:
+                          - name: Solution Architecture
+                            level: expert
+                            years_experience: 11
+                            last_used: 2026-09
+                          - name: Enterprise Architecture
+                            level: expert
+                            years_experience: 9
+                            last_used: 2026-09
+                          - name: Cloud Architecture
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-09
+                        certifications:
+                          - name: TOGAF 9 Certified
+                            issuer: The Open Group
+                            issued_on: '2024-11-09'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2027-01-02'
+                          current_engagement: Enterprise Architecture Program
+                        past_engagements:
+                          - engagement_name: Target Architecture Blueprint
+                            role: Lead Architect
+                            start_date: 2021-04
+                            end_date: 2025-06
+                            skills_used:
+                              - Solution Architecture
+                              - Enterprise Architecture
+                              - Cloud Architecture
+                      - consultant_id: CON-10024
+                        first_name: Elif
+                        last_name: Yildiz
+                        email: elif.yildiz@example.com
+                        phone: +44 20 7946 0123
+                        birth_date: '1990-11-13'
+                        total_years_experience: 9
+                        role: Solution Architect
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Mirafield University
+                            graduation_year: 2014
+                        skills:
+                          - name: Solution Architecture
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: Azure
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-09
+                          - name: Microservices
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-03
+                        certifications:
+                          - name: Azure Administrator Associate
+                            issuer: Microsoft
+                            issued_on: '2025-02-20'
+                            expires_on: '2028-02-20'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-29'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Order Management Redesign
+                            role: Solution Architect
+                            start_date: 2020-08
+                            end_date: 2024-12
+                            skills_used:
+                              - Solution Architecture
+                              - Azure
+                              - Microservices
+                      - consultant_id: CON-10025
+                        first_name: Mateo
+                        last_name: Fernandez
+                        email: mateo.fernandez@example.com
+                        phone: +44 20 7946 0124
+                        birth_date: '1994-04-20'
+                        total_years_experience: 8
+                        role: Data Scientist
+                        degrees:
+                          - type: PhD
+                            field: Applied Mathematics
+                            university: Castellmar University
+                            graduation_year: 2021
+                        skills:
+                          - name: Machine Learning
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: Python
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Deep Learning
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-06
+                          - name: TensorFlow
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-09
+                        certifications:
+                          - name: Google Cloud Professional Machine Learning Engineer
+                            issuer: Google
+                            issued_on: '2024-05-04'
+                            expires_on: '2027-05-04'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-31'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Fraud Detection Models
+                            role: Senior Data Scientist
+                            start_date: 2019-01
+                            end_date: 2025-08
+                            skills_used:
+                              - Machine Learning
+                              - Python
+                              - Deep Learning
+                      - consultant_id: CON-10026
+                        first_name: Freya
+                        last_name: Andersen
+                        email: freya.andersen@example.com
+                        phone: +44 20 7946 0125
+                        birth_date: '1995-09-27'
+                        total_years_experience: 6
+                        role: Back-End Developer
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Computer Science
+                            university: Northreach University
+                            graduation_year: 2017
+                        skills:
+                          - name: Java
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-08
+                          - name: Spring Boot
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-06
+                          - name: PostgreSQL
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                          - name: REST API
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-08
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-11-02'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Loyalty API Platform
+                            role: Back-End Developer
+                            start_date: 2022-03
+                            end_date: 2025-10
+                            skills_used:
+                              - Java
+                              - Spring Boot
+                              - PostgreSQL
+                      - consultant_id: CON-10027
+                        first_name: Kwame
+                        last_name: Boateng
+                        email: kwame.boateng@example.com
+                        phone: +44 20 7946 0126
+                        birth_date: '1993-02-07'
+                        total_years_experience: 7
+                        role: Site Reliability Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Kestrel Institute of Technology
+                            graduation_year: 2017
+                        skills:
+                          - name: SRE Practices
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                          - name: Kubernetes
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-09
+                          - name: Monitoring
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-03
+                          - name: Prometheus
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-07
+                        certifications:
+                          - name: Prometheus Certified Associate
+                            issuer: CNCF
+                            issued_on: '2024-11-26'
+                            expires_on: '2027-11-26'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-04'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Observability Stack Rollout
+                            role: Site Reliability Engineer
+                            start_date: 2021-06
+                            end_date: 2025-09
+                            skills_used:
+                              - SRE Practices
+                              - Kubernetes
+                              - Monitoring
+                      - consultant_id: CON-10028
+                        first_name: Leila
+                        last_name: Nasser
+                        email: leila.nasser@example.com
+                        phone: +44 20 7946 0127
+                        birth_date: '1988-07-14'
+                        total_years_experience: 11
+                        role: Data Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Lindenfeld Technical University
+                            graduation_year: 2012
+                        skills:
+                          - name: Data Engineering
+                            level: expert
+                            years_experience: 9
+                            last_used: 2026-09
+                          - name: Apache Spark
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: Python
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-06
+                          - name: Databricks
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                        certifications:
+                          - name: Databricks Certified Data Engineer Associate
+                            issuer: Databricks
+                            issued_on: '2025-02-10'
+                            expires_on: '2028-02-10'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2027-01-06'
+                          current_engagement: Data Lake Modernization
+                        past_engagements:
+                          - engagement_name: Enterprise Data Warehouse Migration
+                            role: Lead Data Engineer
+                            start_date: 2020-09
+                            end_date: 2025-06
+                            skills_used:
+                              - Data Engineering
+                              - Apache Spark
+                              - Python
+                      - consultant_id: CON-10029
+                        first_name: Viktor
+                        last_name: Lindholm
+                        email: viktor.lindholm@example.com
+                        phone: +44 20 7946 0128
+                        birth_date: '1992-12-21'
+                        total_years_experience: 10
+                        role: Network Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Telecommunications Engineering
+                            university: Brightwell College of Engineering
+                            graduation_year: 2016
+                        skills:
+                          - name: Network Design
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Cisco
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: SD-WAN
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Network Security
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-08
+                        certifications:
+                          - name: CCNP Enterprise
+                            issuer: Cisco
+                            issued_on: '2024-05-21'
+                            expires_on: '2027-05-21'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-06'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Branch Network Refresh
+                            role: Network Architect
+                            start_date: 2019-04
+                            end_date: 2024-12
+                            skills_used:
+                              - Network Design
+                              - Cisco
+                              - SD-WAN
+                      - consultant_id: CON-10030
+                        first_name: Mei
+                        last_name: Chen
+                        email: mei.chen@example.com
+                        phone: +44 20 7946 0129
+                        birth_date: '1994-05-01'
+                        total_years_experience: 7
+                        role: Business Analyst
+                        degrees:
+                          - type: Master's degree
+                            field: Management Engineering
+                            university: Highmere University
+                            graduation_year: 2018
+                        skills:
+                          - name: Business Analysis
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                          - name: Requirements Engineering
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                          - name: Solution Design
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-08
+                        certifications:
+                          - name: CBAP - Certified Business Analysis Professional
+                            issuer: IIBA
+                            issued_on: '2025-08-05'
+                            expires_on: '2028-08-05'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-08'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Policy Administration Requirements
+                            role: Business Analyst
+                            start_date: 2022-08
+                            end_date: 2025-08
+                            skills_used:
+                              - Business Analysis
+                              - Requirements Engineering
+                              - Solution Design
+                      - consultant_id: CON-10031
+                        first_name: Samuel
+                        last_name: Abebe
+                        email: samuel.abebe@example.com
+                        phone: +44 20 7946 0130
+                        birth_date: '1988-10-08'
+                        total_years_experience: 12
+                        role: Analytics Translator
+                        degrees:
+                          - type: Master's degree
+                            field: Economics
+                            university: Tessaly Business School
+                            graduation_year: 2012
+                        skills:
+                          - name: Business Intelligence
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Data Strategy
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-08
+                          - name: Analytics
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: SQL
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-09
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-11-10'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Enterprise KPI Framework
+                            role: Analytics Lead
+                            start_date: 2021-01
+                            end_date: 2025-10
+                            skills_used:
+                              - Business Intelligence
+                              - Data Strategy
+                              - Analytics
+                      - consultant_id: CON-10032
+                        first_name: Nora
+                        last_name: Bergstrom
+                        email: nora.bergstrom@example.com
+                        phone: +44 20 7946 0131
+                        birth_date: '1991-03-15'
+                        total_years_experience: 8
+                        role: Platform Product Owner
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Aldermoor University
+                            graduation_year: 2015
+                        skills:
+                          - name: Platform Engineering
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-08
+                          - name: Product Management
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Cloud Platforms
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                          - name: Agile
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-08
+                          - name: Kubernetes
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-06
+                        certifications:
+                          - name: Certified Scrum Product Owner (CSPO)
+                            issuer: Scrum Alliance
+                            issued_on: '2025-02-27'
+                            expires_on: '2028-02-27'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2027-01-10'
+                          current_engagement: Developer Platform Initiative
+                        past_engagements:
+                          - engagement_name: API Gateway Product Launch
+                            role: Product Owner
+                            start_date: 2020-03
+                            end_date: 2025-09
+                            skills_used:
+                              - Platform Engineering
+                              - Product Management
+                              - Cloud Platforms
+                      - consultant_id: CON-10033
+                        first_name: Javier
+                        last_name: Ortega
+                        email: javier.ortega@example.com
+                        phone: +44 20 7946 0132
+                        birth_date: '1993-08-22'
+                        total_years_experience: 9
+                        role: FinOps Consultant
+                        degrees:
+                          - type: Master's degree
+                            field: Economics
+                            university: Castellmar University
+                            graduation_year: 2017
+                        skills:
+                          - name: FinOps
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: Cloud Cost Optimization
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-09
+                          - name: Azure
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-03
+                          - name: Financial Reporting
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                        certifications:
+                          - name: FinOps Certified Practitioner
+                            issuer: FinOps Foundation
+                            issued_on: '2024-05-11'
+                            expires_on: '2027-05-11'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-12'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Cloud Spend Governance
+                            role: FinOps Lead
+                            start_date: 2019-06
+                            end_date: 2025-06
+                            skills_used:
+                              - FinOps
+                              - Cloud Cost Optimization
+                              - Azure
+                      - consultant_id: CON-10034
+                        first_name: Anika
+                        last_name: Schroeder
+                        email: anika.schroeder@example.com
+                        phone: +44 20 7946 0133
+                        birth_date: '1991-01-02'
+                        total_years_experience: 10
+                        role: Application Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Lindenfeld Technical University
+                            graduation_year: 2015
+                        skills:
+                          - name: Java
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Spring Boot
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: Microservices
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-06
+                          - name: Docker
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                        certifications:
+                          - name: 'Oracle Certified Professional: Java SE Developer'
+                            issuer: Oracle
+                            issued_on: '2025-08-22'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-14'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Billing Engine Rewrite
+                            role: Senior Java Engineer
+                            start_date: 2022-09
+                            end_date: 2024-12
+                            skills_used:
+                              - Java
+                              - Spring Boot
+                              - Microservices
+                      - consultant_id: CON-10035
+                        first_name: Thabo
+                        last_name: Nkosi
+                        email: thabo.nkosi@example.com
+                        phone: +44 20 7946 0134
+                        birth_date: '1987-06-09'
+                        total_years_experience: 13
+                        role: Data Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Mirafield University
+                            graduation_year: 2011
+                        skills:
+                          - name: Data Engineering
+                            level: expert
+                            years_experience: 11
+                            last_used: 2026-09
+                          - name: Apache Kafka
+                            level: expert
+                            years_experience: 9
+                            last_used: 2026-09
+                          - name: Python
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: Data Architecture
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-08
+                        certifications:
+                          - name: Confluent Certified Developer for Apache Kafka
+                            issuer: Confluent
+                            issued_on: '2024-11-06'
+                            expires_on: '2027-11-06'
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2027-01-14'
+                          current_engagement: Real-Time Streaming Platform
+                        past_engagements:
+                          - engagement_name: Event Streaming Backbone
+                            role: Principal Data Engineer
+                            start_date: 2021-04
+                            end_date: 2025-08
+                            skills_used:
+                              - Data Engineering
+                              - Apache Kafka
+                              - Python
+                      - consultant_id: CON-10036
+                        first_name: Clara
+                        last_name: Dubois
+                        email: clara.dubois@example.com
+                        phone: +44 20 7946 0135
+                        birth_date: '1992-11-16'
+                        total_years_experience: 7
+                        role: Scrum Master
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Business Administration
+                            university: Halden School of Management
+                            graduation_year: 2014
+                        skills:
+                          - name: Scrum
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                          - name: Agile Coaching
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                          - name: Team Facilitation
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-08
+                        certifications:
+                          - name: Professional Scrum Master I (PSM I)
+                            issuer: Scrum.org
+                            issued_on: '2025-02-17'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-16'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Digital Squad Enablement
+                            role: Scrum Master
+                            start_date: 2020-08
+                            end_date: 2025-10
+                            skills_used:
+                              - Scrum
+                              - Agile Coaching
+                              - Team Facilitation
+                      - consultant_id: CON-10037
+                        first_name: Rohan
+                        last_name: Kapoor
+                        email: rohan.kapoor@example.com
+                        phone: +44 20 7946 0136
+                        birth_date: '1988-04-23'
+                        total_years_experience: 14
+                        role: Test Manager
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Kestrel Institute of Technology
+                            graduation_year: 2012
+                        skills:
+                          - name: Test Automation
+                            level: expert
+                            years_experience: 12
+                            last_used: 2026-09
+                          - name: Selenium
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-08
+                          - name: Quality Assurance
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Test Strategy
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-09
+                        certifications:
+                          - name: ISTQB Advanced Level Test Automation Engineer
+                            issuer: ISTQB
+                            issued_on: '2024-05-01'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2027-01-18'
+                          current_engagement: Quality Engineering Initiative
+                        past_engagements:
+                          - engagement_name: Regression Suite Automation
+                            role: Test Manager
+                            start_date: 2019-01
+                            end_date: 2025-09
+                            skills_used:
+                              - Test Automation
+                              - Selenium
+                              - Quality Assurance
+                      - consultant_id: CON-10038
+                        first_name: Siobhan
+                        last_name: Gallagher
+                        email: siobhan.gallagher@example.com
+                        phone: +44 20 7946 0137
+                        birth_date: '1990-09-03'
+                        total_years_experience: 11
+                        role: Full-Stack Developer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Northreach University
+                            graduation_year: 2014
+                        skills:
+                          - name: React
+                            level: expert
+                            years_experience: 9
+                            last_used: 2026-09
+                          - name: Node.js
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: TypeScript
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: MongoDB
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-08
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-11-18'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Self-Service Portal Modernization
+                            role: Tech Lead
+                            start_date: 2022-03
+                            end_date: 2025-06
+                            skills_used:
+                              - React
+                              - Node.js
+                              - TypeScript
+                      - consultant_id: CON-10039
+                        first_name: Emre
+                        last_name: Demir
+                        email: emre.demir@example.com
+                        phone: +44 20 7946 0138
+                        birth_date: '1990-02-10'
+                        total_years_experience: 10
+                        role: Data Analyst
+                        degrees:
+                          - type: Master's degree
+                            field: Statistics
+                            university: Corvane University of Applied Sciences
+                            graduation_year: 2014
+                        skills:
+                          - name: Data Analysis
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Python
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                          - name: SQL
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Power BI
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-06
+                        certifications:
+                          - name: 'Microsoft Certified: Power BI Data Analyst Associate'
+                            issuer: Microsoft
+                            issued_on: '2024-11-23'
+                            expires_on: '2027-11-23'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-20'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Supply Chain Analytics
+                            role: Senior Data Analyst
+                            start_date: 2021-06
+                            end_date: 2024-12
+                            skills_used:
+                              - Data Analysis
+                              - Python
+                              - SQL
+                      - consultant_id: CON-10040
+                        first_name: Beatriz
+                        last_name: Almeida
+                        email: beatriz.almeida@example.com
+                        phone: +44 20 7946 0139
+                        birth_date: '1990-07-17'
+                        total_years_experience: 9
+                        role: ERP Functional Consultant
+                        degrees:
+                          - type: Master's degree
+                            field: Management Engineering
+                            university: Castellmar University
+                            graduation_year: 2014
+                        skills:
+                          - name: SAP S/4HANA
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: ERP Implementation
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-08
+                          - name: Business Analysis
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-06
+                          - name: Data Migration
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-05
+                        certifications:
+                          - name: SAP Certified Associate - SAP S/4HANA Cloud
+                            issuer: SAP
+                            issued_on: '2025-02-07'
+                            expires_on: '2028-02-07'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-22'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Finance ERP Template Design
+                            role: Functional Consultant
+                            start_date: 2020-09
+                            end_date: 2025-08
+                            skills_used:
+                              - SAP S/4HANA
+                              - ERP Implementation
+                              - Business Analysis
+                      - consultant_id: CON-10041
+                        first_name: Linnea
+                        last_name: Jarvinen
+                        email: linnea.jarvinen@example.com
+                        phone: +44 20 7946 0140
+                        birth_date: '1994-12-24'
+                        total_years_experience: 8
+                        role: UX Designer
+                        degrees:
+                          - type: Master's degree
+                            field: Interaction Design
+                            university: Saltmarsh Polytechnic
+                            graduation_year: 2018
+                        skills:
+                          - name: UX Design
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: UI Design
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                          - name: Figma
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: User Research
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-03
+                        certifications:
+                          - name: Google UX Design Certificate
+                            issuer: Google
+                            issued_on: '2024-05-18'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-24'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Mobile Banking UX Refresh
+                            role: Lead UX Designer
+                            start_date: 2019-04
+                            end_date: 2025-10
+                            skills_used:
+                              - UX Design
+                              - UI Design
+                              - Figma
+                      - consultant_id: CON-10042
+                        first_name: Babajide
+                        last_name: Olatunji
+                        email: babajide.olatunji@example.com
+                        phone: +44 20 7946 0141
+                        birth_date: '1989-05-04'
+                        total_years_experience: 12
+                        role: Data Scientist
+                        degrees:
+                          - type: PhD
+                            field: Statistics
+                            university: Highmere University
+                            graduation_year: 2016
+                        skills:
+                          - name: Machine Learning
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Python
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Statistics
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-08
+                          - name: MLOps
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-07
+                        certifications: []
+                        availability:
+                          available: false
+                          available_from: '2027-01-22'
+                          current_engagement: Advanced Analytics Platform
+                        past_engagements:
+                          - engagement_name: Pricing Optimization Models
+                            role: Principal Data Scientist
+                            start_date: 2022-08
+                            end_date: 2025-09
+                            skills_used:
+                              - Machine Learning
+                              - Python
+                              - Statistics
+                      - consultant_id: CON-10043
+                        first_name: Catalina
+                        last_name: Reyes
+                        email: catalina.reyes@example.com
+                        phone: +44 20 7946 0142
+                        birth_date: '1985-10-11'
+                        total_years_experience: 15
+                        role: Change Management Consultant
+                        degrees:
+                          - type: MBA
+                            field: Business Administration
+                            university: Tessaly Business School
+                            graduation_year: 2012
+                        skills:
+                          - name: Change Management
+                            level: expert
+                            years_experience: 12
+                            last_used: 2026-09
+                          - name: Stakeholder Management
+                            level: expert
+                            years_experience: 11
+                            last_used: 2026-09
+                          - name: Team Leadership
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-06
+                          - name: Agile
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                        certifications:
+                          - name: Prosci Certified Change Practitioner
+                            issuer: Prosci
+                            issued_on: '2024-11-13'
+                            expires_on: null
+                            valid: true
+                        availability:
+                          available: false
+                          available_from: '2027-01-26'
+                          current_engagement: Operating Model Transformation
+                        past_engagements:
+                          - engagement_name: Post-Merger Integration
+                            role: Change Lead
+                            start_date: 2021-01
+                            end_date: 2025-06
+                            skills_used:
+                              - Change Management
+                              - Stakeholder Management
+                              - Team Leadership
+                      - consultant_id: CON-10044
+                        first_name: Aleksander
+                        last_name: Petrov
+                        email: aleksander.petrov@example.com
+                        phone: +44 20 7946 0143
+                        birth_date: '1990-03-18'
+                        total_years_experience: 9
+                        role: Front-End Developer
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Computer Science
+                            university: Aldermoor University
+                            graduation_year: 2012
+                        skills:
+                          - name: React
+                            level: expert
+                            years_experience: 7
+                            last_used: 2026-09
+                          - name: TypeScript
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                          - name: CSS
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: JavaScript
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-08
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-11-26'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Web Portal Modernization
+                            role: Senior Front-End Developer
+                            start_date: 2020-03
+                            end_date: 2024-12
+                            skills_used:
+                              - React
+                              - TypeScript
+                              - CSS
+                    total: 44
+                kubernetes_available:
+                  summary: "?skills=Kubernetes&available=true"
+                  value:
+                    consultants:
+                      - consultant_id: CON-10001
+                        first_name: Amara
+                        last_name: Okafor
+                        email: amara.okafor@example.com
+                        phone: +44 20 7946 0100
+                        birth_date: '1990-04-14'
+                        total_years_experience: 12
+                        role: Cloud Architect
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Engineering
+                            university: Kestrel Institute of Technology
+                            graduation_year: 2014
+                        skills:
+                          - name: Azure
+                            level: expert
+                            years_experience: 10
+                            last_used: 2026-09
+                          - name: Cloud Architecture
+                            level: expert
+                            years_experience: 8
+                            last_used: 2026-09
+                          - name: Kubernetes
+                            level: intermediate
+                            years_experience: 6
+                            last_used: 2026-06
+                          - name: Terraform
+                            level: intermediate
+                            years_experience: 5
+                            last_used: 2026-09
+                        certifications:
+                          - name: Azure Solutions Architect Expert
+                            issuer: Microsoft
+                            issued_on: '2024-05-10'
+                            expires_on: '2027-05-10'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-01'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: E-Commerce Cloud Migration
+                            role: Lead Cloud Architect
+                            start_date: 2019-01
+                            end_date: 2025-10
+                            skills_used:
+                              - Azure
+                              - Cloud Architecture
+                              - Kubernetes
+                      - consultant_id: CON-10003
+                        first_name: Sofia
+                        last_name: Lindqvist
+                        email: sofia.lindqvist@example.com
+                        phone: +44 20 7946 0102
+                        birth_date: '1992-02-01'
+                        total_years_experience: 8
+                        role: DevOps Engineer
+                        degrees:
+                          - type: Bachelor's degree
+                            field: Computer Science
+                            university: Northreach University
+                            graduation_year: 2014
+                        skills:
+                          - name: Docker
+                            level: expert
+                            years_experience: 6
+                            last_used: 2026-09
+                          - name: CI/CD
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: Kubernetes
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-08
+                          - name: Python
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-07
+                        certifications: []
+                        availability:
+                          available: true
+                          available_from: '2026-10-03'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Enterprise CI/CD Pipeline Rollout
+                            role: DevOps Lead
+                            start_date: 2021-06
+                            end_date: 2025-06
+                            skills_used:
+                              - Docker
+                              - CI/CD
+                              - Kubernetes
+                      - consultant_id: CON-10018
+                        first_name: Diego
+                        last_name: Salazar
+                        email: diego.salazar@example.com
+                        phone: +44 20 7946 0117
+                        birth_date: '1990-05-25'
+                        total_years_experience: 11
+                        role: Automation Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Castellmar University
+                            graduation_year: 2014
+                        skills:
+                          - name: Ansible
+                            level: expert
+                            years_experience: 9
+                            last_used: 2026-09
+                          - name: Python
+                            level: intermediate
+                            years_experience: 4
+                            last_used: 2026-09
+                          - name: CI/CD
+                            level: expert
+                            years_experience: 5
+                            last_used: 2026-09
+                          - name: GitLab CI
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-07
+                          - name: Kubernetes
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-05
+                        certifications:
+                          - name: Red Hat Certified Specialist in Ansible Automation
+                            issuer: Red Hat
+                            issued_on: '2025-08-08'
+                            expires_on: '2028-08-08'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-10-23'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Infrastructure Automation Factory
+                            role: Automation Lead
+                            start_date: 2022-08
+                            end_date: 2025-06
+                            skills_used:
+                              - Ansible
+                              - Python
+                              - CI/CD
+                      - consultant_id: CON-10027
+                        first_name: Kwame
+                        last_name: Boateng
+                        email: kwame.boateng@example.com
+                        phone: +44 20 7946 0126
+                        birth_date: '1993-02-07'
+                        total_years_experience: 7
+                        role: Site Reliability Engineer
+                        degrees:
+                          - type: Master's degree
+                            field: Computer Science
+                            university: Kestrel Institute of Technology
+                            graduation_year: 2017
+                        skills:
+                          - name: SRE Practices
+                            level: intermediate
+                            years_experience: 3
+                            last_used: 2026-06
+                          - name: Kubernetes
+                            level: intermediate
+                            years_experience: 2
+                            last_used: 2026-09
+                          - name: Monitoring
+                            level: junior
+                            years_experience: 1
+                            last_used: 2026-03
+                          - name: Prometheus
+                            level: junior
+                            years_experience: 2
+                            last_used: 2026-07
+                        certifications:
+                          - name: Prometheus Certified Associate
+                            issuer: CNCF
+                            issued_on: '2024-11-26'
+                            expires_on: '2027-11-26'
+                            valid: true
+                        availability:
+                          available: true
+                          available_from: '2026-11-04'
+                          current_engagement: null
+                        past_engagements:
+                          - engagement_name: Observability Stack Rollout
+                            role: Site Reliability Engineer
+                            start_date: 2021-06
+                            end_date: 2025-09
+                            skills_used:
+                              - SRE Practices
+                              - Kubernetes
+                              - Monitoring
+                    total: 4
+                empty:
+                  summary: No consultant matches
+                  value:
+                    consultants: []
+                    total: 0
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      summary: Create a consultant profile
+      tags:
+        - Consultants
+      description: |
+        Stores a new consultant. When the body carries no `consultant_id` the service
+        assigns the next free `CON-NNNNN`; a `consultant_id` that already exists is
+        refused with 409. A profile created without `availability` starts as available.
+      operationId: createConsultant
+      security:
+        - AgentToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultantRequest'
+            examples:
+              new_consultant:
+                summary: New consultant with skills
+                value:
+                  first_name: "Hugo"
+                  last_name: "Lambert"
+                  email: "hugo.lambert@example.com"
+                  phone: "+44 20 7946 0190"
+                  birth_date: "1992-05-18"
+                  total_years_experience: 5
+                  role: "Full-Stack Developer"
+                  degrees:
+                    - type: "Master's degree"
+                      field: "Computer Science"
+                      university: "Aldermoor University"
+                      graduation_year: 2017
+                  skills:
+                    - name: "React"
+                      level: "expert"
+                      years_experience: 4
+                    - name: "Node.js"
+                      level: "intermediate"
+                      years_experience: 3
+                  certifications: []
+                  availability:
+                    available: true
+                    available_from: "2026-11-01"
+      responses:
+        '201':
+          description: Consultant created; the stored profile is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consultant'
+              examples:
+                success:
+                  summary: Stored profile with its new id
+                  value:
+                    consultant_id: "CON-10045"
+                    first_name: "Hugo"
+                    last_name: "Lambert"
+                    email: "hugo.lambert@example.com"
+                    phone: "+44 20 7946 0190"
+                    birth_date: "1992-05-18"
+                    total_years_experience: 5
+                    role: "Full-Stack Developer"
+                    degrees:
+                      - type: "Master's degree"
+                        field: "Computer Science"
+                        university: "Aldermoor University"
+                        graduation_year: 2017
+                    skills:
+                      - name: "React"
+                        level: "expert"
+                        years_experience: 4
+                      - name: "Node.js"
+                        level: "intermediate"
+                        years_experience: 3
+                    certifications: []
+                    availability:
+                      available: true
+                      available_from: "2026-11-01"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /consultants/{consultant_id}:
+    get:
+      summary: Get one consultant
+      tags:
+        - Consultants
+      description: |
+        Returns the full profile of one consultant.
+      operationId: getConsultant
+      parameters:
+        - $ref: '#/components/parameters/ConsultantId'
+      responses:
+        '200':
+          description: Consultant found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consultant'
+              examples:
+                success:
+                  summary: Cloud architect, available
+                  value:
+                    consultant_id: CON-10001
+                    first_name: Amara
+                    last_name: Okafor
+                    email: amara.okafor@example.com
+                    phone: +44 20 7946 0100
+                    birth_date: '1990-04-14'
+                    total_years_experience: 12
+                    role: Cloud Architect
+                    degrees:
+                      - type: Master's degree
+                        field: Computer Engineering
+                        university: Kestrel Institute of Technology
+                        graduation_year: 2014
+                    skills:
+                      - name: Azure
+                        level: expert
+                        years_experience: 10
+                        last_used: 2026-09
+                      - name: Cloud Architecture
+                        level: expert
+                        years_experience: 8
+                        last_used: 2026-09
+                      - name: Kubernetes
+                        level: intermediate
+                        years_experience: 6
+                        last_used: 2026-06
+                      - name: Terraform
+                        level: intermediate
+                        years_experience: 5
+                        last_used: 2026-09
+                    certifications:
+                      - name: Azure Solutions Architect Expert
+                        issuer: Microsoft
+                        issued_on: '2024-05-10'
+                        expires_on: '2027-05-10'
+                        valid: true
+                    availability:
+                      available: true
+                      available_from: '2026-10-01'
+                      current_engagement: null
+                    past_engagements:
+                      - engagement_name: E-Commerce Cloud Migration
+                        role: Lead Cloud Architect
+                        start_date: 2019-01
+                        end_date: 2025-10
+                        skills_used:
+                          - Azure
+                          - Cloud Architecture
+                          - Kubernetes
+                allocated:
+                  summary: Platform engineer staffed on an engagement
+                  value:
+                    consultant_id: CON-10002
+                    first_name: Lukas
+                    last_name: Brandt
+                    email: lukas.brandt@example.com
+                    phone: +44 20 7946 0101
+                    birth_date: '1992-09-21'
+                    total_years_experience: 9
+                    role: Platform Engineer
+                    degrees:
+                      - type: Master's degree
+                        field: Computer Science
+                        university: Lindenfeld Technical University
+                        graduation_year: 2016
+                    skills:
+                      - name: Kubernetes
+                        level: expert
+                        years_experience: 7
+                        last_used: 2026-09
+                      - name: Docker
+                        level: expert
+                        years_experience: 5
+                        last_used: 2026-09
+                      - name: Terraform
+                        level: intermediate
+                        years_experience: 4
+                        last_used: 2026-09
+                      - name: Platform Engineering
+                        level: intermediate
+                        years_experience: 3
+                        last_used: 2026-08
+                    certifications:
+                      - name: CKA - Certified Kubernetes Administrator
+                        issuer: CNCF
+                        issued_on: '2025-08-21'
+                        expires_on: '2028-08-21'
+                        valid: true
+                    availability:
+                      available: false
+                      available_from: '2026-12-01'
+                      current_engagement: Container Platform Build-Out
+                    past_engagements:
+                      - engagement_name: Payments Platform Containerization
+                        role: Platform Engineer
+                        start_date: 2022-03
+                        end_date: 2025-09
+                        skills_used:
+                          - Kubernetes
+                          - Docker
+                          - Terraform
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /consultants/{consultant_id}/skills:
+    put:
+      summary: Replace skills and certifications
+      tags:
+        - Skills
+      description: |
+        Replaces the `skills` list and/or the `certifications` list of a consultant.
+        A list that is present in the body replaces the stored one as a whole; a list
+        that is absent is left untouched.
+      operationId: updateConsultantSkills
+      security:
+        - AgentToken: []
+      parameters:
+        - $ref: '#/components/parameters/ConsultantId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillsUpdateRequest'
+            examples:
+              replace_skills:
+                summary: New skill list after a training path
+                value:
+                  skills:
+                    - name: "Azure"
+                      level: "expert"
+                      years_experience: 8
+                      last_used: "2026-09"
+                    - name: "Kubernetes"
+                      level: "expert"
+                      years_experience: 5
+                      last_used: "2026-10"
+                    - name: "Terraform"
+                      level: "intermediate"
+                      years_experience: 3
+                      last_used: "2026-08"
+              add_certification:
+                summary: Certification list only
+                value:
+                  certifications:
+                    - name: "CKA - Certified Kubernetes Administrator"
+                      issuer: "CNCF"
+                      issued_on: "2026-10-20"
+                      expires_on: "2029-10-20"
+                      valid: true
+      responses:
+        '200':
+          description: Profile updated; the full stored profile is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consultant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /consultants/{consultant_id}/availability:
+    put:
+      summary: Update availability
+      tags:
+        - Availability
+      description: |
+        Updates the availability of a consultant: whether they can be staffed, from
+        which date, and the engagement they are currently on. Only the fields present
+        in the body change (`available`, `available_from`, `current_engagement`).
+      operationId: updateConsultantAvailability
+      security:
+        - AgentToken: []
+      parameters:
+        - $ref: '#/components/parameters/ConsultantId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityUpdateRequest'
+            examples:
+              staff_consultant:
+                summary: Staff the consultant on an engagement
+                value:
+                  available: false
+                  available_from: "2027-01-15"
+                  reason: "Staffed on ENG-2026-001"
+                  current_engagement: "Cloud Migration Program"
+              release_consultant:
+                summary: Release the consultant
+                value:
+                  available: true
+                  available_from: "2026-11-01"
+                  reason: "Engagement completed"
+                  current_engagement: null
+      responses:
+        '200':
+          description: Availability updated; the full stored profile is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consultant'
+              examples:
+                success:
+                  summary: Consultant staffed (profile shortened here)
+                  value:
+                    consultant_id: "CON-10001"
+                    first_name: "Amara"
+                    last_name: "Okafor"
+                    role: "Cloud Architect"
+                    availability:
+                      available: false
+                      available_from: "2027-01-15"
+                      current_engagement: "Cloud Migration Program"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    AgentToken:
+      type: apiKey
+      in: header
+      name: X-Agent-Token
+      description: Shared secret, enforced on writes when `STAFFING_API_TOKEN` is set
+
+  parameters:
+    ConsultantId:
+      name: consultant_id
+      in: path
+      description: Unique id of the consultant (`CON-NNNNN`)
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: |
+        Optional, max 200 characters. A repeated key replays the stored response
+        (header `Idempotent-Replayed: true`) without writing again.
+      required: false
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: The body is not valid JSON
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalid_json:
+              summary: Malformed body
+              value:
+                error: "invalid JSON body"
+    Unauthorized:
+      description: Missing or invalid `X-Agent-Token`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unauthorized:
+              summary: Token missing or wrong
+              value:
+                error: "missing or invalid X-Agent-Token"
+    NotFound:
+      description: Consultant not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            notfound:
+              summary: Unknown id
+              value:
+                error: "consultants \"CON-99999\" not found"
+    Conflict:
+      description: A consultant with this id already exists
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            conflict:
+              summary: Client-supplied id already stored
+              value:
+                error: "consultants \"CON-10001\" already exists"
+    UnsupportedMediaType:
+      description: Writes must be sent as `application/json`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            wrong_content_type:
+              summary: Form or plain-text body
+              value:
+                error: "Content-Type must be application/json"
+    ServerError:
+      description: Internal error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+    Consultant:
+      type: object
+      properties:
+        consultant_id:
+          type: string
+          description: "`CON-NNNNN`"
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        total_years_experience:
+          type: integer
+        role:
+          type: string
+        degrees:
+          type: array
+          items:
+            $ref: '#/components/schemas/Degree'
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+        certifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Certification'
+        availability:
+          $ref: '#/components/schemas/Availability'
+        past_engagements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PastEngagement'
+
+    ConsultantRequest:
+      type: object
+      required:
+        - first_name
+        - last_name
+        - email
+        - role
+      properties:
+        consultant_id:
+          type: string
+          description: Optional; assigned by the service when absent
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        total_years_experience:
+          type: integer
+        role:
+          type: string
+        degrees:
+          type: array
+          items:
+            $ref: '#/components/schemas/Degree'
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+        certifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Certification'
+        availability:
+          $ref: '#/components/schemas/Availability'
+
+    Degree:
+      type: object
+      properties:
+        type:
+          type: string
+          description: e.g. Bachelor's degree, Master's degree, MBA, PhD
+        field:
+          type: string
+        university:
+          type: string
+        graduation_year:
+          type: integer
+
+    Skill:
+      type: object
+      properties:
+        name:
+          type: string
+        level:
+          type: string
+          enum: [junior, intermediate, expert]
+        years_experience:
+          type: integer
+          description: Years of experience with this specific skill
+        last_used:
+          type: string
+          description: Month of last use, `YYYY-MM`
+
+    Certification:
+      type: object
+      properties:
+        name:
+          type: string
+        issuer:
+          type: string
+        issued_on:
+          type: string
+          format: date
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+          description: null when the certification does not expire
+        valid:
+          type: boolean
+
+    Availability:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: Whether the consultant can be staffed on a new engagement
+        available_from:
+          type: string
+          format: date
+          description: Date from which the consultant is free
+        current_engagement:
+          type: string
+          nullable: true
+          description: Engagement the consultant is currently staffed on, null when on the bench
+
+    PastEngagement:
+      type: object
+      properties:
+        engagement_name:
+          type: string
+        role:
+          type: string
+        start_date:
+          type: string
+          description: "`YYYY-MM`"
+        end_date:
+          type: string
+          description: "`YYYY-MM`"
+        skills_used:
+          type: array
+          items:
+            type: string
+
+    ConsultantListResponse:
+      type: object
+      properties:
+        consultants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Consultant'
+        total:
+          type: integer
+
+    SkillsUpdateRequest:
+      type: object
+      properties:
+        skills:
+          type: array
+          description: Replaces the stored skill list
+          items:
+            $ref: '#/components/schemas/Skill'
+        certifications:
+          type: array
+          description: Replaces the stored certification list
+          items:
+            $ref: '#/components/schemas/Certification'
+
+    AvailabilityUpdateRequest:
+      type: object
+      required:
+        - available
+      properties:
+        available:
+          type: boolean
+        available_from:
+          type: string
+          format: date
+        reason:
+          type: string
+          description: Free-text note; accepted but not stored
+        current_engagement:
+          type: string
+          nullable: true

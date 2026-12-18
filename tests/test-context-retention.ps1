@@ -1,17 +1,19 @@
 <#
 .SYNOPSIS
-Smoke test live: context retention multi-turno (riferimenti ordinali, pronomi, entita').
+Live smoke test: multi-turn context retention (ordinal references, pronouns, entities).
 
 .DESCRIPTION
-Sei turni nella STESSA conversazione (cookie hr_client_id + conversation_id: la history
-vive in SQLite lato Flask e il contesto tool nel server MCP, indicizzato dal
-conversation_id). Fa 6 chiamate LLM reali: serve una chiave valida in flask-agent/.env.
+Six turns in the SAME conversation (crewline_client_id cookie + conversation_id: the
+history lives in SQLite on the Flask side and the tool context in the tool server,
+keyed by the conversation_id). It makes 6 real LLM calls: a valid key is needed in
+flask-agent/.env.
 
-Seed atteso (hr-api/seed): TENDER-2026-001 Digital Transformation 2026,
-TENDER-2026-002 Cybersecurity 2026 (Security Assessment, Penetration Testing, SIEM),
-TENDER-2026-003 Data Analytics 2026. Le job position sono JP-2026-NNN.
+Expected seed (staffing-api/seed): ENG-2026-001 Cloud Migration Program,
+ENG-2026-002 Security Posture Assessment, ENG-2026-003 Customer Analytics Dashboards
+(Power BI, SQL, Python), which has the open staffing request SR-2026-003. Staffing
+requests are SR-2026-NNN.
 
-Compatibile con Windows PowerShell 5.1 e pwsh 7 (file solo ASCII).
+Works on Windows PowerShell 5.1 and pwsh 7 (ASCII-only file).
 #>
 param(
     [string]$BaseUrl = "http://localhost:5000",
@@ -21,7 +23,7 @@ param(
 
 . "$PSScriptRoot\_common.ps1"
 
-Write-Host "Crewline - context retention (6 turni, stessa conversazione)" -ForegroundColor Magenta
+Write-Host "Crewline - context retention (6 turns, same conversation)" -ForegroundColor Magenta
 if (-not (Test-CrewlineHealth -BaseUrl $BaseUrl)) { exit 1 }
 
 $session = New-CrewlineSession
@@ -49,23 +51,23 @@ function Test-Turn {
     }
 }
 
-$results += Test-Turn 1 "Mostrami le prime 3 gare disponibili" "TENDER-2026-\d{3}" "setup: lista gare"
-$results += Test-Turn 2 "Dimmi i dettagli della seconda gara" "TENDER-2026-\d{3}|Cybersecurity|Data Analytics" "riferimento ordinale"
-$results += Test-Turn 3 "Chi sono i migliori 2 candidati per questa gara?" "Security|SIEM|Penetration|Python|SQL|Power BI|\d+%" "pronome implicito"
-$results += Test-Turn 4 "Il primo candidato della lista e' disponibile ora?" "disponibil|stato|allocat|libero|occupat" "entita' dal turno 3"
-$results += Test-Turn 5 "Esiste una job position aperta collegata a questa gara?" "JP-2026-\d{3}|posizion|job position" "gara -> job position"
-$results += Test-Turn 6 "Quante candidature ha ricevuto quella posizione?" "candidatur|\d+" "riferimento al turno 5"
+$results += Test-Turn 1 "Show me the first 3 engagements in the pipeline" "ENG-2026-\d{3}" "setup: engagement list"
+$results += Test-Turn 2 "Give me the details of the third engagement" "ENG-2026-003|Customer Analytics|Quillhaven|Power BI" "ordinal reference"
+$results += Test-Turn 3 "Who are the 2 best consultants for this engagement?" "Power BI|SQL|Python|Kowalski|Demir|\d+%" "implicit pronoun"
+$results += Test-Turn 4 "Is the first consultant in that list available right now?" "availab|staffed|free|engaged|assigned" "entity from turn 3"
+$results += Test-Turn 5 "Is there an open staffing request linked to this engagement?" "SR-2026-\d{3}|staffing request" "engagement -> staffing request"
+$results += Test-Turn 6 "How many proposals has that staffing request received?" "proposal|\d+" "reference to turn 5"
 
 $passed = @($results | Where-Object { $_.status -eq "PASS" }).Count
 $total = $results.Count
-Write-Host "`nRisultato: $passed/$total turni passati (conversation_id $($session.ConversationId))" -ForegroundColor Cyan
+Write-Host "`nResult: $passed/$total turns passed (conversation_id $($session.ConversationId))" -ForegroundColor Cyan
 $results | Where-Object { $_.status -ne "PASS" } | ForEach-Object {
     Write-Host "  turn $($_.turn): $($_.status) - $($_.message)" -ForegroundColor Red
 }
 
 if ($ResultsFile) {
     $results | ConvertTo-Json -Depth 6 | Out-File $ResultsFile -Encoding UTF8
-    Write-Host "Dettagli salvati in $ResultsFile" -ForegroundColor Gray
+    Write-Host "Details saved to $ResultsFile" -ForegroundColor Gray
 }
 
 if ($passed -eq $total) { exit 0 } else { exit 1 }

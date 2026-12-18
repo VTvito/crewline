@@ -23,7 +23,7 @@ func getWithToken(t *testing.T, url, token string) int {
 	return resp.StatusCode
 }
 
-// /context returns cached employee data and, with no session id, the list of
+// /context returns cached consultant data and, with no session id, the list of
 // live session ids: it must be behind the same token as /execute_tool.
 func TestContextRequiresTokenWhenConfigured(t *testing.T) {
 	srv, _, _ := newTestStack(t, Config{SharedToken: "secret", MaxSessions: 10, MaxSessionResults: 5})

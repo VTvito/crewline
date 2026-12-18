@@ -18,5 +18,8 @@ labels: bug
 - `LLM_PROVIDER` and model (no keys, please)
 
 **Logs**
-The relevant lines from Flask, the tool server or hr-api. Remove API keys and
-any personal data before pasting.
+The relevant lines from Flask, the tool server or staffing-api. Remove API keys
+and any personal data before pasting.
+
+Not sure it is a bug, or stuck on an exercise? Use the "Question / stuck on the
+learning path" template instead.

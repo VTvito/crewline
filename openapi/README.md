@@ -1,88 +1,126 @@
-# Spec OpenAPI — contratto e seed di `hr-api`
+# OpenAPI specs — contract and seed of `staffing-api`
 
-Le 4 spec in questa cartella hanno due ruoli:
+The four specs in this folder play two roles:
 
-1. **Contratto**: sono le API che il servizio `hr-api/` (Go + SQLite) implementa sotto
-   `http://localhost:8080/api`.
-2. **Seed**: gli `examples` più ricchi di ogni spec vengono estratti in
-   `hr-api/seed/*.json` e caricati nel DB al primo avvio (DB vuoto). Da quel momento
-   il DB (`HR_DB_PATH`) è la fonte di verità e le write (`POST`/`PUT`) persistono.
+1. **Contract**: they are the APIs that the `staffing-api/` service (Go + SQLite)
+   implements under `http://localhost:8080/api`.
+2. **Seed**: the richest `examples` of each spec are extracted into
+   `staffing-api/seed/*.json` and loaded into the DB on first start (empty DB). From
+   then on the DB (`STAFFING_DB_PATH`) is the source of truth and writes (`POST`/`PUT`)
+   persist.
 
-Il tool server Go (`mcp-server/`) non legge le spec: chiama direttamente le rotte di
-`hr-api`. Il contesto di conversazione (progetti definiti, ultime gare, ultimi
-risultati) resta nella memoria di sessione del tool server, separata dal datastore.
+The Go tool server (`mcp-server/`) does not read the specs: it calls the
+`staffing-api` routes directly. The conversation context (defined projects, last
+engagements, last search results) stays in the tool server's session memory, separate
+from the datastore.
+
+## The domain
+
+A consulting firm that staffs its **consultants** on client **engagements**. An
+engagement in the pipeline lists the skills it needs and a staffing coverage (covered
+or not, number of gaps). A role the firm cannot cover becomes a **staffing request**,
+for which people are put forward as **proposals** (internal consultants or external
+contractors). **Courses** close skill gaps by upskilling the people already on the
+roster.
 
 ## Spec → endpoint → tool
 
-| Spec | Endpoint `hr-api` | Tool del server Go |
-|------|-------------------|--------------------|
-| `tender-planning.yaml` | `GET /api/gare`, `GET /api/gare/{id}`, `POST /api/gare`, `PUT /api/gare/{id}` | `list_all_tenders`, `list_incomplete_tenders`, `analyze_skill_gap`, **`create_tender`** |
-| `hr-employees.yaml` | `GET /api/dipendenti`, `GET /api/dipendenti/{id}`, `POST /api/dipendenti`, `PUT /api/dipendenti/{id}/competenze`, `PUT /api/dipendenti/{id}/disponibilita` | `search_employees`, `get_employee_by_name`, **`update_employee_availability`** |
-| `training-catalog.yaml` | `GET /api/corsi`, `GET /api/corsi/{id}`, `GET /api/corsi/raccomandazioni`, `POST /api/corsi/{id}/iscrizioni` | `get_course_recommendations`, **`enroll_employees_in_course`** |
-| `job-positions.yaml` | `GET /api/job-positions`, `GET /api/job-positions/{id}`, `POST /api/job-positions`, `GET/POST /api/job-positions/{id}/candidature` | `list_job_positions`, `get_job_position_details`, `list_job_applications`, **`create_job_position`**, **`submit_candidature`** |
-| — (solo memoria di sessione) | nessuno | `define_project_requirements` |
+| Spec | `staffing-api` endpoints | Tools of the Go server |
+|------|--------------------------|------------------------|
+| `engagements.yaml` | `GET /api/engagements`, `GET /api/engagements/{id}`, `POST /api/engagements`, `PUT /api/engagements/{id}` | `list_all_engagements`, `list_understaffed_engagements`, `analyze_skill_gap`, **`create_engagement`** |
+| `consultants.yaml` | `GET /api/consultants`, `GET /api/consultants/{id}`, `POST /api/consultants`, `PUT /api/consultants/{id}/skills`, `PUT /api/consultants/{id}/availability` | `search_consultants`, `get_consultant_by_name`, **`update_consultant_availability`** |
+| `training-catalog.yaml` | `GET /api/courses`, `GET /api/courses/{id}`, `GET /api/courses/recommendations`, `POST /api/courses/{id}/enrollments` | `get_course_recommendations`, **`enroll_consultants_in_course`** |
+| `staffing-requests.yaml` | `GET /api/staffing-requests`, `GET /api/staffing-requests/{id}`, `POST /api/staffing-requests`, `GET/POST /api/staffing-requests/{id}/proposals` | `list_staffing_requests`, `get_staffing_request_details`, `list_staffing_proposals`, **`create_staffing_request`**, **`submit_staffing_proposal`** |
+| — (session memory only) | none | `define_project_requirements` |
 
-I tool in **grassetto** sono in scrittura (`mutating`) e richiedono la conferma
-dell'utente (human-in-the-loop) prima di essere eseguiti; l'elenco aggiornato lo
-restituisce `GET http://localhost:8083/list_tools`. La gap analysis
-(`analyze_skill_gap`) è calcolata dal tool server incrociando gare e dipendenti:
-`GET /api/gare/{id}/gap` è descritta nella spec ma non è servita da `hr-api`.
+The tools in **bold** write (`mutating`) and need the user's confirmation
+(human-in-the-loop) before they run; the current list is returned by
+`GET http://localhost:8083/list_tools`. The gap analysis (`analyze_skill_gap`) is
+computed by the tool server by crossing engagements and consultants:
+`GET /api/engagements/{id}/gap` is described in the spec but is not served by
+`staffing-api`.
 
-## Dataset di esempio
+The service stores documents as they are sent: it applies the defaults described in
+each spec (ids, initial status, counters) but does not validate the `required` lists
+of the request schemas.
 
-Seed corrente (settembre 2026): 44 dipendenti, 15 gare (`TENDER-2026-001..015`,
-date previste nov 2026 – set 2027), 18 corsi con sessioni nov 2026 – feb 2027,
-15 posizioni aperte (`JP-2026-001..015`) e 96 candidature (`CAND-2026-NNN`), una
-per ogni `candidature_ricevute` dichiarata. Livelli competenza ≈ 40% esperto /
-40% intermedio / 20% junior, così la gap analysis mostra gap reali. Nomi e email
-sono fittizi (`@example.com`).
+## Sample dataset
 
-## Rigenerare il seed
+Current seed (October 2026), all invented:
 
-Dopo aver modificato gli `examples` nelle spec:
+- **44 consultants** (`CON-10001..10044`), an international roster with skills,
+  certifications, availability and one past engagement each. 29 are available, 15 are
+  staffed until a date between December 2026 and January 2027. Skill levels are about
+  40% expert / 40% intermediate / 20% junior.
+- **15 engagements** (`ENG-2026-001..015`, expected start November 2026 – September
+  2027) for fictional clients, across six practice areas.
+- **18 courses** with sessions between November 2026 and February 2027.
+- **15 open staffing requests** (`SR-2026-001..015`), each tied to an understaffed
+  engagement through `engagement_reference`, with a daily-rate range in EUR.
+- **96 proposals** (`PROP-2026-NNN`), one for each `proposals_received` declared by the
+  requests: 29 internal consultants and 67 external contractors.
+
+Names, client companies and e-mail addresses are fictional (`@example.com`).
+
+### How the staffing coverage is derived
+
+`staffing_coverage` is real, not decorative. A required skill counts as covered when
+at least one consultant holds it at `expert` level and is free on or before the
+engagement's `expected_start`; `gap_count` is the number of required skills that are
+not covered, and `covered` is true when it is zero. With the seeded roster exactly one
+engagement is fully covered (`ENG-2026-002`); the first one, `ENG-2026-001`, lacks
+Kubernetes (the only expert is staffed until 1 December 2026) and Terraform (nobody
+holds it at expert level).
+
+## Regenerating the seed
+
+After editing the `examples` in the specs:
 
 ```powershell
 cd flask-agent; .\venv\Scripts\Activate.ps1; pip install pyyaml; cd ..
-python hr-api/seed/_extract.py        # riscrive hr-api/seed/*.json
+python staffing-api/seed/_extract.py        # rewrites staffing-api/seed/*.json
 ```
 
-Lo script prende, per ogni entità, l'array più lungo trovato sotto la chiave
-(`dipendenti`, `tenders`, `corsi`, `job_positions`, `candidature`). Per vedere il
-nuovo seed in `hr-api` serve un DB vuoto (cancellare il file `HR_DB_PATH` o il
-volume Docker).
+For each entity the script takes the longest array found under its key
+(`consultants`, `engagements`, `courses`, `staffing_requests`, `proposals`), and the
+output is deterministic: a second run produces identical files. To see the new seed in
+`staffing-api` you need an empty DB (delete the `STAFFING_DB_PATH` file or the Docker
+volume).
 
-## Esempi con curl
+## curl examples
 
 ```bash
 curl "http://localhost:8080/health"
-curl "http://localhost:8080/api/gare?priorita=alta"
-curl "http://localhost:8080/api/gare/TENDER-2026-001"
-curl "http://localhost:8080/api/dipendenti?competenze=Azure,Kubernetes&disponibile=true"
-curl "http://localhost:8080/api/dipendenti/EMP-12345"
-curl "http://localhost:8080/api/corsi?competenza_mancante=Kubernetes"
-curl "http://localhost:8080/api/corsi/raccomandazioni?competenza_mancante=Azure"
-curl "http://localhost:8080/api/job-positions?urgenza=alta"
-curl "http://localhost:8080/api/job-positions/JP-2026-001/candidature"
+curl "http://localhost:8080/api/engagements?priority=high"
+curl "http://localhost:8080/api/engagements?covered=false"
+curl "http://localhost:8080/api/engagements/ENG-2026-001"
+curl "http://localhost:8080/api/consultants?skills=Azure,Kubernetes&available=true"
+curl "http://localhost:8080/api/consultants/CON-10001"
+curl "http://localhost:8080/api/courses?missing_skill=Kubernetes"
+curl "http://localhost:8080/api/courses/recommendations?missing_skill=Azure"
+curl "http://localhost:8080/api/staffing-requests?urgency=high"
+curl "http://localhost:8080/api/staffing-requests/SR-2026-001/proposals"
 
-# write: servono Content-Type: application/json e, quando HR_API_TOKEN e'
-# impostata (default di compose e start-demo.ps1), l'header X-Agent-Token;
-# altrimenti 415 o 401. Idempotency-Key e' opzionale: ripetendo la stessa chiave
-# hr-api restituisce la risposta memorizzata senza scrivere di nuovo.
-curl -X PUT "http://localhost:8080/api/dipendenti/EMP-12345/disponibilita" \
+# Writes need Content-Type: application/json and, when STAFFING_API_TOKEN is set
+# (the default in compose and start-demo.ps1), the X-Agent-Token header; otherwise
+# 415 or 401. Idempotency-Key is optional: repeating the same key makes staffing-api
+# return the stored response without writing again.
+curl -X PUT "http://localhost:8080/api/consultants/CON-10001/availability" \
   -H "Content-Type: application/json" \
   -H "X-Agent-Token: crewline-dev-token" \
   -H "Idempotency-Key: demo-1" \
-  -d '{"disponibile": false, "data_disponibilita": "2027-01-15", "progetto_corrente": "Digital Transformation 2026"}'
+  -d '{"available": false, "available_from": "2027-01-15", "current_engagement": "Cloud Migration Program"}'
 ```
 
-In produzione le write passano sempre dal tool server dopo la conferma umana:
-chiamare `:8080` a mano e' utile solo per i test.
+In normal use writes always go through the tool server after the human confirmation:
+calling `:8080` by hand is only useful for tests.
 
-## Test
+## Tests
 
-- `tests/*.http` — richieste pronte per VS Code REST Client (una per endpoint).
-- `tests/Test-ApiHR.ps1` — suite PowerShell contro `hr-api`
-  (`powershell -File openapi/tests/Test-ApiHR.ps1 -HrApiUrl http://localhost:8080`).
-  Le POST/PUT scrivono nel DB: usare un DB usa-e-getta.
+- `tests/*.http` — ready-made requests for the VS Code REST Client (one file per
+  spec).
+- `tests/Test-StaffingApi.ps1` — PowerShell suite against `staffing-api`
+  (`powershell -File openapi/tests/Test-StaffingApi.ps1 -StaffingApiUrl http://localhost:8080 -Token crewline-dev-token`).
+  POST/PUT write to the DB: use a throwaway DB.
 
-Come l'hr-api si incastra nel resto: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
+How `staffing-api` fits into the rest: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).

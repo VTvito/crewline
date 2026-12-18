@@ -1,0 +1,90 @@
+### Engagements API - Test Requests
+# Writes need the X-Agent-Token header when STAFFING_API_TOKEN is set on the service.
+@baseUrl = http://localhost:8080/api
+@token = crewline-dev-token
+
+### 1. Create an engagement
+POST {{baseUrl}}/engagements
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "engagement_name": "Payments Platform Modernization",
+  "client_name": "Bramblewick Bank",
+  "expected_start": "2027-03-15",
+  "practice_area": "Cloud & Infrastructure",
+  "priority": "high",
+  "required_skills": ["Cloud Architecture", "Azure"],
+  "requirements": [
+    {
+      "role": "Solution Architect",
+      "headcount": 3,
+      "skills": [
+        {
+          "name": "Cloud Architecture",
+          "level": "expert"
+        },
+        {
+          "name": "Azure",
+          "level": "intermediate"
+        }
+      ],
+      "certifications": ["Azure Solutions Architect Expert"],
+      "min_degree": "Master's degree",
+      "min_years_experience": 5
+    }
+  ]
+}
+
+###
+
+### 2. List all engagements
+GET {{baseUrl}}/engagements
+
+###
+
+### 3. High-priority engagements
+GET {{baseUrl}}/engagements?priority=high
+
+###
+
+### 4. Planned engagements
+GET {{baseUrl}}/engagements?status=planned
+
+###
+
+### 5. Understaffed engagements starting in the first quarter of 2027
+GET {{baseUrl}}/engagements?covered=false&start_from=2027-01-01&start_to=2027-03-31
+
+###
+
+### 6. One engagement
+GET {{baseUrl}}/engagements/ENG-2026-001
+
+###
+
+### 7. Engagement not found (404)
+GET {{baseUrl}}/engagements/ENG-9999-999
+
+###
+
+### 8. Update an engagement
+PUT {{baseUrl}}/engagements/ENG-2026-001
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "expected_start": "2026-12-07",
+  "staffing_coverage": {
+    "covered": false,
+    "gap_count": 1
+  },
+  "updated_by": "staffing.team"
+}
+
+###
+
+### 9. Skill-gap analysis - described in the spec, NOT served by staffing-api (404)
+GET {{baseUrl}}/engagements/ENG-2026-001/gap
+
+###

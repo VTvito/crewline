@@ -1,0 +1,159 @@
+### Staffing Requests API - Test Requests
+# Writes need the X-Agent-Token header when STAFFING_API_TOKEN is set on the service.
+@baseUrl = http://localhost:8080/api
+@token = crewline-dev-token
+
+### 1. Open a high-urgency staffing request
+POST {{baseUrl}}/staffing-requests
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "role": "Kubernetes Engineer",
+  "required_skills": [
+    {
+      "name": "Kubernetes",
+      "level": "expert",
+      "mandatory": true
+    },
+    {
+      "name": "Terraform",
+      "level": "intermediate",
+      "mandatory": true
+    },
+    {
+      "name": "Azure",
+      "level": "intermediate",
+      "mandatory": false
+    }
+  ],
+  "required_certifications": ["CKA"],
+  "min_degree": "Bachelor's degree",
+  "min_years_experience": 5,
+  "contract_type": "contractor",
+  "daily_rate_min": 750,
+  "daily_rate_max": 950,
+  "office": "London",
+  "remote": "hybrid",
+  "urgency": "high",
+  "engagement_reference": "ENG-2026-001",
+  "description": "Kubernetes engineer to build the landing zone of a strategic cloud migration"
+}
+
+###
+
+### 2. Open a medium-urgency staffing request (skills as plain names)
+POST {{baseUrl}}/staffing-requests
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "role": "Power BI Developer",
+  "required_skills": ["Power BI", "SQL"],
+  "min_years_experience": 3,
+  "contract_type": "internal",
+  "daily_rate_min": 450,
+  "daily_rate_max": 600,
+  "office": "Berlin",
+  "remote": "full_remote",
+  "urgency": "medium",
+  "engagement_reference": "ENG-2026-003",
+  "description": "Dashboard developer for the customer analytics workstream"
+}
+
+###
+
+### 3. List all staffing requests
+GET {{baseUrl}}/staffing-requests
+
+###
+
+### 4. High-urgency staffing requests
+GET {{baseUrl}}/staffing-requests?urgency=high
+
+###
+
+### 5. Open staffing requests
+GET {{baseUrl}}/staffing-requests?status=open
+
+###
+
+### 6. No staffing request matches (200, empty list)
+GET {{baseUrl}}/staffing-requests?status=closed
+
+###
+
+### 7. One staffing request
+GET {{baseUrl}}/staffing-requests/SR-2026-001
+
+###
+
+### 8. Staffing request not found (404)
+GET {{baseUrl}}/staffing-requests/SR-9999-999
+
+###
+
+### 9. Propose an internal consultant
+POST {{baseUrl}}/staffing-requests/SR-2026-001/proposals
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "full_name": "Sofia Lindqvist",
+  "email": "sofia.lindqvist@example.com",
+  "source": "internal",
+  "consultant_id": "CON-10003",
+  "match_score": 88,
+  "years_experience": 8
+}
+
+###
+
+### 10. Propose an external contractor
+POST {{baseUrl}}/staffing-requests/SR-2026-001/proposals
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "full_name": "Hugo Lambert",
+  "email": "hugo.lambert@example.com",
+  "phone": "+44 20 7946 0190",
+  "source": "external",
+  "match_score": 65,
+  "years_experience": 4,
+  "skills": ["Kubernetes", "Docker"],
+  "certifications": ["CKA"],
+  "degree": "Bachelor's degree in Computer Science",
+  "cv_url": "https://files.example.com/cv/hugo_lambert.pdf",
+  "cover_note": "Available from November, two similar platform build-outs delivered."
+}
+
+###
+
+### 11. Proposal for an unknown staffing request (404)
+POST {{baseUrl}}/staffing-requests/SR-9999-999/proposals
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "full_name": "Test Contractor",
+  "email": "test.contractor@example.com",
+  "years_experience": 5
+}
+
+###
+
+### 12. Proposals of a staffing request
+GET {{baseUrl}}/staffing-requests/SR-2026-001/proposals
+
+###
+
+### 13. Proposals of another staffing request
+GET {{baseUrl}}/staffing-requests/SR-2026-003/proposals
+
+###
+
+### 14. Proposals of an unknown staffing request (200, empty list)
+GET {{baseUrl}}/staffing-requests/SR-9999-999/proposals
+
+###

@@ -1,6 +1,6 @@
 ---
 name: stop-demo
-description: Stop all Crewline demo services (Flask agent, Go tool server, hr-api). Use when asked to stop, shut down, or tear down the app/demo.
+description: Stop all Crewline demo services (Flask agent, Go tool server, staffing-api). Use when asked to stop, shut down, or tear down the app/demo.
 ---
 
 # Stop the Crewline demo stack
@@ -14,8 +14,9 @@ description: Stop all Crewline demo services (Flask agent, Go tool server, hr-ap
    stop that PID.
 
 3. **If the stack was started with Docker:** `docker compose down` from the repo
-   root. Do not add `-v` unless the user asks — that wipes the `hr-api-data` and
-   `chat-data` volumes, losing the HR writes and the chat history.
+   root. Do not add `-v` unless the user asks — that wipes the
+   `staffing-api-data` and `chat-data` volumes, losing the staffing writes and
+   the chat history.
 
 Confirm nothing is still listening on `:5000`, `:8083` or `:8080`, then report
 what was stopped.

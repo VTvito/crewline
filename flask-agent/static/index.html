@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Crewline — Copilot HR agentico</title>
-    <meta name="description" content="Crewline is an agentic HR copilot: it staffs projects and tenders, analyzes skill gaps, suggests training and takes actions only with human confirmation.">
-    <meta property="og:title" content="Crewline — Agentic HR Copilot">
-    <meta property="og:description" content="Staff a tender in minutes, with a human confirming every action. Chat UI + tool server + HR API demo.">
+    <title>Crewline — Agentic Staffing Copilot</title>
+    <meta name="description" content="Crewline is an agentic staffing copilot for a consulting firm: it staffs consultants on client engagements, analyzes skill gaps, suggests training and takes actions only with human confirmation.">
+    <meta property="og:title" content="Crewline — Agentic Staffing Copilot">
+    <meta property="og:description" content="Staff a client engagement in minutes, with a human confirming every action. Chat UI + tool server + staffing API demo.">
     <meta property="og:type" content="website">
     <meta name="theme-color" content="#0f172a">
     <meta name="color-scheme" content="light dark">
@@ -31,7 +31,7 @@
     </script>
 </head>
 <body>
-    <a class="skip-link" href="#user-input" data-i18n="inputAria">Messaggio per Crewline</a>
+    <a class="skip-link" href="#user-input" data-i18n="inputAria">Message for Crewline</a>
 
     <!-- Inline SVG sprite: icons are referenced with <use href="#i-…"> so JS never
          has to inject raw SVG markup. -->
@@ -65,65 +65,65 @@
     <header class="app-header" id="app-header">
         <div class="header-left">
             <button type="button" id="toggle-conv" class="icon-btn drawer-toggle" aria-controls="conv-sidebar" aria-expanded="true"
-                    data-i18n-aria-label="toggleConvPanel" aria-label="Mostra/nascondi conversazioni" data-i18n-title="toggleConvPanel" title="Mostra/nascondi conversazioni">
+                    data-i18n-aria-label="toggleConvPanel" aria-label="Show/hide conversations" data-i18n-title="toggleConvPanel" title="Show/hide conversations">
                 <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
             </button>
             <a class="brand" href="./" aria-label="Crewline">
                 <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
                 <span class="brand-text">
                     <span class="brand-name">Crewline</span>
-                    <span class="brand-tag" data-i18n="brandTag">Copilot HR agentico</span>
+                    <span class="brand-tag" data-i18n="brandTag">Agentic Staffing Copilot</span>
                 </span>
             </a>
         </div>
         <div class="header-controls">
             <div class="model-picker">
-                <span class="control-label" id="model-label" data-i18n="modelLabel">Modello</span>
+                <span class="control-label" id="model-label" data-i18n="modelLabel">Model</span>
                 <div class="combo" id="model-combo">
                     <button type="button" class="combo-toggle" id="combo-toggle"
                             aria-haspopup="listbox" aria-expanded="false" aria-labelledby="model-label combo-current" aria-controls="combo-panel">
-                        <span id="combo-current" data-i18n="comboLoading">Caricamento…</span>
+                        <span id="combo-current" data-i18n="comboLoading">Loading…</span>
                         <svg class="icon combo-caret" aria-hidden="true"><use href="#i-chevron"/></svg>
                     </button>
                     <div class="combo-panel" id="combo-panel" hidden>
                         <input type="search" id="combo-search" class="combo-search"
-                               data-i18n-placeholder="comboSearchPlaceholder" placeholder="Cerca…"
+                               data-i18n-placeholder="comboSearchPlaceholder" placeholder="Search…"
                                autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
                                aria-controls="combo-list" aria-expanded="true"
-                               data-i18n-aria-label="searchModelsAria" aria-label="Cerca modelli" />
+                               data-i18n-aria-label="searchModelsAria" aria-label="Search models" />
                         <div class="combo-filters" id="combo-filters" role="group">
-                            <button type="button" class="combo-filter active" data-filter="all" aria-pressed="true" data-i18n="filterAll">Tutti</button>
-                            <button type="button" class="combo-filter" data-filter="free" aria-pressed="false" data-i18n="filterFree">Gratis</button>
-                            <button type="button" class="combo-filter" data-filter="paid" aria-pressed="false" data-i18n="filterPaid">A pagamento</button>
+                            <button type="button" class="combo-filter active" data-filter="all" aria-pressed="true" data-i18n="filterAll">All</button>
+                            <button type="button" class="combo-filter" data-filter="free" aria-pressed="false" data-i18n="filterFree">Free</button>
+                            <button type="button" class="combo-filter" data-filter="paid" aria-pressed="false" data-i18n="filterPaid">Paid</button>
                         </div>
                         <ul class="combo-list" id="combo-list" role="listbox" tabindex="-1" aria-labelledby="model-label"></ul>
                         <div class="combo-legend" id="combo-legend" hidden>
-                            <span class="legend-title" data-i18n="legendTitle">Disponibilità modelli gratuiti</span>
-                            <span class="legend-item"><span class="ci-status s-ok" aria-hidden="true"></span><span data-i18n="legendOk">disponibile</span></span>
-                            <span class="legend-item"><span class="ci-status s-degraded" aria-hidden="true"></span><span data-i18n="legendDegraded">lento / instabile</span></span>
-                            <span class="legend-item"><span class="ci-status s-down" aria-hidden="true"></span><span data-i18n="legendDown">sovraccarico</span></span>
+                            <span class="legend-title" data-i18n="legendTitle">Free model availability</span>
+                            <span class="legend-item"><span class="ci-status s-ok" aria-hidden="true"></span><span data-i18n="legendOk">available</span></span>
+                            <span class="legend-item"><span class="ci-status s-degraded" aria-hidden="true"></span><span data-i18n="legendDegraded">slow / unstable</span></span>
+                            <span class="legend-item"><span class="ci-status s-down" aria-hidden="true"></span><span data-i18n="legendDown">overloaded</span></span>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="lang-picker">
-                <label class="control-label" for="lang-picker" data-i18n="langLabel">Lingua</label>
+                <label class="control-label" for="lang-picker" data-i18n="langLabel">Language</label>
                 <select id="lang-picker" class="lang-select">
-                    <option value="it">Italiano</option>
                     <option value="en">English</option>
+                    <option value="it">Italiano</option>
                 </select>
             </div>
             <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false"
-                    data-i18n-aria-label="themeToggle" aria-label="Cambia tema" data-i18n-title="themeToggle" title="Cambia tema">
+                    data-i18n-aria-label="themeToggle" aria-label="Toggle theme (light/dark)" data-i18n-title="themeToggle" title="Toggle theme (light/dark)">
                 <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
                 <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
             </button>
             <button type="button" id="help-button" class="icon-btn help-btn"
-                    data-i18n-title="helpBtnTitle" title="Guida e suggerimenti"
-                    data-i18n-aria-label="helpBtnTitle" aria-label="Guida e suggerimenti"
+                    data-i18n-title="helpBtnTitle" title="Guide &amp; tips"
+                    data-i18n-aria-label="helpBtnTitle" aria-label="Guide &amp; tips"
                     aria-haspopup="dialog">?</button>
             <button type="button" id="toggle-agent" class="icon-btn drawer-toggle" aria-controls="agent-panel" aria-expanded="true"
-                    data-i18n-aria-label="toggleAgentPanel" aria-label="Mostra/nascondi pannello Agente" data-i18n-title="toggleAgentPanel" title="Mostra/nascondi pannello Agente">
+                    data-i18n-aria-label="toggleAgentPanel" aria-label="Show/hide Agent panel" data-i18n-title="toggleAgentPanel" title="Show/hide Agent panel">
                 <svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>
             </button>
         </div>
@@ -131,29 +131,29 @@
 
     <!-- One-time onboarding hint (first visit only, dismissible forever) -->
     <div class="onboard-hint" id="onboard-hint" role="note" hidden>
-        <span class="onboard-hint-text" data-i18n="onboardHintText">Nuovo qui? Apri la guida per vedere cosa posso fare.</span>
-        <button type="button" class="btn btn-sm btn-primary" id="onboard-hint-open" data-i18n="onboardHintOpen">Apri la guida</button>
+        <span class="onboard-hint-text" data-i18n="onboardHintText">New here? Open the guide to see what I can do.</span>
+        <button type="button" class="btn btn-sm btn-primary" id="onboard-hint-open" data-i18n="onboardHintOpen">Open the guide</button>
         <button type="button" class="icon-btn icon-btn-sm" id="onboard-hint-close"
-                data-i18n-title="onboardHintDismiss" title="Chiudi suggerimento"
-                data-i18n-aria-label="onboardHintDismiss" aria-label="Chiudi suggerimento">
+                data-i18n-title="onboardHintDismiss" title="Dismiss tip"
+                data-i18n-aria-label="onboardHintDismiss" aria-label="Dismiss tip">
             <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
     </div>
 
     <div class="workspace" id="workspace">
         <!-- Left: conversations -->
-        <aside class="side-panel conv-sidebar" id="conv-sidebar" data-i18n-aria-label="convSidebarTitle" aria-label="Conversazioni">
+        <aside class="side-panel conv-sidebar" id="conv-sidebar" data-i18n-aria-label="convSidebarTitle" aria-label="Conversations">
             <div class="panel-header">
-                <h2 class="panel-title" data-i18n="convSidebarTitle">Conversazioni</h2>
+                <h2 class="panel-title" data-i18n="convSidebarTitle">Conversations</h2>
                 <div class="panel-actions">
                     <button type="button" id="new-conv-button" class="icon-btn"
-                            data-i18n-title="newConvTitle" title="Nuova conversazione"
-                            data-i18n-aria-label="newConvTitle" aria-label="Nuova conversazione">
+                            data-i18n-title="newConvTitle" title="New conversation"
+                            data-i18n-aria-label="newConvTitle" aria-label="New conversation">
                         <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
                     </button>
                     <button type="button" class="icon-btn panel-close" data-close-panel="conv-sidebar"
-                            data-i18n-title="closePanel" title="Chiudi pannello"
-                            data-i18n-aria-label="closePanel" aria-label="Chiudi pannello">
+                            data-i18n-title="closePanel" title="Close panel"
+                            data-i18n-aria-label="closePanel" aria-label="Close panel">
                         <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
                     </button>
                 </div>
@@ -161,11 +161,11 @@
             <div class="conv-search-wrap">
                 <svg class="icon conv-search-icon" aria-hidden="true"><use href="#i-search"/></svg>
                 <input type="search" id="conv-search" class="conv-search" autocomplete="off"
-                       data-i18n-placeholder="convSearch" placeholder="Cerca conversazioni"
-                       data-i18n-aria-label="convSearch" aria-label="Cerca conversazioni" />
+                       data-i18n-placeholder="convSearch" placeholder="Search conversations"
+                       data-i18n-aria-label="convSearch" aria-label="Search conversations" />
             </div>
             <nav class="conv-groups" id="conv-groups" aria-live="polite"></nav>
-            <div class="panel-empty" id="conv-empty-hint" data-i18n="convEmpty" hidden>Nessuna conversazione</div>
+            <div class="panel-empty" id="conv-empty-hint" data-i18n="convEmpty" hidden>No conversations yet</div>
         </aside>
 
         <!-- Centre: chat -->
@@ -177,30 +177,30 @@
                 <div class="cmd-palette" id="cmd-palette" role="listbox" hidden></div>
                 <form id="chat-form" class="input-wrapper" autocomplete="off">
                     <textarea id="user-input" class="user-input" rows="1"
-                              data-i18n-placeholder="inputPlaceholder" placeholder="Scrivi una richiesta…"
-                              data-i18n-aria-label="inputAria" aria-label="Messaggio per Crewline" required></textarea>
+                              data-i18n-placeholder="inputPlaceholder" placeholder="Type a request… (Enter to send, Shift+Enter for a new line, / for commands)"
+                              data-i18n-aria-label="inputAria" aria-label="Message for Crewline" required></textarea>
                     <button type="button" id="stop-button" class="btn stop-button" hidden>
                         <svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>
-                        <span data-i18n="stopBtn">Interrompi</span>
+                        <span data-i18n="stopBtn">Stop</span>
                     </button>
                     <button type="submit" id="send-button" class="send-button"
-                            data-i18n-aria-label="sendBtn" aria-label="Invia" data-i18n-title="sendBtn" title="Invia">
+                            data-i18n-aria-label="sendBtn" aria-label="Send" data-i18n-title="sendBtn" title="Send">
                         <svg class="icon icon-send" aria-hidden="true"><use href="#i-send"/></svg>
                         <span class="spinner" aria-hidden="true"></span>
                     </button>
                 </form>
-                <p class="footer" data-i18n="footer">Crewline — Copilot HR agentico · demo con dati di prova</p>
+                <p class="footer" data-i18n="footer">Crewline — Agentic Staffing Copilot · demo with sample data</p>
             </div>
         </main>
 
         <!-- Right: agent panel -->
-        <aside class="side-panel agent-panel" id="agent-panel" data-i18n-aria-label="agentPanelTitle" aria-label="Agente">
+        <aside class="side-panel agent-panel" id="agent-panel" data-i18n-aria-label="agentPanelTitle" aria-label="Agent">
             <div class="panel-header">
-                <h2 class="panel-title" data-i18n="agentPanelTitle">Agente</h2>
+                <h2 class="panel-title" data-i18n="agentPanelTitle">Agent</h2>
                 <div class="panel-actions">
                     <button type="button" class="icon-btn panel-close" data-close-panel="agent-panel"
-                            data-i18n-title="closePanel" title="Chiudi pannello"
-                            data-i18n-aria-label="closePanel" aria-label="Chiudi pannello">
+                            data-i18n-title="closePanel" title="Close panel"
+                            data-i18n-aria-label="closePanel" aria-label="Close panel">
                         <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
                     </button>
                 </div>
@@ -209,60 +209,60 @@
                 <section class="ap-section" id="ap-timeline">
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-timeline-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                        <span data-i18n="agentTimeline">Timeline strumenti</span>
+                        <span data-i18n="agentTimeline">Tool timeline</span>
                         <span class="ap-badge" id="ap-timeline-badge" hidden></span>
                     </button>
                     <div class="ap-section-body" id="ap-timeline-body">
                         <div class="timeline" id="timeline"></div>
-                        <p class="ap-empty" id="timeline-empty" data-i18n="agentTimelineEmpty">Gli strumenti usati in questo turno compariranno qui.</p>
+                        <p class="ap-empty" id="timeline-empty" data-i18n="agentTimelineEmpty">Tools used in this turn will show up here.</p>
                     </div>
                 </section>
 
                 <section class="ap-section" id="ap-pending">
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-pending-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                        <span data-i18n="agentPending">Azione in attesa</span>
+                        <span data-i18n="agentPending">Pending action</span>
                         <span class="ap-badge ap-badge-warn" id="ap-pending-badge" hidden>1</span>
                     </button>
                     <div class="ap-section-body" id="ap-pending-body">
                         <div id="pending-card"></div>
-                        <p class="ap-empty" id="pending-empty" data-i18n="pendingNone">Nessuna azione in attesa di conferma.</p>
+                        <p class="ap-empty" id="pending-empty" data-i18n="pendingNone">No action awaiting confirmation.</p>
                     </div>
                 </section>
 
                 <section class="ap-section" id="ap-context">
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-context-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                        <span data-i18n="agentContext">Contesto di sessione</span>
+                        <span data-i18n="agentContext">Session context</span>
                     </button>
                     <div class="ap-section-body" id="ap-context-body">
                         <div id="context-view"></div>
-                        <p class="ap-empty" id="context-empty" data-i18n="agentContextEmpty">Nessun contesto ancora.</p>
+                        <p class="ap-empty" id="context-empty" data-i18n="agentContextEmpty">No context yet: ask something to populate it.</p>
                     </div>
                 </section>
 
                 <section class="ap-section" id="ap-metrics">
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-metrics-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                        <span data-i18n="agentMetrics">Metriche dell'ultimo turno</span>
+                        <span data-i18n="agentMetrics">Last turn metrics</span>
                     </button>
                     <div class="ap-section-body" id="ap-metrics-body">
                         <dl class="metrics" id="metrics-view" hidden></dl>
-                        <p class="ap-empty" id="metrics-empty" data-i18n="agentMetricsEmpty">Nessuna metrica ancora.</p>
+                        <p class="ap-empty" id="metrics-empty" data-i18n="agentMetricsEmpty">No metrics yet.</p>
                     </div>
                 </section>
 
                 <section class="ap-section" id="ap-audit">
                     <button type="button" class="ap-section-toggle" aria-expanded="true" aria-controls="ap-audit-body">
                         <svg class="icon ap-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-                        <span data-i18n="agentAudit">Audit delle scritture</span>
+                        <span data-i18n="agentAudit">Write audit</span>
                     </button>
                     <div class="ap-section-body" id="ap-audit-body">
                         <ul class="audit-list" id="audit-list"></ul>
-                        <p class="ap-empty" id="audit-empty" data-i18n="agentAuditEmpty">Nessuna scrittura confermata o annullata.</p>
+                        <p class="ap-empty" id="audit-empty" data-i18n="agentAuditEmpty">No confirmed or cancelled writes yet.</p>
                         <button type="button" class="btn btn-sm btn-ghost" id="audit-refresh">
                             <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
-                            <span data-i18n="refresh">Aggiorna</span>
+                            <span data-i18n="refresh">Refresh</span>
                         </button>
                     </div>
                 </section>
@@ -276,13 +276,13 @@
     <template id="empty-state-tpl">
         <div class="empty-state" id="empty-state">
             <svg class="empty-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
-            <h2 class="empty-title" data-i18n="welcomeTitle">Come posso aiutarti oggi?</h2>
-            <p class="empty-text" data-i18n="welcome"></p>
+            <h2 class="empty-title" data-i18n="welcomeTitle">How can I help you today?</h2>
+            <p class="empty-text" data-i18n="welcome">I'm Crewline, your staffing copilot. I find the right consultants for client engagements, analyze skill gaps, suggest courses and — with your confirmation — open staffing requests, create engagements and enroll consultants.</p>
             <div class="examples" id="examples">
-                <button type="button" class="example-btn" data-i18n-msg="exFindAzureMsg" data-i18n="exFindAzure"></button>
-                <button type="button" class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-i18n="exGapAnalysis"></button>
-                <button type="button" class="example-btn" data-i18n-msg="exListTendersMsg" data-i18n="exListTenders"></button>
-                <button type="button" class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-i18n="exTrainingCourses"></button>
+                <button type="button" class="example-btn" data-i18n-msg="exFindAzureMsg" data-i18n="exFindAzure">Azure and Kubernetes skills</button>
+                <button type="button" class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-i18n="exGapAnalysis">Skill gap of an engagement</button>
+                <button type="button" class="example-btn" data-i18n-msg="exListEngagementsMsg" data-i18n="exListEngagements">Understaffed engagements</button>
+                <button type="button" class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-i18n="exTrainingCourses">Kubernetes courses</button>
             </div>
         </div>
     </template>
@@ -291,50 +291,50 @@
     <dialog class="dialog help-modal" id="help-modal" aria-labelledby="help-modal-title">
         <div class="dialog-body">
             <div class="dialog-header">
-                <h2 class="dialog-title" id="help-modal-title" data-i18n="helpTitle">Cosa posso fare per te</h2>
+                <h2 class="dialog-title" id="help-modal-title" data-i18n="helpTitle">What I can do for you</h2>
                 <button type="button" class="icon-btn" id="help-modal-close"
-                        data-i18n-title="helpClose" title="Chiudi"
-                        data-i18n-aria-label="helpClose" aria-label="Chiudi">
+                        data-i18n-title="helpClose" title="Close"
+                        data-i18n-aria-label="helpClose" aria-label="Close">
                     <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
                 </button>
             </div>
-            <p class="dialog-intro" data-i18n="helpIntro"></p>
+            <p class="dialog-intro" data-i18n="helpIntro">I'm your staffing copilot. Type in natural language, or use one of these starters. You can reopen this guide any time from the “?” button.</p>
 
             <div class="help-grid">
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardSearchTitle">Ricerca dipendenti</h3>
-                    <p class="help-card-desc" data-i18n="helpCardSearchDesc"></p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExSearchMsg" data-i18n="helpExSearch"></button>
+                    <h3 class="help-card-title" data-i18n="helpCardSearchTitle">Consultant search</h3>
+                    <p class="help-card-desc" data-i18n="helpCardSearchDesc">Find the right people by filtering on skills.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExSearchMsg" data-i18n="helpExSearch">Try: Azure skills</button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardGapTitle">Analisi gap di competenze</h3>
-                    <p class="help-card-desc" data-i18n="helpCardGapDesc"></p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExGapMsg" data-i18n="helpExGap"></button>
+                    <h3 class="help-card-title" data-i18n="helpCardGapTitle">Skill-gap analysis</h3>
+                    <p class="help-card-desc" data-i18n="helpCardGapDesc">Compare an engagement's required skills against available consultants.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExGapMsg" data-i18n="helpExGap">Try: gap analysis</button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardTrainingTitle">Formazione</h3>
-                    <p class="help-card-desc" data-i18n="helpCardTrainingDesc"></p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExTrainingMsg" data-i18n="helpExTraining"></button>
+                    <h3 class="help-card-title" data-i18n="helpCardTrainingTitle">Training</h3>
+                    <p class="help-card-desc" data-i18n="helpCardTrainingDesc">I suggest courses to close missing skills.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExTrainingMsg" data-i18n="helpExTraining">Try: Kubernetes courses</button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardProjectTitle">Pianificazione progetti</h3>
-                    <p class="help-card-desc" data-i18n="helpCardProjectDesc"></p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExProjectMsg" data-i18n="helpExProject"></button>
+                    <h3 class="help-card-title" data-i18n="helpCardProjectTitle">Project planning</h3>
+                    <p class="help-card-desc" data-i18n="helpCardProjectDesc">Define requirements once and reuse them across the chat.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExProjectMsg" data-i18n="helpExProject">Try: plan a project</button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardJobsTitle">Posizioni aperte</h3>
-                    <p class="help-card-desc" data-i18n="helpCardJobsDesc"></p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExJobsMsg" data-i18n="helpExJobs"></button>
+                    <h3 class="help-card-title" data-i18n="helpCardRequestsTitle">Staffing requests</h3>
+                    <p class="help-card-desc" data-i18n="helpCardRequestsDesc">Explore staffing requests and the proposals tied to engagements.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExRequestsMsg" data-i18n="helpExRequests">Try: staffing requests</button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardHistoryTitle">Azioni con conferma</h3>
-                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc"></p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-i18n="helpExHistory"></button>
+                    <h3 class="help-card-title" data-i18n="helpCardHistoryTitle">Actions with confirmation</h3>
+                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc">I open staffing requests, create engagements and enroll consultants only after your OK in the Agent panel.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-i18n="helpExHistory">Try: open a staffing request</button>
                 </div>
             </div>
 
             <div class="help-tips">
-                <h3 class="help-tips-title" data-i18n="helpTipsTitle">Consigli rapidi</h3>
+                <h3 class="help-tips-title" data-i18n="helpTipsTitle">Quick tips</h3>
                 <ul class="help-tips-list">
                     <li data-i18n-html="helpTip1"></li>
                     <li data-i18n-html="helpTip2"></li>
@@ -344,7 +344,7 @@
             </div>
 
             <div class="dialog-actions">
-                <button type="button" class="btn btn-primary" id="help-gotit" data-i18n="helpGotIt">Ho capito</button>
+                <button type="button" class="btn btn-primary" id="help-gotit" data-i18n="helpGotIt">Got it</button>
             </div>
         </div>
     </dialog>
@@ -356,8 +356,8 @@
             <label class="field-label" for="prompt-dialog-input" id="prompt-dialog-label"></label>
             <input type="text" id="prompt-dialog-input" class="field-input" maxlength="120" autocomplete="off" />
             <div class="dialog-actions">
-                <button type="button" class="btn btn-ghost" id="prompt-dialog-cancel" data-i18n="dialogCancel">Annulla</button>
-                <button type="submit" class="btn btn-primary" id="prompt-dialog-ok" data-i18n="dialogSave">Salva</button>
+                <button type="button" class="btn btn-ghost" id="prompt-dialog-cancel" data-i18n="dialogCancel">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="prompt-dialog-ok" data-i18n="dialogSave">Save</button>
             </div>
         </form>
     </dialog>
@@ -368,7 +368,7 @@
             <h2 class="dialog-title" id="confirm-dialog-title"></h2>
             <p class="dialog-text" id="confirm-dialog-text"></p>
             <div class="dialog-actions">
-                <button type="button" class="btn btn-ghost" id="confirm-dialog-cancel" data-i18n="dialogCancel">Annulla</button>
+                <button type="button" class="btn btn-ghost" id="confirm-dialog-cancel" data-i18n="dialogCancel">Cancel</button>
                 <button type="button" class="btn btn-danger" id="confirm-dialog-ok" data-i18n="dialogOk">OK</button>
             </div>
         </div>

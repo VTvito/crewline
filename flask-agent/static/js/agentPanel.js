@@ -1,7 +1,7 @@
 // Agent panel: makes the agent's work visible.
 //   1. Timeline  — one entry per tool_call/tool_result (live SSE or replayed trace)
 //   2. Pending   — the human-in-the-loop card built from a `confirmation` event
-//   3. Context   — GET /mcp/context (projects, last tenders, last search results)
+//   3. Context   — GET /mcp/context (projects, last engagements, last search results)
 //   4. Metrics   — from `usage` events
 //   5. Audit     — GET /audit (confirmed/cancelled writes)
 
@@ -368,7 +368,7 @@ export async function refreshContext(conversationId) {
         const ctx = (r.ok && r.data && !r.data.error) ? r.data : null;
         if (!ctx) { contextEmpty.hidden = false; return; }
         const projects = ctx.projects && typeof ctx.projects === 'object' ? Object.values(ctx.projects) : [];
-        const tenders = Array.isArray(ctx.last_queried_tenders) ? ctx.last_queried_tenders : [];
+        const engagements = Array.isArray(ctx.last_queried_engagements) ? ctx.last_queried_engagements : [];
         const results = Array.isArray(ctx.last_search_results) ? ctx.last_search_results : [];
         const blocks = [];
         if (projects.length) {
@@ -381,19 +381,22 @@ export async function refreshContext(conversationId) {
             });
             blocks.push(el('div', { class: 'ctx-block' }, [el('p', { class: 'ctx-title', text: `${t('ctxProjects')} (${projects.length})` }), ul]));
         }
-        if (tenders.length) {
+        if (engagements.length) {
             const ul = el('ul', { class: 'ctx-list' });
-            tenders.slice(0, 8).forEach((x, i) => {
-                const li = itemLine(x, ['title', 'titolo', 'name', 'nome', 'id', 'tender_id'], ['id', 'tender_id', 'deadline', 'scadenza', 'status', 'stato']);
+            engagements.slice(0, 8).forEach((x, i) => {
+                const li = itemLine(x, ['engagement_name', 'name', 'title', 'engagement_id', 'id'], ['engagement_id', 'id', 'expected_start', 'status']);
                 li.prepend(document.createTextNode(`${i + 1}. `));
                 ul.appendChild(li);
             });
-            blocks.push(el('div', { class: 'ctx-block' }, [el('p', { class: 'ctx-title', text: `${t('ctxTenders')} (${tenders.length})` }), ul]));
+            blocks.push(el('div', { class: 'ctx-block' }, [el('p', { class: 'ctx-title', text: `${t('ctxEngagements')} (${engagements.length})` }), ul]));
         }
         if (results.length) {
             const ul = el('ul', { class: 'ctx-list' });
             results.slice(0, 8).forEach((x, i) => {
-                const li = itemLine(x, ['name', 'nome', 'full_name', 'employee_name', 'id', 'employee_id'], ['role', 'ruolo', 'id', 'employee_id', 'availability', 'disponibilita']);
+                // Consultant records carry first_name + last_name; join them for the label.
+                const joined = x && typeof x === 'object' ? [x.first_name, x.last_name].filter(Boolean).join(' ') : '';
+                const li = itemLine(joined ? { ...x, full_name: x.full_name || joined } : x,
+                    ['full_name', 'name', 'consultant_id', 'id'], ['role', 'consultant_id', 'id']);
                 li.prepend(document.createTextNode(`${i + 1}. `));
                 ul.appendChild(li);
             });

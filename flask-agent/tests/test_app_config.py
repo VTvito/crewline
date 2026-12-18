@@ -74,7 +74,7 @@ def test_rate_limit_429(client, new_client, llm_calls):
     assert int(r.headers["Retry-After"]) == body["retry_after"]
     assert "Too many requests" in body["error"]
     assert llm_calls == []
-    # The window is per browser (hr_client_id), not global.
+    # The window is per browser (crewline_client_id), not global.
     assert new_client().post("/chat", json={"message": ""}).status_code == 400
 
 

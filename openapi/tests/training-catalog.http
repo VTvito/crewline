@@ -1,90 +1,90 @@
 ### Training Catalog API - Test Requests
+# Writes need the X-Agent-Token header when STAFFING_API_TOKEN is set on the service.
+@baseUrl = http://localhost:8080/api
+@token = crewline-dev-token
 
-### 1. Lista tutti i corsi
-GET http://localhost:8080/api/corsi
-
-###
-
-### 2. Lista corsi filtrati per competenza Azure
-GET http://localhost:8080/api/corsi?competenza_mancante=Azure
+### 1. List all courses
+GET {{baseUrl}}/courses
 
 ###
 
-### 3. Lista corsi con certificazione finale
-GET http://localhost:8080/api/corsi?certificazione_finale=true
+### 2. Courses for the missing skill Azure
+GET {{baseUrl}}/courses?missing_skill=Azure
 
 ###
 
-### 4. Lista corsi con durata massima
-GET http://localhost:8080/api/corsi?durata_max_settimane=3
+### 3. Courses that end with a certification
+GET {{baseUrl}}/courses?final_certification=true
 
 ###
 
-### 5. Lista corsi vuota
-GET http://localhost:8080/api/corsi?competenza_mancante=COBOL
+### 4. Courses with a maximum duration
+GET {{baseUrl}}/courses?max_duration_weeks=3
 
 ###
 
-### 6. Dettaglio corso specifico
-GET http://localhost:8080/api/corsi/CORSO-AZ-305
+### 5. No course matches (200, empty list)
+GET {{baseUrl}}/courses?missing_skill=COBOL
 
 ###
 
-### 7. Dettaglio corso non trovato
-GET http://localhost:8080/api/corsi/CORSO-XXXX
+### 6. One course
+GET {{baseUrl}}/courses/COURSE-AZ-305
 
 ###
 
-### 8. Iscrivi dipendenti a corso - multipli
-POST http://localhost:8080/api/corsi/CORSO-AZ-101/iscrizioni
+### 7. Course not found (404)
+GET {{baseUrl}}/courses/COURSE-XXXX
+
+###
+
+### 8. Enroll two consultants in a course
+POST {{baseUrl}}/courses/COURSE-K8S-201/enrollments
 Content-Type: application/json
+X-Agent-Token: {{token}}
 
 {
-  "id_dipendenti": ["EMP-12345", "EMP-67890"],
-  "sessione": "2026-11-15",
-  "approvato_da": "hr.team",
-  "motivazione": "Preparazione TENDER-2026-001"
+  "consultants": ["CON-10003", "CON-10027"],
+  "start_date": "2026-11-20"
 }
 
 ###
 
-### 9. Iscrivi dipendente singolo a corso
-POST http://localhost:8080/api/corsi/CORSO-AZ-101/iscrizioni
+### 9. Enroll one consultant in a course
+POST {{baseUrl}}/courses/COURSE-AZ-101/enrollments
 Content-Type: application/json
+X-Agent-Token: {{token}}
 
 {
-  "id_dipendenti": ["EMP-23456"],
-  "sessione": "2026-12-01",
-  "approvato_da": "hr.team",
-  "motivazione": "Upskilling competenze cloud"
+  "consultants": ["CON-10033"],
+  "start_date": "2026-12-01"
 }
 
 ###
 
-### 10. Iscrizione a corso inesistente
-POST http://localhost:8080/api/corsi/CORSO-XXXX/iscrizioni
+### 10. Enrollment in an unknown course (404)
+POST {{baseUrl}}/courses/COURSE-XXXX/enrollments
 Content-Type: application/json
+X-Agent-Token: {{token}}
 
 {
-  "id_dipendenti": ["EMP-12345"],
-  "sessione": "2026-11-15",
-  "approvato_da": "hr.team",
-  "motivazione": "Test"
+  "consultants": ["CON-10001"],
+  "start_date": "2026-11-15"
 }
 
 ###
 
-### 11. Raccomandazioni corsi per Azure
-GET http://localhost:8080/api/corsi/raccomandazioni?competenza_mancante=Azure&livello_attuale=junior
+### 11. Recommended courses for Azure
+GET {{baseUrl}}/courses/recommendations?missing_skill=Azure
 
 ###
 
-### 12. Raccomandazioni corsi per Kubernetes
-GET http://localhost:8080/api/corsi/raccomandazioni?competenza_mancante=Kubernetes&livello_attuale=intermedio
+### 12. Recommended courses for Kubernetes
+GET {{baseUrl}}/courses/recommendations?missing_skill=Kubernetes
 
 ###
 
-### 13. Raccomandazioni corsi - nessun corso disponibile
-GET http://localhost:8080/api/corsi/raccomandazioni?competenza_mancante=COBOL
+### 13. Recommendations - no course for this skill (200, empty list)
+GET {{baseUrl}}/courses/recommendations?missing_skill=COBOL
 
 ###
