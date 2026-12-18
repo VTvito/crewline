@@ -85,8 +85,10 @@ docker compose up --build
 ```
 
 In `flask-agent/.env` imposta `LLM_PROVIDER=openrouter` con `OPENROUTER_API_KEY`, oppure
-`LLM_PROVIDER=openai` con `OPENAI_API_KEY`. Apri **http://localhost:5000**. Con OpenRouter senza
-credito scegli un modello marcato **FREE** nel selettore prima del primo messaggio. Al primo
+`LLM_PROVIDER=openai` con `OPENAI_API_KEY`. Apri **http://localhost:5000**. Con OpenRouter il
+modello predefinito è piccolo e gratuito, `nvidia/nemotron-3.5-lightning:free`: non serve credito. I
+modelli gratuiti hanno limiti di richieste e a volte sono sovraccarichi: in quel caso scegline un
+altro marcato **FREE** nel selettore. Al primo
 avvio il database viene popolato con 44 consulenti, 15 ingaggi, 15 richieste di staffing
 aperte, 96 proposte e 18 corsi.
 

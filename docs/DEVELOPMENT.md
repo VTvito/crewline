@@ -76,7 +76,7 @@ The tool server refuses to start without `MCP_SHARED_TOKEN` (see
 | `OPENROUTER_API_KEY` | — | Key for the `openrouter` provider |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Rarely changed |
 | `OPENROUTER_SITE_URL`, `OPENROUTER_APP_NAME` | — | Attribution headers sent to OpenRouter |
-| `LLM_MODEL` | provider default | Model used when the UI picker does not override it |
+| `LLM_MODEL` | `gpt-4o-mini` (openai), `nvidia/nemotron-3.5-lightning:free` (openrouter) | Model used when the UI picker does not override it |
 | `LLM_MODELS` | unset | Comma-separated fixed list; pins the picker and restricts requests to those ids |
 | `OPENROUTER_LIVE_MODELS` | `true` | Populate the picker from the live OpenRouter catalog |
 | `MODEL_CATALOG_TTL` | `3600` | Seconds the fetched catalog is cached |

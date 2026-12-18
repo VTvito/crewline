@@ -527,8 +527,11 @@ if LLM_PROVIDER == "openrouter":
         "HTTP-Referer": os.getenv("OPENROUTER_SITE_URL", "http://localhost:5000"),
         "X-Title": os.getenv("OPENROUTER_APP_NAME", "Crewline"),
     }
-    _default_model = os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini"
+    # A small free model that supports tool calling: a new key works without credit.
+    _free_model = "nvidia/nemotron-3.5-lightning:free"
+    _default_model = os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or _free_model
     _fallback_models = [
+        _free_model,
         "openai/gpt-4o-mini",
         "openai/gpt-4o",
         "anthropic/claude-3.5-sonnet",
