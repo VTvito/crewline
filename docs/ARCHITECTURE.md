@@ -1,8 +1,9 @@
 # Architecture
 
 Crewline is a reference agent built for study: a chat UI over a single tool-calling loop,
-where the worked example is an HR user asking about tenders, employees, skill gaps and
-training, and **changing** HR data only after confirming the change in the interface.
+where the worked example is a staffing manager at a consulting firm asking about client
+engagements, consultants, skill gaps and training, and **changing** staffing data only after
+confirming the change in the interface.
 
 This document describes what the running system does, endpoint by endpoint, and names the
 function that does it. For a reading order through the code see
@@ -26,7 +27,7 @@ Tool server        mcp-server/       Go          port 8083
    |  15 tools (10 read, 5 mutating) + in-RAM session context
    |  GET/POST/PUT /api/...   (HTTP JSON + X-Agent-Token on writes)
    v
-hr-api             hr-api/           Go + SQLite port 8080
+staffing-api       staffing-api/     Go + SQLite port 8080
    implements the 4 OpenAPI contracts in openapi/, seeded from their examples
 ```
 
@@ -35,8 +36,8 @@ hr-api             hr-api/           Go + SQLite port 8080
 | Boundary | Reason |
 |---|---|
 | Flask agent vs tool server | The agent owns the conversation, the model and the budget; it must not own business logic. Tools are **discovered** at request time from `/list_tools`, so adding a tool is a Go-only change ([DEVELOPMENT.md](DEVELOPMENT.md#5-adding-a-tool)). |
-| Tool server vs hr-api | The tool server shapes data for a language model (condensed records, ranking, session context). hr-api is a plain REST service that could be replaced by a real HR system without touching the agent. |
-| hr-api vs the OpenAPI specs | `openapi/*.yaml` is the contract; `hr-api/seed/*.json` is generated from the examples in those specs (`hr-api/seed/_extract.py`). The demo data and the documented API cannot drift apart. |
+| Tool server vs staffing-api | The tool server shapes data for a language model (condensed records, ranking, session context). staffing-api is a plain REST service that could be replaced by a real resource-management system without touching the agent. |
+| staffing-api vs the OpenAPI specs | `openapi/*.yaml` is the contract; `staffing-api/seed/*.json` is generated from the examples in those specs (`staffing-api/seed/_extract.py`). The demo data and the documented API cannot drift apart. |
 
 The split also draws the security boundary: writes reach the data layer only through the
 tool server, and the Flask agent calls a mutating tool only after the user has confirmed
@@ -50,25 +51,25 @@ Crewline keeps state in two different places, on purpose. They answer different 
 
 | | Chat history | Tool session context |
 |---|---|---|
-| Where | SQLite, `flask-agent/chat_store.py` (`CHAT_DB_PATH`, default `flask-agent/data/chat.db`) | Process RAM, `mcp-server/mcp_hr_server.go` (`Session` struct) |
-| Keyed by | `conversation_id`, owned by the `hr_client_id` cookie | `session_id` = the same `conversation_id` |
-| Holds | messages (user / assistant / tool), `turn_events`, `pending_actions`, `audit_log`, the compaction summary | defined projects, `last_queried_tenders`, `last_search_results` |
-| Written by | every turn, in `_turn_body()` and `chat_confirm()` | the tools themselves (`saveTenders`, `saveSearchResults`) |
+| Where | SQLite, `flask-agent/chat_store.py` (`CHAT_DB_PATH`, default `flask-agent/data/chat.db`) | Process RAM, `mcp-server/tool_server.go` (`Session` struct) |
+| Keyed by | `conversation_id`, owned by the `crewline_client_id` cookie | `session_id` = the same `conversation_id` |
+| Holds | messages (user / assistant / tool), `turn_events`, `pending_actions`, `audit_log`, the compaction summary | defined projects, `last_queried_engagements`, `last_search_results` |
+| Written by | every turn, in `_turn_body()` and `chat_confirm()` | the tools themselves (`saveEngagements`, `saveSearchResults`) |
 | Read by | the model, as the recent window (`MAX_HISTORY_MESSAGES`) plus the summary | `_fetch_context_info()`, appended to the system prompt as a reference index |
 | Survives restart | yes (file on disk / Docker volume) | no |
 | Eviction | none; history is never deleted automatically | LRU at `MAX_SESSIONS`, idle cleanup after `SESSION_TTL_MIN`, lists capped at `MAX_SESSION_RESULTS` |
-| Purpose | "what did we say" | "what does *the second tender* refer to" |
+| Purpose | "what did we say" | "what does *the second engagement* refer to" |
 
 Why two: the full transcript is durable and cheap to store but expensive to send to a
 model, so only a window of it reaches the LLM. The ordinal resolution ("the second
-tender", "the first employee") needs the *list the tool actually returned*, not the
+engagement", "the first consultant") needs the *list the tool actually returned*, not the
 prose the model wrote about it — so it lives next to the tool that produced it. Losing
-it on restart is acceptable: the business data is in hr-api, and the next list rebuilds
+it on restart is acceptable: the business data is in staffing-api, and the next list rebuilds
 the index. See [adr/0002-two-memories.md](adr/0002-two-memories.md).
 
 Concretely, `_build_system_prompt()` (`flask-agent/app.py`) assembles, in order:
 the per-language system prompt, today's date, the condensed tool context
-(`TENDER REFERENCE INDEX`, `EMPLOYEE REFERENCE INDEX`), and the conversation summary
+(`ENGAGEMENT REFERENCE INDEX`, `CONSULTANT REFERENCE INDEX`), and the conversation summary
 when one exists.
 
 ## 3. One turn, end to end
@@ -120,9 +121,9 @@ Mechanics worth knowing:
 
 ## 4. The human-in-the-loop write flow
 
-Five tools are marked `Mutating: true` in `toolDefinitions()`: `create_job_position`,
-`create_tender`, `enroll_employees_in_course`, `update_employee_availability`,
-`submit_candidature`. When the model calls one, the turn **stops**. Nothing is executed.
+Five tools are marked `Mutating: true` in `toolDefinitions()`: `create_staffing_request`,
+`create_engagement`, `enroll_consultants_in_course`, `update_consultant_availability`,
+`submit_staffing_proposal`. When the model calls one, the turn **stops**. Nothing is executed.
 
 ```mermaid
 sequenceDiagram
@@ -131,7 +132,7 @@ sequenceDiagram
     participant F as Flask agent
     participant S as chat.db SQLite
     participant T as Tool server Go
-    participant H as hr-api
+    participant H as staffing-api
 
     B->>F: POST /chat/stream with the user message
     F->>F: the model returns a call to a mutating tool
@@ -159,7 +160,7 @@ The properties this buys:
   `{token, confirmed, lang?, model?}` only; the executed arguments are the ones stored with
   the pending action. Tampering with the request body changes nothing.
 - **The token is the idempotency key.** Flask sends it as `params.idempotency_key`; the tool
-  server strips it from the body and forwards it as the `Idempotency-Key` header; hr-api
+  server strips it from the body and forwards it as the `Idempotency-Key` header; staffing-api
   stores status+body on first use and replays them (with `Idempotent-Replayed: true`) for any
   later request with the same key. A double-click, a retry or a replayed request cannot write
   twice.
@@ -183,10 +184,10 @@ two secrets:
 
 | Hop | Header | Env var | Enforced by |
 |---|---|---|---|
-| Flask -> tool server | `X-Agent-Token` | `MCP_SHARED_TOKEN` (same value on both sides) | `authorized()` in `mcp_hr_server.go`, on `/execute_tool` **and** `/context`; 401 on mismatch |
-| Tool server -> hr-api | `X-Agent-Token` | `HR_API_TOKEN` (same value on both sides) | `writeGuard()` in `hr-api/handlers.go`, on POST/PUT/PATCH/DELETE; 401 on mismatch |
+| Flask -> tool server | `X-Agent-Token` | `MCP_SHARED_TOKEN` (same value on both sides) | `authorized()` in `tool_server.go`, on `/execute_tool` **and** `/context`; 401 on mismatch |
+| Tool server -> staffing-api | `X-Agent-Token` | `STAFFING_API_TOKEN` (same value on both sides) | `writeGuard()` in `staffing-api/handlers.go`, on POST/PUT/PATCH/DELETE; 401 on mismatch |
 
-Plus a content-type rule: hr-api rejects any mutating request whose `Content-Type` is not
+Plus a content-type rule: staffing-api rejects any mutating request whose `Content-Type` is not
 `application/json` with **415**. A cross-site HTML form can only send `text/plain`,
 `multipart/form-data` or `application/x-www-form-urlencoded` and is not preflighted, so this
 one rule blocks the CSRF shape of the attack even when no token is configured.
@@ -196,7 +197,7 @@ Two fail-safes:
 - The tool server **refuses to start** without `MCP_SHARED_TOKEN` (`ALLOW_INSECURE_TOOL_SERVER=true`
   forces it, with a loud log line). Without this, `authorized()` would fail open and any local
   process could run a write tool.
-- `hr-api` reads are deliberately open (smoke checks and curl examples use them); only writes
+- `staffing-api` reads are deliberately open (smoke checks and curl examples use them); only writes
   are guarded.
 
 ## 5. Observability
@@ -227,7 +228,7 @@ Every turn is traceable without a debugger.
 - **`GET /audit?limit=`** — the caller's confirmed and cancelled write actions.
 - **Health** — `GET /health` on Flask (200 only when the tool server answers),
   `GET /health` on the tool server (`{"status":"ok","tools_count":15,"sessions":N}`),
-  `GET /health` on hr-api.
+  `GET /health` on staffing-api.
 
 ## 6. The cost model
 
@@ -258,8 +259,8 @@ What the system actually enforces:
 - **Writes need a human.** Mutating tools never run inside a turn; they run in
   `/chat/confirm` with server-stored arguments. This is the control that matters.
 - **Writes need both secrets.** `MCP_SHARED_TOKEN` to reach the tool server,
-  `HR_API_TOKEN` plus a JSON content type to reach hr-api.
-- **Conversations are scoped.** `_owned_conversation()` checks the `hr_client_id` cookie
+  `STAFFING_API_TOKEN` plus a JSON content type to reach staffing-api.
+- **Conversations are scoped.** `_owned_conversation()` checks the `crewline_client_id` cookie
   on every conversation, trace, message and confirm route, so one browser cannot read or
   decide another's.
 - **Rate limiting.** `RATE_LIMIT_PER_MIN` per `client_id` on `/chat`, `/chat/stream` and
@@ -273,20 +274,20 @@ What the system actually enforces:
   its own: a model can always be talked into *asking* for a write. The gate is what stops
   the write.
 - **No personal data in logs or in the pending-action UI beyond what the user typed**;
-  expired pending actions are purged hourly by a housekeeping thread.
+  an hourly housekeeping thread deletes pending actions that expired more than a day ago.
 
 What it does **not** do, and you should know before exposing it:
 
-- **No login.** Identity is a durable `hr_client_id` cookie. Anyone who copies that cookie
+- **No login.** Identity is a durable `crewline_client_id` cookie. Anyone who copies that cookie
   value gets those conversations. Flask binds to `127.0.0.1` by default for this reason.
-- **hr-api reads are open.** Anyone who can reach port 8080 can read the (synthetic) HR
-  dataset. Only writes are guarded.
+- **staffing-api reads are open.** Anyone who can reach port 8080 can read the (synthetic)
+  staffing dataset. Only writes are guarded.
 - **The shared secrets are static strings** in `.env` / compose, the same for every user.
   They separate services, not people.
 - **Cookies are not `Secure`** (the demo runs over plain HTTP on localhost); behind HTTPS
   that flag and a real session store are the first things to change.
-- **The dataset is synthetic.** Names, e-mail addresses and tenders in `hr-api/seed/` are
-  invented sample data.
+- **The dataset is synthetic.** Names, e-mail addresses, clients and engagements in
+  `staffing-api/seed/` are invented sample data.
 - **The tool server is stateful in RAM.** Running more than one replica would split the
   session context; it is a single-process design.
 

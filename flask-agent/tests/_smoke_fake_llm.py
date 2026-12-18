@@ -72,10 +72,10 @@ def main():
     # 1. Streaming read-tool turn ────────────────────────────────────────────
     print("1. /chat/stream read-tool turn")
     script[:] = [
-        stream_tool_call("call_a1", "search_employees", {"skills": ["AWS"], "session_id": "evil"}),
-        stream_text("Ho trovato 2 dipendenti con AWS."),
+        stream_tool_call("call_a1", "search_consultants", {"skills": ["AWS"], "session_id": "evil"}),
+        stream_text("Ho trovato 2 consulenti con AWS."),
     ]
-    r = c.post("/chat/stream", json={"message": "trova dipendenti con AWS", "lang": "it"})
+    r = c.post("/chat/stream", json={"message": "trova consulenti con AWS", "lang": "it"})
     check(r.status_code == 200 and r.mimetype == "text/event-stream", "SSE response")
     evs = parse_sse(r.get_data(as_text=True))
     kinds = [k for k, _ in evs if k != "heartbeat"]
@@ -89,7 +89,7 @@ def main():
           < kinds.index("done"), "order tool_call < tool_result < usage < done")
     check(kinds[-1] == "done" and kinds[-2] == "usage", "usage right before done (terminal)")
     tc = next(d for k, d in evs if k == "tool_call")
-    check(tc["name"] == "search_employees" and "session_id" not in tc["args"], "tool_call args without session_id")
+    check(tc["name"] == "search_consultants" and "session_id" not in tc["args"], "tool_call args without session_id")
     tr = next(d for k, d in evs if k == "tool_result")
     check(tr["ok"] is True and tr["count"] == 2 and len(tr["summary"]) <= 200
           and set(tr) >= {"id", "name", "ok", "duration_ms", "summary", "count"}, "tool_result shape")
@@ -104,7 +104,7 @@ def main():
     kw = fake_llm.chat.completions.calls[0]
     check(kw.get("stream_options") == {"include_usage": True}, "stream_options include_usage requested")
     tool_msgs = [m for m in fake_llm.chat.completions.calls[1]["messages"] if m["role"] == "tool"]
-    check(tool_msgs and "<<tool-output tool=search_employees id=" in tool_msgs[0]["content"],
+    check(tool_msgs and "<<tool-output tool=search_consultants id=" in tool_msgs[0]["content"],
           "tool output fenced for the model")
     stored = chat_store.get_messages(conv_id)
     check([m["role"] for m in stored] == ["user", "assistant", "tool", "assistant"],
@@ -124,10 +124,10 @@ def main():
 
     # 3. Mutating tool -> confirmation -> confirm ────────────────────────────
     print("3. HITL confirmation")
-    script[:] = [stream_tool_call("call_w1", "create_job_position",
-                                  {"ruolo": "Data Engineer", "session_id": "evil", "idempotency_key": "x"})]
+    script[:] = [stream_tool_call("call_w1", "create_staffing_request",
+                                  {"role": "Data Engineer", "session_id": "evil", "idempotency_key": "x"})]
     n_exec = len(fake_mcp.executed)
-    r = c.post("/chat", json={"message": "apri una posizione Data Engineer", "conversation_id": conv_id})
+    r = c.post("/chat", json={"message": "apri una richiesta di staffing per Data Engineer", "conversation_id": conv_id})
     conf = r.get_json()
     check(r.status_code == 200 and conf.get("requires_confirmation") is True, "confirmation returned (200)")
     pa = conf["pending_action"]
@@ -137,27 +137,27 @@ def main():
     check(len(fake_mcp.executed) == n_exec, "write NOT executed before confirmation")
     token = pa["token"]
 
-    other = flask_app.test_client()  # a different browser (new hr_client_id)
+    other = flask_app.test_client()  # a different browser (new crewline_client_id)
     r = other.post("/chat/confirm", json={"token": token, "confirmed": True})
     check(r.status_code == 403, "other client -> 403")
     r = c.post("/chat/confirm", json={"token": "nope", "confirmed": True})
     check(r.status_code == 404, "unknown token -> 404")
 
-    script[:] = [response_text("Ho aperto la posizione JP-2026-099.")]
+    script[:] = [response_text("Ho aperto la richiesta di staffing SR-2026-099.")]
     r = c.post("/chat/confirm", json={"token": token, "confirmed": True, "lang": "it",
-                                      "arguments": {"ruolo": "HACKED"}})
+                                      "arguments": {"role": "HACKED"}})
     body = r.get_json()
     check(r.status_code == 200 and body["response"].startswith("Ho aperto") and body.get("audit_id"),
           "confirm -> done-shaped JSON + audit_id")
     tool, params, key = fake_mcp.executed[-1]
-    check(tool == "create_job_position" and params["ruolo"] == "Data Engineer", "stored arguments used (client ignored)")
+    check(tool == "create_staffing_request" and params["role"] == "Data Engineer", "stored arguments used (client ignored)")
     check(key == token and params["session_id"] == conv_id, "idempotency_key = token, session_id = conversation")
     check(fake_llm.chat.completions.calls[-1].get("tool_choice") == "none", "phrasing call with tool_choice none")
     r = c.post("/chat/confirm", json={"token": token, "confirmed": True})
     check(r.status_code == 409, "double confirm -> 409")
 
     # cancel path
-    script[:] = [stream_tool_call("call_w2", "create_job_position", {"ruolo": "QA"})]
+    script[:] = [stream_tool_call("call_w2", "create_staffing_request", {"role": "QA"})]
     r = c.post("/chat", json={"message": "apri QA", "conversation_id": conv_id})
     token2 = r.get_json()["pending_action"]["token"]
     r = c.post("/chat/confirm", json={"token": token2, "confirmed": False})
@@ -193,18 +193,18 @@ def main():
 
     app_module.DISABLE_WRITE_TOOLS = True
     try:
-        script[:] = [stream_tool_call("call_w3", "create_job_position", {"ruolo": "X"}), stream_text("Non posso.")]
+        script[:] = [stream_tool_call("call_w3", "create_staffing_request", {"role": "X"}), stream_text("Non posso.")]
         r = c.post("/chat", json={"message": "apri X"})
         names = [t["function"]["name"] for t in fake_llm.chat.completions.calls[-2]["tools"]]
-        check("create_job_position" not in names and len(names) == 2, "DISABLE_WRITE_TOOLS hides write tools")
+        check("create_staffing_request" not in names and len(names) == 2, "DISABLE_WRITE_TOOLS hides write tools")
         check(r.get_json().get("requires_confirmation") is None and r.get_json()["response"] == "Non posso.",
               "hallucinated write call refused, no pending action")
     finally:
         app_module.DISABLE_WRITE_TOOLS = False
 
     fake_mcp.fail_next = MCPError("unavailable", "tool server unreachable: HTTPConnectionPool(host='secret')")
-    script[:] = [stream_tool_call("call_e1", "list_tenders", {}), stream_text("Servizio non disponibile.")]
-    evs = parse_sse(c.post("/chat/stream", json={"message": "gare aperte"}).get_data(as_text=True))
+    script[:] = [stream_tool_call("call_e1", "list_staffing_requests", {}), stream_text("Servizio non disponibile.")]
+    evs = parse_sse(c.post("/chat/stream", json={"message": "richieste di staffing aperte"}).get_data(as_text=True))
     tr = next(d for k, d in evs if k == "tool_result")
     check(tr["ok"] is False and "secret" not in json.dumps(tr), "tool error without raw exception text")
 

@@ -57,7 +57,7 @@ htmlcov/
 
 # Runtime data (SQLite stores; in Docker they live on named volumes)
 flask-agent/data/
-hr-api/data/
+staffing-api/data/
 data/
 *.db
 *.db-wal
@@ -70,8 +70,8 @@ data/
 *.dll
 *.so
 *.dylib
-hr-api/hr-api
-mcp-server/hr-mcp-server
+staffing-api/staffing-api
+mcp-server/crewline-tool-server
 mcp-server/mcp-server
 
 # Node / Playwright UI eval tool

@@ -109,16 +109,16 @@ class FakeOpenAI:
 
 # ── Fake tool server ─────────────────────────────────────────────────────────
 FAKE_TOOLS = [
-    {"name": "search_employees", "description": "Search employees by skills.", "mutating": False,
+    {"name": "search_consultants", "description": "Search consultants by skills.", "mutating": False,
      "parameters": [
          {"name": "skills", "type": "array", "required": True, "description": "Skills"},
          {"name": "session_id", "type": "string", "required": False}]},
-    {"name": "list_tenders", "description": "List tenders.", "mutating": False,
-     "parameters": [{"name": "stato", "type": "string", "required": False,
-                     "enum": ["aperta", "chiusa"]}]},
-    {"name": "create_job_position", "description": "Open a job position.", "mutating": True,
+    {"name": "list_staffing_requests", "description": "List staffing requests.", "mutating": False,
+     "parameters": [{"name": "status", "type": "string", "required": False,
+                     "enum": ["open", "closed", "on_hold"]}]},
+    {"name": "create_staffing_request", "description": "Open a staffing request.", "mutating": True,
      "parameters": [
-         {"name": "ruolo", "type": "string", "required": True, "description": "Role"},
+         {"name": "role", "type": "string", "required": True, "description": "Role"},
          {"name": "session_id", "type": "string", "required": True}]},
 ]
 
@@ -149,12 +149,13 @@ class FakeMCP(MCPClient):
             raise err
         if tool_name in self.results:
             return self.results[tool_name]
-        if tool_name == "search_employees":
-            return {"results": [{"id": "EMP-00001", "nome": "Anna"}, {"id": "EMP-00002", "nome": "Luca"}]}
-        if tool_name == "list_tenders":
-            return [{"tender_id": "TENDER-2026-001"}]
-        if tool_name == "create_job_position":
-            return {"id": "JP-2026-099", "message": "created"}
+        if tool_name == "search_consultants":
+            return {"results": [{"id": "CON-10001", "first_name": "Amara"},
+                                {"id": "CON-10002", "first_name": "Lukas"}]}
+        if tool_name == "list_staffing_requests":
+            return [{"staffing_request_id": "SR-2026-001"}]
+        if tool_name == "create_staffing_request":
+            return {"id": "SR-2026-099", "message": "created"}
         raise MCPError("unknown_tool", f"unknown tool {tool_name}")
 
 

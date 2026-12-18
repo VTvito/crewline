@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Crewline — Agentic HR Copilot</title>
-    <meta name="description" content="Crewline is an agentic HR copilot: it staffs projects and tenders, analyzes skill gaps, suggests training and takes actions only with human confirmation.">
-    <meta property="og:title" content="Crewline — Agentic HR Copilot">
-    <meta property="og:description" content="Staff a tender in minutes, with a human confirming every action. Chat UI + tool server + HR API demo.">
+    <title>Crewline — Agentic Staffing Copilot</title>
+    <meta name="description" content="Crewline is an agentic staffing copilot for a consulting firm: it staffs consultants on client engagements, analyzes skill gaps, suggests training and takes actions only with human confirmation.">
+    <meta property="og:title" content="Crewline — Agentic Staffing Copilot">
+    <meta property="og:description" content="Staff a client engagement in minutes, with a human confirming every action. Chat UI + tool server + staffing API demo.">
     <meta property="og:type" content="website">
     <meta name="theme-color" content="#0f172a">
     <meta name="color-scheme" content="light dark">
@@ -72,7 +72,7 @@
                 <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
                 <span class="brand-text">
                     <span class="brand-name">Crewline</span>
-                    <span class="brand-tag" data-i18n="brandTag">Agentic HR Copilot</span>
+                    <span class="brand-tag" data-i18n="brandTag">Agentic Staffing Copilot</span>
                 </span>
             </a>
         </div>
@@ -189,7 +189,7 @@
                         <span class="spinner" aria-hidden="true"></span>
                     </button>
                 </form>
-                <p class="footer" data-i18n="footer">Crewline — Agentic HR Copilot · demo with sample data</p>
+                <p class="footer" data-i18n="footer">Crewline — Agentic Staffing Copilot · demo with sample data</p>
             </div>
         </main>
 
@@ -277,12 +277,12 @@
         <div class="empty-state" id="empty-state">
             <svg class="empty-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-mark"/></svg>
             <h2 class="empty-title" data-i18n="welcomeTitle">How can I help you today?</h2>
-            <p class="empty-text" data-i18n="welcome">I'm Crewline, your HR copilot. I find the right people for projects and tenders, analyze skill gaps, suggest courses and — with your confirmation — open positions, create tenders and enroll employees.</p>
+            <p class="empty-text" data-i18n="welcome">I'm Crewline, your staffing copilot. I find the right consultants for client engagements, analyze skill gaps, suggest courses and — with your confirmation — open staffing requests, create engagements and enroll consultants.</p>
             <div class="examples" id="examples">
                 <button type="button" class="example-btn" data-i18n-msg="exFindAzureMsg" data-i18n="exFindAzure">Azure and Kubernetes skills</button>
-                <button type="button" class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-i18n="exGapAnalysis">Skill gap of a tender</button>
-                <button type="button" class="example-btn" data-i18n-msg="exListTendersMsg" data-i18n="exListTenders">Tenders with open roles</button>
-                <button type="button" class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-i18n="exTrainingCourses">Cloud Computing courses</button>
+                <button type="button" class="example-btn" data-i18n-msg="exGapAnalysisMsg" data-i18n="exGapAnalysis">Skill gap of an engagement</button>
+                <button type="button" class="example-btn" data-i18n-msg="exListEngagementsMsg" data-i18n="exListEngagements">Understaffed engagements</button>
+                <button type="button" class="example-btn" data-i18n-msg="exTrainingCoursesMsg" data-i18n="exTrainingCourses">Kubernetes courses</button>
             </div>
         </div>
     </template>
@@ -298,23 +298,23 @@
                     <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
                 </button>
             </div>
-            <p class="dialog-intro" data-i18n="helpIntro">I'm your HR copilot. Type in natural language, or use one of these starters. You can reopen this guide any time from the “?” button.</p>
+            <p class="dialog-intro" data-i18n="helpIntro">I'm your staffing copilot. Type in natural language, or use one of these starters. You can reopen this guide any time from the “?” button.</p>
 
             <div class="help-grid">
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardSearchTitle">Employee search</h3>
+                    <h3 class="help-card-title" data-i18n="helpCardSearchTitle">Consultant search</h3>
                     <p class="help-card-desc" data-i18n="helpCardSearchDesc">Find the right people by filtering on skills.</p>
                     <button type="button" class="help-example" data-i18n-msg="helpExSearchMsg" data-i18n="helpExSearch">Try: Azure skills</button>
                 </div>
                 <div class="help-card">
                     <h3 class="help-card-title" data-i18n="helpCardGapTitle">Skill-gap analysis</h3>
-                    <p class="help-card-desc" data-i18n="helpCardGapDesc">Compare a tender's requirements against available profiles.</p>
+                    <p class="help-card-desc" data-i18n="helpCardGapDesc">Compare an engagement's required skills against available consultants.</p>
                     <button type="button" class="help-example" data-i18n-msg="helpExGapMsg" data-i18n="helpExGap">Try: gap analysis</button>
                 </div>
                 <div class="help-card">
                     <h3 class="help-card-title" data-i18n="helpCardTrainingTitle">Training</h3>
                     <p class="help-card-desc" data-i18n="helpCardTrainingDesc">I suggest courses to close missing skills.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExTrainingMsg" data-i18n="helpExTraining">Try: cloud courses</button>
+                    <button type="button" class="help-example" data-i18n-msg="helpExTrainingMsg" data-i18n="helpExTraining">Try: Kubernetes courses</button>
                 </div>
                 <div class="help-card">
                     <h3 class="help-card-title" data-i18n="helpCardProjectTitle">Project planning</h3>
@@ -322,14 +322,14 @@
                     <button type="button" class="help-example" data-i18n-msg="helpExProjectMsg" data-i18n="helpExProject">Try: plan a project</button>
                 </div>
                 <div class="help-card">
-                    <h3 class="help-card-title" data-i18n="helpCardJobsTitle">Open positions</h3>
-                    <p class="help-card-desc" data-i18n="helpCardJobsDesc">Explore positions and applications tied to tenders.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExJobsMsg" data-i18n="helpExJobs">Try: open positions</button>
+                    <h3 class="help-card-title" data-i18n="helpCardRequestsTitle">Staffing requests</h3>
+                    <p class="help-card-desc" data-i18n="helpCardRequestsDesc">Explore staffing requests and the proposals tied to engagements.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExRequestsMsg" data-i18n="helpExRequests">Try: staffing requests</button>
                 </div>
                 <div class="help-card">
                     <h3 class="help-card-title" data-i18n="helpCardHistoryTitle">Actions with confirmation</h3>
-                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc">I open positions, create tenders and enroll employees only after your OK in the Agent panel.</p>
-                    <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-i18n="helpExHistory">Try: open a position</button>
+                    <p class="help-card-desc" data-i18n="helpCardHistoryDesc">I open staffing requests, create engagements and enroll consultants only after your OK in the Agent panel.</p>
+                    <button type="button" class="help-example" data-i18n-msg="helpExHistoryMsg" data-i18n="helpExHistory">Try: open a staffing request</button>
                 </div>
             </div>
 

@@ -1,10 +1,10 @@
-"""One-off seed extractor: pulls the richest example array for each HR entity
-out of the OpenAPI specs in ../../openapi and writes them as JSON seed files
-next to this script.
+"""One-off seed extractor: pulls the richest example array for each staffing
+entity out of the OpenAPI specs in ../../openapi and writes them as JSON seed
+files next to this script.
 
-Run once (the JSON output is committed); not used at runtime by hr-api.
+Run once (the JSON output is committed); not used at runtime by staffing-api.
 
-    python hr-api/seed/_extract.py
+    python staffing-api/seed/_extract.py
 """
 import json
 import os
@@ -15,11 +15,11 @@ OPENAPI = os.path.normpath(os.path.join(HERE, "..", "..", "openapi"))
 
 # (spec file, key holding the entity array, output file)
 JOBS = [
-    ("hr-employees.yaml", "dipendenti", "employees.json"),
-    ("tender-planning.yaml", "tenders", "tenders.json"),
-    ("training-catalog.yaml", "corsi", "courses.json"),
-    ("job-positions.yaml", "job_positions", "job_positions.json"),
-    ("job-positions.yaml", "candidature", "candidatures.json"),
+    ("consultants.yaml", "consultants", "consultants.json"),
+    ("engagements.yaml", "engagements", "engagements.json"),
+    ("training-catalog.yaml", "courses", "courses.json"),
+    ("staffing-requests.yaml", "staffing_requests", "staffing_requests.json"),
+    ("staffing-requests.yaml", "proposals", "proposals.json"),
 ]
 
 
@@ -49,7 +49,8 @@ def main():
             doc = yaml.safe_load(f)
         arr = find_longest_array(doc, key)
         dest = os.path.join(HERE, out)
-        with open(dest, "w", encoding="utf-8") as f:
+        # newline="\n" keeps the output byte-identical on every platform.
+        with open(dest, "w", encoding="utf-8", newline="\n") as f:
             json.dump(arr, f, ensure_ascii=False, indent=2)
         print(f"{out}: {len(arr)} records  <- {spec}::{key}")
 

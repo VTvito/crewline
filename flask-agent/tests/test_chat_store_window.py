@@ -13,13 +13,13 @@ def _assistant(calls, content=None):
         "role": "assistant",
         "content": content,
         "tool_calls": [{"id": c, "type": "function",
-                        "function": {"name": "search_employees", "arguments": "{}"}}
+                        "function": {"name": "search_consultants", "arguments": "{}"}}
                        for c in calls],
     }
 
 
 def _tool(call_id):
-    return {"role": "tool", "tool_call_id": call_id, "name": "search_employees", "content": "{}"}
+    return {"role": "tool", "tool_call_id": call_id, "name": "search_consultants", "content": "{}"}
 
 
 def _ids(msgs):

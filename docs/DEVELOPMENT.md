@@ -16,9 +16,9 @@ flask-agent/            Python: web UI, LLM orchestration, chat persistence
   static/               UI: index.html, style.css, i18n.js, js/*.js (ES modules, no build)
   tests/                pytest, offline (fake LLM + fake tool server)
 mcp-server/             Go: the tool server (15 tools) + in-RAM session context
-  mcp_hr_server.go      tool definitions, handlers, HTTP routes
-  main.go               entry point; the only subcommand is `hrserver`
-hr-api/                 Go + SQLite: the stateful HR REST service
+  tool_server.go        tool definitions, handlers, HTTP routes
+  main.go               entry point; the only subcommand is `serve`
+staffing-api/           Go + SQLite: the stateful staffing REST service
   handlers.go           routes, write guard, idempotency middleware, query filters
   store.go              document store
   seed.go, seed/*.json  first-boot seed, generated from the OpenAPI examples
@@ -39,26 +39,26 @@ docker compose up --build
 # http://localhost:5000
 ```
 
-Compose publishes 5000 (Flask), 8083 (tool server) and 8080 (hr-api), injects the two
-shared secrets into the right containers, and keeps the chat DB and the HR DB on named
+Compose publishes 5000 (Flask), 8083 (tool server) and 8080 (staffing-api), injects the two
+shared secrets into the right containers, and keeps the chat DB and the staffing DB on named
 volumes. Stop with `docker compose down`, or `down -v` to discard the data.
 
 ### Local processes (Windows)
 
 ```powershell
-.\start-demo.ps1     # starts hr-api, the tool server and Flask, waits for health
+.\start-demo.ps1     # starts staffing-api, the tool server and Flask, waits for health
 .\stop-demo.ps1
 ```
 
-`start-demo.ps1` reads `MCP_SHARED_TOKEN` and `HR_API_TOKEN` from `flask-agent/.env`
+`start-demo.ps1` reads `MCP_SHARED_TOKEN` and `STAFFING_API_TOKEN` from `flask-agent/.env`
 (default `crewline-dev-token`) and passes them to the three child processes.
 
 ### Local processes, by hand
 
 ```powershell
-cd hr-api;     go build ./...; $env:HR_API_TOKEN="crewline-dev-token"; go run .
-cd mcp-server; go build ./...; $env:MCP_SHARED_TOKEN="crewline-dev-token"; $env:HR_API_TOKEN="crewline-dev-token"; go run . hrserver
-cd flask-agent; python -m venv venv; .\venv\Scripts\Activate.ps1; pip install -r requirements.txt; python app.py
+cd staffing-api; go build ./...; $env:STAFFING_API_TOKEN="crewline-dev-token"; go run .
+cd mcp-server;   go build ./...; $env:MCP_SHARED_TOKEN="crewline-dev-token"; $env:STAFFING_API_TOKEN="crewline-dev-token"; go run . serve
+cd flask-agent;  python -m venv venv; .\venv\Scripts\Activate.ps1; pip install -r requirements.txt; python app.py
 ```
 
 The tool server refuses to start without `MCP_SHARED_TOKEN` (see
@@ -95,7 +95,7 @@ The tool server refuses to start without `MCP_SHARED_TOKEN` (see
 | `HEARTBEAT_INTERVAL_S` | `15` | Seconds between SSE heartbeat frames |
 | `MCP_SERVER_URL` | `http://localhost:8083` | Tool server base URL |
 | `MCP_SHARED_TOKEN` | `crewline-dev-token` in compose | Sent as `X-Agent-Token`; must match the tool server |
-| `HR_API_TOKEN` | `crewline-dev-token` in compose | Documented here because compose injects it; only the Go services use it |
+| `STAFFING_API_TOKEN` | `crewline-dev-token` in compose | Documented here because compose injects it; only the Go services use it |
 | `RATE_LIMIT_PER_MIN` | `30` | Requests per minute per browser on the chat routes; 0 disables |
 | `LOG_FORMAT` | `text` | `text` or `json` (one JSON object per line) |
 | `LOG_LEVEL` | `INFO` | Standard Python levels |
@@ -112,21 +112,21 @@ The tool server refuses to start without `MCP_SHARED_TOKEN` (see
 | Variable | Default | Meaning |
 |---|---|---|
 | `MCP_PORT` | `8083` | HTTP port |
-| `HR_API_URL` | `http://localhost:8080` | hr-api base URL |
+| `STAFFING_API_URL` | `http://localhost:8080` | staffing-api base URL |
 | `MCP_SHARED_TOKEN` | — | Required to start; `X-Agent-Token` on `/execute_tool` and `/context` |
 | `ALLOW_INSECURE_TOOL_SERVER` | `false` | `true` starts without a token (unauthenticated writes) |
-| `HR_API_TOKEN` | — | Forwarded to hr-api as `X-Agent-Token` on writes |
+| `STAFFING_API_TOKEN` | — | Sent to staffing-api as `X-Agent-Token` on every call; staffing-api checks it on writes |
 | `MAX_SESSIONS` | `500` | In-RAM session cap; least-recently-active is evicted |
 | `SESSION_TTL_MIN` | `120` | Idle minutes before a session is cleaned up |
 | `MAX_SESSION_RESULTS` | `50` | Max items kept per cached list |
 
-### hr-api
+### staffing-api
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HR_API_PORT` | `8080` | HTTP port |
-| `HR_DB_PATH` | `data/hr.db` | SQLite file; seeded on first boot if empty |
-| `HR_API_TOKEN` | unset | When set, mutating requests must carry `X-Agent-Token` |
+| `STAFFING_API_PORT` | `8080` | HTTP port |
+| `STAFFING_DB_PATH` | `data/staffing.db` | SQLite file; seeded on first boot if empty |
+| `STAFFING_API_TOKEN` | unset | When set, mutating requests must carry `X-Agent-Token` |
 
 ## 4. The tool-server HTTP contract
 
@@ -146,13 +146,13 @@ No token required. Returns every tool with its parameters; each parameter carrie
 
 ```json
 {"tools": [
-  {"name": "create_tender",
-   "description": "Register a new tender ...",
+  {"name": "create_engagement",
+   "description": "Register a new client engagement ...",
    "mutating": true,
    "parameters": [
      {"name": "session_id", "type": "string", "required": true, "description": "..."},
-     {"name": "tender_name", "type": "string", "required": true, "description": "...", "example": "Cloud Migration"},
-     {"name": "priorita", "type": "string", "required": false, "enum": ["alta", "media", "bassa"]}
+     {"name": "engagement_name", "type": "string", "required": true, "description": "...", "example": "Payments Platform Modernization"},
+     {"name": "priority", "type": "string", "required": false, "description": "...", "enum": ["high", "medium", "low"], "example": "high"}
    ]}
 ]}
 ```
@@ -170,34 +170,39 @@ POST /execute_tool
 X-Agent-Token: crewline-dev-token
 Content-Type: application/json
 
-{"tool": "create_tender",
+{"tool": "create_engagement",
  "params": {"session_id": "c1f2...", "idempotency_key": "4b1d...",
-            "tender_name": "Cloud Migration", "priorita": "alta"}}
+            "engagement_name": "Payments Platform Modernization", "priority": "high"}}
 ```
 
-Success:
+Success (the record is the one staffing-api stored; this request named no required skills, so
+it starts as covered):
 
 ```json
-{"success": true, "result": {"message": "Tender 'Cloud Migration' created", "record": {"tender_id": "TENDER-2026-016"}}}
+{"success": true,
+ "result": {"message": "Engagement 'Payments Platform Modernization' created",
+            "record": {"engagement_id": "ENG-2026-016", "engagement_name": "Payments Platform Modernization",
+                       "priority": "high", "status": "planned",
+                       "staffing_coverage": {"covered": true, "gap_count": 0}}}}
 ```
 
 Failure — always HTTP 200 with `success:false`, except a bad token which is HTTP 401:
 
 ```json
 {"success": false, "code": "validation_error",
- "error": "validation failed: data_prevista: must be a date in the format YYYY-MM-DD"}
+ "error": "validation failed: expected_start: must be a date in the format YYYY-MM-DD (got \"15/03/2027\")"}
 ```
 
 | `code` | When |
 |---|---|
-| `validation_error` | missing or invalid parameters (enum, `YYYY-MM-DD` dates, e-mail, `ral_min <= ral_max`, string and array limits, malformed ids, missing `session_id`), or HTTP 400 from hr-api. All offending fields are listed in the message. |
-| `not_found` | the entity does not exist (404 from hr-api, unknown tender) |
-| `upstream_error` | hr-api unreachable, invalid response, or another non-2xx status (409, 5xx) |
+| `validation_error` | missing or invalid parameters (enum, `YYYY-MM-DD` dates, e-mail, `daily_rate_min <= daily_rate_max`, string and array limits, malformed ids, missing `session_id`), or HTTP 400 from staffing-api. All offending fields are listed in the message. |
+| `not_found` | the entity does not exist (404 from staffing-api, unknown engagement) |
+| `upstream_error` | staffing-api unreachable, invalid response, or another non-2xx status (409, 5xx) |
 | `unauthorized` | missing or wrong `X-Agent-Token` (HTTP 401) |
 | `unknown_tool` | no tool with that name |
 | `internal` | anything else |
 
-`params.idempotency_key`, when present, is removed from the body and forwarded to hr-api as
+`params.idempotency_key`, when present, is removed from the body and forwarded to staffing-api as
 the `Idempotency-Key` header.
 
 ### `GET /context?session_id=<id>`
@@ -208,14 +213,18 @@ Requires the same token. Returns the session memory; an unknown session answers 
 
 ```json
 {"id": "c1f2...", "projects": {},
- "last_queried_tenders": [{"tender_id": "TENDER-2026-001"}],
- "last_search_results": [{"id": "EMP-...", "nome": "...", "top_skills": ["Azure"]}],
+ "last_queried_engagements": [{"engagement_id": "ENG-2026-001", "engagement_name": "Cloud Migration Program", "...": "..."}],
+ "last_search_results": [{"id": "CON-10001", "first_name": "Amara", "last_name": "Okafor",
+                          "role": "Cloud Architect", "top_skills": ["Azure", "Cloud Architecture"]}],
  "created_at": "...", "last_activity": "..."}
 ```
 
+`last_queried_engagements` holds the full engagement records of the last list;
+`last_search_results` holds a condensed copy of the last consultant search.
+
 ## 5. Adding a tool
 
-Everything happens in `mcp-server/mcp_hr_server.go`. Flask needs no change: tools are
+Everything happens in `mcp-server/tool_server.go`. Flask needs no change: tools are
 discovered at request time.
 
 1. **Definition** — add a `Tool{}` to `toolDefinitions()`:
@@ -223,14 +232,14 @@ discovered at request time.
 ```go
 {
     Name:        "list_certifications",
-    Description: "List the certifications held by employees. Use it when the user asks who holds a certification.",
+    Description: "List the certifications held by consultants. Use it when the user asks who holds a certification.",
     Parameters: []Param{
         sessionParam(),
-        {Name: "certificazione", Type: "string", Required: true,
-         Description: "Certification name, exact match.", Example: "AZ-305"},
-        {Name: "livello", Type: "string", Required: false,
-         Description: "Minimum level.", Enum: []string{"base", "intermedio", "avanzato"},
-         Example: "intermedio"},
+        {Name: "certification", Type: "string", Required: true,
+         Description: "Certification name, case-insensitive substring match.", Example: "CKA"},
+        {Name: "min_level", Type: "string", Required: false,
+         Description: "Minimum skill level of the holder.", Enum: []string{"junior", "intermediate", "expert"},
+         Example: "intermediate"},
     },
 },
 ```
@@ -243,10 +252,10 @@ discovered at request time.
 
 2. **Write tools take `Mutating: true`.** That flag is the only thing that puts the tool
    behind the confirmation gate. A write handler validates with `newValidator(params)`
-   before calling hr-api and passes `v.idempotencyKey()` to `hrRequest`, then calls
+   before calling staffing-api and passes `v.idempotencyKey()` to `apiRequest`, then calls
    `auditWrite(...)`.
 
-3. **Handler + dispatch** — write `func (s *HRServer) toolListCertifications(params map[string]interface{}) ToolResponse`
+3. **Handler + dispatch** — write `func (s *ToolServer) toolListCertifications(params map[string]interface{}) ToolResponse`
    and add its `case` to `dispatch()`.
 
 4. **Update the tests.** `TestListToolsShape` and `TestHealth` pin the tool count at 15,
@@ -261,28 +270,31 @@ cd mcp-server; go build ./...; go vet ./...; go test ./...
 Do not rename existing tools or parameters: the system prompts and the UI refer to them by
 name.
 
-## 6. hr-api routes
+## 6. staffing-api routes
 
 | Method and path | Purpose |
 |---|---|
 | `GET /health` | liveness |
-| `GET /api/dipendenti` | employees, with query filters (skills, level, role, availability, certifications) |
-| `GET /api/dipendenti/{id}` | one employee |
-| `POST /api/dipendenti` | create an employee |
-| `PUT /api/dipendenti/{id}/competenze` | replace an employee's skills |
-| `PUT /api/dipendenti/{id}/disponibilita` | update availability |
-| `GET /api/gare`, `GET /api/gare/{id}` | tenders |
-| `POST /api/gare`, `PUT /api/gare/{id}` | create / update a tender |
-| `GET /api/corsi`, `GET /api/corsi/{id}` | training catalog |
-| `GET /api/corsi/raccomandazioni` | courses recommended for a missing skill |
-| `POST /api/corsi/{id}/iscrizioni` | enroll employees |
-| `GET /api/job-positions`, `GET /api/job-positions/{id}` | job positions |
-| `POST /api/job-positions` | create a position |
-| `GET /api/job-positions/{id}/candidature` | applications for a position |
-| `POST /api/job-positions/{id}/candidature` | submit an application |
+| `GET /api/consultants` | consultants, with query filters (`skills`, `skill_level`, `role`, `available`, `certifications`, `min_years_experience`) |
+| `GET /api/consultants/{id}` | one consultant |
+| `POST /api/consultants` | create a consultant |
+| `PUT /api/consultants/{id}/skills` | replace a consultant's skills and certifications |
+| `PUT /api/consultants/{id}/availability` | update availability |
+| `GET /api/engagements`, `GET /api/engagements/{id}` | client engagements (filters: `status`, `priority`, `start_from`, `start_to`, `covered`) |
+| `POST /api/engagements`, `PUT /api/engagements/{id}` | create / update an engagement |
+| `GET /api/courses`, `GET /api/courses/{id}` | training catalog |
+| `GET /api/courses/recommendations` | courses recommended for a missing skill (`missing_skill`) |
+| `POST /api/courses/{id}/enrollments` | enroll consultants |
+| `GET /api/staffing-requests`, `GET /api/staffing-requests/{id}` | staffing requests (filters: `status`, `urgency`) |
+| `POST /api/staffing-requests` | open a staffing request |
+| `GET /api/staffing-requests/{id}/proposals` | proposals for a staffing request |
+| `POST /api/staffing-requests/{id}/proposals` | submit a proposal |
+
+List responses are wrapped as `{"<entity>": [...], "total": N}` and errors as
+`{"error": "<message>"}`.
 
 **Write guard.** POST/PUT/PATCH/DELETE must carry `Content-Type: application/json` (415
-otherwise) and, when `HR_API_TOKEN` is set, a matching `X-Agent-Token` (401 otherwise).
+otherwise) and, when `STAFFING_API_TOKEN` is set, a matching `X-Agent-Token` (401 otherwise).
 Reads are open.
 
 **Idempotency-Key.** On POST and PUT, a request carrying the header is executed once; its
@@ -292,10 +304,12 @@ rejected with 400. Responses with status >= 500 are not stored, so a transient f
 be retried. Flask uses the pending-action token as the key, so a confirmed write is
 applied at most once.
 
-**Seed.** On first boot an empty DB is filled from `hr-api/seed/*.json`: 44 employees,
-15 tenders (`TENDER-2026-001`..`015`, dates in 2026-2027), 18 courses, 15 job positions
-(`JP-2026-*`), 96 applications. Afterwards the DB file is the source of truth. Regenerate
-the seed from the OpenAPI examples with `python hr-api/seed/_extract.py`.
+**Seed.** On first boot an empty DB is filled from `staffing-api/seed/*.json`: 44 consultants
+(`CON-10001`..`CON-10044`), 15 engagements (`ENG-2026-001`..`015`, expected starts from
+2026-11-16 to 2027-09-27), 18 courses (`COURSE-*`), 15 staffing requests (`SR-2026-001`..`015`),
+96 proposals (`PROP-2026-*`). Afterwards the DB file is the source of truth. Regenerate
+the seed from the OpenAPI examples with `python staffing-api/seed/_extract.py` (it needs
+PyYAML).
 
 ## 7. Tests
 
@@ -309,9 +323,9 @@ cd flask-agent
 .\venv\Scripts\python.exe -m pytest tests -q
 
 # 1b. Go
-cd hr-api;     go build ./...; go vet ./...; go test -count=1 ./...
-cd mcp-server; go build ./...; go vet ./...; go test -count=1 ./...
-gofmt -l hr-api mcp-server        # must print nothing
+cd staffing-api; go build ./...; go vet ./...; go test -count=1 ./...
+cd mcp-server;   go build ./...; go vet ./...; go test -count=1 ./...
+gofmt -l staffing-api mcp-server  # must print nothing
 
 # 2. UI against a mock backend (no Flask, no LLM); also regenerates docs/screenshots/
 cd tools\ui-eval
@@ -331,8 +345,8 @@ key, a port where nothing listens) and disables `load_dotenv`, so your real `.en
 read. `tools/ui-eval/mock-server.mjs` serves `flask-agent/static` and simulates every
 endpoint including SSE and the confirmation flow, so the UI can be checked without a key.
 
-Spec-level checks against hr-api live in `openapi/tests/` (`.http` files and
-`Test-ApiHR.ps1`).
+Spec-level checks against staffing-api live in `openapi/tests/` (`.http` files and
+`Test-StaffingApi.ps1`).
 
 ## 8. The residue gate
 
@@ -364,8 +378,10 @@ denylisted terms to new files, including in examples or comments.
   See [SYSTEM-PROMPT.md](SYSTEM-PROMPT.md).
 - **`response_message.content` can be `None`** when the model ends on a tool call; coerce
   before measuring or storing it.
-- **Italian appears in the data and in some code** (`gara` = tender, `competenza` = skill,
-  `candidatura` = application). Match the surrounding language when editing.
+- **Identifiers and data are English; Italian is only the second UI language.** It lives in
+  `MESSAGES["it"]` in `app.py`, `I18N.it` in `static/i18n.js`, `SYSTEM_PROMPT.it.md` and
+  `README.it.md`. A user-facing string added in one language belongs in the other, and enum
+  values (`high`, `open`, `expert`) are never translated.
 - **Tool results are untrusted data.** Anything new that feeds model context must go
   through `guardrails.wrap_tool_output()`.
 - **The UI has no build step.** `flask-agent/static/js/*.js` are ES modules loaded

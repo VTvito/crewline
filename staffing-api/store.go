@@ -14,12 +14,12 @@ import (
 // The table names are a fixed allow-list, so building SQL with them via
 // fmt.Sprintf is safe (no user input reaches the table name).
 var entityIDField = map[string]string{
-	"employees":     "id_dipendente",
-	"tenders":       "tender_id",
-	"courses":       "id_corso",
-	"job_positions": "id_job_position",
-	"candidatures":  "id_candidatura",
-	"enrollments":   "iscrizione_id",
+	"consultants":       "consultant_id",
+	"engagements":       "engagement_id",
+	"courses":           "course_id",
+	"staffing_requests": "staffing_request_id",
+	"proposals":         "proposal_id",
+	"enrollments":       "enrollment_id",
 }
 
 // Store is a tiny durable JSON document store over SQLite (one row per entity,

@@ -7,9 +7,10 @@ Crewline è un codice didattico. Mostra cosa deve fare l'infrastruttura attorno 
 linguistico quando al modello è permesso modificare dati: budget, scoperta dei tool a runtime,
 un cancello di conferma lato server con scritture idempotenti, un protocollo di eventi in
 streaming, una traccia persistente delle chiamate e una finestra di contesto limitata. Sono
-circa 2.000 righe di Python e 2.000 di Go, senza framework per agenti in mezzo.
+circa 3.200 righe di Python e 3.100 di Go (test e codice del browser a parte), senza framework
+per agenti in mezzo.
 
-Gira su dati HR inventati e **non è un prodotto**: niente login, segreti condivisi statici, un
+Gira su dati inventati di staffing per una società di consulenza e **non è un prodotto**: niente login, segreti condivisi statici, un
 solo dataset. Non va messo in produzione.
 
 ![L'agente propone una scrittura e aspetta la conferma](docs/screenshots/it/07-agent-panel-hitl.png)
@@ -60,7 +61,8 @@ git clone https://github.com/VTvito/crewline.git && cd crewline
 node tools/ui-eval/mock-server.mjs --lang it
 ```
 
-Apri **http://localhost:5055**: è il frontend vero contro un backend recitato.
+Apri **http://localhost:5055**: è il frontend vero contro un backend recitato. Chiedi qualsiasi
+cosa, poi chiedi di aprire una richiesta di staffing.
 
 **2. I test, senza chiave** (Python 3.10+, Go 1.25 per i test Go):
 
@@ -68,7 +70,12 @@ Apri **http://localhost:5055**: è il frontend vero contro un backend recitato.
 python -m venv flask-agent/venv
 flask-agent/venv/bin/pip install -r flask-agent/requirements.txt pytest   # Windows: flask-agent\venv\Scripts\pip
 flask-agent/venv/bin/python -m pytest flask-agent/tests -q                # 130 test, offline
+
+(cd staffing-api && go test ./...)
+(cd mcp-server && go test ./...)
 ```
+
+La suite Python usa un modello finto e un tool server finto e non legge mai il tuo `.env`.
 
 **3. L'agente vero** (Docker e una chiave per un provider compatibile OpenAI):
 
@@ -79,18 +86,42 @@ docker compose up --build
 
 In `flask-agent/.env` imposta `LLM_PROVIDER=openrouter` con `OPENROUTER_API_KEY`, oppure
 `LLM_PROVIDER=openai` con `OPENAI_API_KEY`. Apri **http://localhost:5000**. Con OpenRouter senza
-credito scegli un modello marcato **FREE** nel selettore prima del primo messaggio.
+credito scegli un modello marcato **FREE** nel selettore prima del primo messaggio. Al primo
+avvio il database viene popolato con 44 consulenti, 15 ingaggi, 15 richieste di staffing
+aperte, 96 proposte e 18 corsi.
 
 L'interfaccia parte in inglese; il selettore in alto la porta in italiano, risposte comprese.
 Tre domande per cominciare:
 
 ```
-Mostrami le gare con gap di competenze e i 3 dipendenti migliori per la prima
+Mostrami gli ingaggi con ruoli scoperti e i 3 consulenti migliori per il primo
 Chi è disponibile a dicembre con Kubernetes?
-Apri una posizione per un DevOps Engineer a Milano per la prima gara
+Apri una richiesta di staffing per un DevOps Engineer a Londra per il primo ingaggio
 ```
 
 La terza si ferma alla card di conferma.
+
+---
+
+## L'esempio: lo staffing in una società di consulenza
+
+Il dominio serve solo a dare all'agente qualcosa di concreto da fare: una società di consulenza
+che assegna i propri consulenti agli ingaggi dei clienti. L'agente cerca persone per skill,
+confronta le skill richieste da un ingaggio con chi è disponibile, suggerisce corsi ed esegue
+cinque tipi di scrittura (aprire una richiesta di staffing, creare un ingaggio, iscrivere
+consulenti a un corso, aggiornare la disponibilità, registrare una proposta). I tool sono 15:
+10 di lettura e 5 di scrittura.
+
+Identificatori, percorsi delle API, parametri dei tool e dati sono in inglese; l'italiano è
+solo la seconda lingua dell'interfaccia e delle risposte. Le entità sono cinque:
+
+| Entità | Nel codice | Cos'è | Id |
+|---|---|---|---|
+| Consulente | consultant | una persona che la società può assegnare, con skill, certificazioni e disponibilità | `CON-10001` |
+| Ingaggio | engagement | un ingaggio di un cliente in pipeline, con le skill richieste e lo stato di copertura | `ENG-2026-001` |
+| Richiesta di staffing | staffing request | un ruolo scoperto su un ingaggio, con urgenza, ufficio e tariffa giornaliera in EUR | `SR-2026-001` |
+| Proposta | proposal | una persona proposta per una richiesta di staffing, interna o esterna | `PROP-2026-001` |
+| Corso | course | un corso di formazione che colma una skill mancante | `COURSE-K8S-201` |
 
 ---
 
@@ -106,4 +137,4 @@ La terza si ferma alla card di conferma.
 
 ## Licenza
 
-MIT, vedi [LICENSE](LICENSE). I dati in `hr-api/seed/` sono inventati.
+MIT, vedi [LICENSE](LICENSE). I dati in `staffing-api/seed/` sono inventati.

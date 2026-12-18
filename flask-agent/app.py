@@ -1,5 +1,5 @@
 """
-Crewline — Flask agent: web UI + LLM orchestrator (Agentic HR Copilot).
+Crewline — Flask agent: web UI + LLM orchestrator (Agentic Staffing Copilot).
 
 One agent loop (`_run_turn`, a generator of (kind, payload) events) serves both
 `POST /chat/stream` (SSE) and `POST /chat` (JSON, consumes the same generator).
@@ -103,9 +103,9 @@ def _fmt_field(v):
 # Tool-argument keys whose VALUE is personal data: logged as "<set>" so a log
 # line still shows which fields were sent without copying names, e-mail
 # addresses or phone numbers into the log (the Go tool server redacts the same
-# way — see redactParams in mcp_hr_server.go).
-_PII_ARG_KEYS = {"nome", "cognome", "nome_completo", "email", "telefono", "dipendenti",
-                 "docente", "note", "descrizione", "progetto_corrente"}
+# way — see redactParams in tool_server.go).
+_PII_ARG_KEYS = {"first_name", "last_name", "full_name", "email", "phone", "consultants",
+                 "instructor", "notes", "description", "current_engagement"}
 
 
 def redact_args(args):
@@ -125,7 +125,7 @@ def log_event(kind, level=logging.INFO, **fields):
 
 app = Flask(__name__, static_folder="static")
 # Flask's signed session cookie is no longer used for chat state (history lives
-# in SQLite, identity in the hr_client_id cookie), but a secret key is still
+# in SQLite, identity in the crewline_client_id cookie), but a secret key is still
 # required by Flask; fall back to a per-process random key when unset.
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 
@@ -135,7 +135,7 @@ app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SECURE"] = False
-app.config["SESSION_COOKIE_NAME"] = "hr_session"
+app.config["SESSION_COOKIE_NAME"] = "crewline_session"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=1)
 
 
@@ -190,7 +190,7 @@ COMPACT_THRESHOLD = _int_env("COMPACT_THRESHOLD", 30)
 # Durable per-browser identity. The app has no login, so conversations are scoped
 # to this cookie. NOTE: with no auth, anyone who sets this cookie value can read
 # those chats — fine for a localhost demo, add real auth before multi-user use.
-CLIENT_ID_COOKIE = "hr_client_id"
+CLIENT_ID_COOKIE = "crewline_client_id"
 CLIENT_ID_MAX_AGE = 60 * 60 * 24 * 365  # 1 year
 
 # ── Language / localization ──────────────────────────────────────────────────
@@ -224,8 +224,8 @@ MESSAGES = {
         ),
         "content_filter": (
             "Spiacente, la richiesta è stata bloccata dalla policy sui contenuti del provider. "
-            "Prova a riformularla. Puoi anche usare comandi più specifici come 'trova dipendenti "
-            "con competenze AWS' invece di 'mostra tutti i dipendenti'."
+            "Prova a riformularla. Puoi anche usare comandi più specifici come 'trova consulenti "
+            "con skill AWS' invece di 'mostra tutti i consulenti'."
         ),
         "max_iterations": (
             "Non sono riuscito a completare la richiesta entro il numero di passaggi consentito. "
@@ -284,8 +284,8 @@ MESSAGES = {
         ),
         "content_filter": (
             "Sorry, the request was blocked by the provider's content policy. Try rephrasing it. "
-            "You can also use more specific commands like 'find employees with AWS skills' instead "
-            "of 'show all employees'."
+            "You can also use more specific commands like 'find consultants with AWS skills' instead "
+            "of 'show all consultants'."
         ),
         "max_iterations": (
             "I wasn't able to complete that request within the allowed number "
@@ -343,8 +343,10 @@ TOOL_SKIPPED_NOTE = (
 
 # Minimal inline prompt used only if no SYSTEM_PROMPT.<lang>.md file is found.
 SYSTEM_PROMPT_FALLBACK = {
-    "it": "Sei un assistente HR AI. Rispondi in modo conciso e utile in italiano.",
-    "en": "You are an HR AI assistant. Answer concisely and helpfully in English.",
+    "it": ("Sei un assistente AI per lo staffing di una società di consulenza. "
+           "Rispondi in modo conciso e utile in italiano."),
+    "en": ("You are an AI staffing assistant for a consulting firm. "
+           "Answer concisely and helpfully in English."),
 }
 
 
@@ -389,40 +391,40 @@ def load_system_prompt(lang):
 def _summarize_action(tool_name, args, lang):
     """Human-readable one-line summary of a mutating action, for the HITL prompt."""
     it = lang == "it"
-    if tool_name == "create_job_position":
-        ruolo = args.get("ruolo", "?")
+    if tool_name == "create_staffing_request":
+        role = args.get("role", "?")
         return (
-            f"creare una posizione aperta per il ruolo '{ruolo}'" if it
-            else f"create a job position for role '{ruolo}'"
+            f"aprire una richiesta di staffing per il profilo '{role}'" if it
+            else f"open a staffing request for role '{role}'"
         )
-    if tool_name == "enroll_employees_in_course":
-        corso = args.get("id_corso", "?")
-        deps = args.get("dipendenti") or []
-        n = len(deps) if isinstance(deps, list) else 0
+    if tool_name == "enroll_consultants_in_course":
+        course = args.get("course_id", "?")
+        people = args.get("consultants") or []
+        n = len(people) if isinstance(people, list) else 0
         return (
-            f"iscrivere {n} dipendente/i al corso {corso}" if it
-            else f"enroll {n} employee(s) in course {corso}"
+            f"iscrivere {n} consulente/i al corso {course}" if it
+            else f"enroll {n} consultant(s) in course {course}"
         )
-    if tool_name == "update_employee_availability":
-        emp = args.get("id_dipendente", "?")
-        disp = args.get("disponibile")
-        stato = (
-            ("disponibile" if disp else "non disponibile") if it
-            else ("available" if disp else "unavailable")
+    if tool_name == "update_consultant_availability":
+        con = args.get("consultant_id", "?")
+        avail = args.get("available")
+        state = (
+            ("disponibile" if avail else "non disponibile") if it
+            else ("available" if avail else "unavailable")
         )
         return (
-            f"aggiornare la disponibilità del dipendente {emp} a '{stato}'" if it
-            else f"update employee {emp} availability to '{stato}'"
+            f"aggiornare la disponibilità del consulente {con} a '{state}'" if it
+            else f"update consultant {con} availability to '{state}'"
         )
-    if tool_name == "create_tender":
-        name = args.get("tender_name", "?")
-        return f"creare la gara '{name}'" if it else f"create tender '{name}'"
-    if tool_name == "submit_candidature":
-        jp = args.get("id_job_position", "?")
-        nome = args.get("nome_completo", "?")
+    if tool_name == "create_engagement":
+        name = args.get("engagement_name", "?")
+        return f"creare l'ingaggio '{name}'" if it else f"create engagement '{name}'"
+    if tool_name == "submit_staffing_proposal":
+        sr = args.get("staffing_request_id", "?")
+        full_name = args.get("full_name", "?")
         return (
-            f"registrare la candidatura di {nome} per la posizione {jp}" if it
-            else f"submit {nome}'s application for position {jp}"
+            f"registrare la proposta di {full_name} per la richiesta di staffing {sr}" if it
+            else f"submit {full_name}'s proposal for staffing request {sr}"
         )
     return f"eseguire l'azione {tool_name}" if it else f"run action {tool_name}"
 
@@ -710,7 +712,7 @@ chat_store.init_db()
 
 def _start_pending_action_housekeeping(interval_s=3600):
     """Drop long-expired pending actions in the background. Their arguments hold
-    the data of a write the user never confirmed (candidate names, e-mail
+    the data of a write the user never confirmed (proposed people's names, e-mail
     addresses), so they must not sit in the database forever."""
     def loop():
         while True:
@@ -736,7 +738,7 @@ if mcp_client.health_check():
     logger.info(f"✅ MCP Server is healthy at {MCP_SERVER_URL}")
 else:
     logger.warning(f"⚠️  MCP Server is not responding at {MCP_SERVER_URL} "
-                   "(run: cd mcp-server && go run . hrserver)")
+                   "(run: cd mcp-server && go run . serve)")
 if not MCP_SHARED_TOKEN:
     logger.warning("⚠️  MCP_SHARED_TOKEN not set: /execute_tool calls are unauthenticated")
 if DISABLE_WRITE_TOOLS:
@@ -920,9 +922,9 @@ def _llm_stream_call(ctx, kwargs, live=None):
 
 
 # ── Tool result helpers ──────────────────────────────────────────────────────
-_LIST_KEYS = ("results", "items", "data", "employees", "dipendenti", "tenders", "gare",
-              "courses", "corsi", "positions", "posizioni", "candidatures", "candidature",
-              "recommendations", "raccomandazioni", "matches", "gaps", "skills", "competenze")
+_LIST_KEYS = ("results", "items", "data", "consultants", "engagements", "courses",
+              "staffing_requests", "proposals", "recommendations", "matches", "gaps",
+              "missing_skills", "skills")
 
 
 def _count_items(result):
@@ -953,7 +955,7 @@ def _tool_result_summary(result, count, error=None):
     if count is not None:
         parts.append(f"{count} item" if count == 1 else f"{count} items")
     if isinstance(result, dict):
-        msg = result.get("message") or result.get("messaggio") or result.get("status")
+        msg = result.get("message") or result.get("status")
         if isinstance(msg, str) and msg:
             parts.append(msg)
     if not parts:
@@ -1072,14 +1074,14 @@ def _summarize(prev_summary, folded_msgs, model, lang):
     convo = "\n".join(parts)
     sys = (
         "Sei un compressore di conversazioni. Produci un riassunto conciso ma completo "
-        "della conversazione tra un utente HR e un assistente AI. Conserva i fatti "
-        "chiave: nomi dei dipendenti, gare/tender citati, progetti definiti, decisioni, "
+        "della conversazione tra uno staffing manager e un assistente AI. Conserva i fatti "
+        "chiave: nomi dei consulenti, ingaggi e richieste di staffing citati, progetti definiti, decisioni, "
         "azioni eseguite dai tool e numeri. Scrivi in italiano. Niente preamboli: "
         "restituisci solo il riassunto."
         if lang == "it" else
         "You compress conversations. Produce a concise but complete summary of the "
-        "conversation between an HR user and an AI assistant. Preserve key facts: "
-        "employee names, tenders mentioned, defined projects, decisions, actions taken "
+        "conversation between a staffing manager and an AI assistant. Preserve key facts: "
+        "consultant names, engagements and staffing requests mentioned, defined projects, decisions, actions taken "
         "by tools and numbers. Write in English. No preamble: return only the summary."
     )
     try:
@@ -1124,7 +1126,7 @@ def maybe_autocompact(conversation_id, model, lang):
 
 
 def _fetch_context_info(mcp_session_id):
-    """Condensed tool-server context (projects / tenders / employees) appended
+    """Condensed tool-server context (projects / engagements / consultants) appended
     to the system prompt. Returns a string (possibly empty)."""
     context_parts = []
     try:
@@ -1138,27 +1140,27 @@ def _fetch_context_info(mcp_session_id):
                     "\n\n📋 IMPORTANT - Projects already defined in this session:\n" + "\n".join(project_list))
                 context_parts.append(
                     "\n\nIf the user refers to 'this project' or 'the project', use the skills from these saved projects.")
-        if context and context.get("last_queried_tenders"):
-            tenders_list = context.get("last_queried_tenders", [])
-            if tenders_list:
-                context_parts.append(f"\n\n🎯 TENDER REFERENCE INDEX ({len(tenders_list)} total):\n")
-                for idx, tender in enumerate(tenders_list[:10], 1):
-                    context_parts.append(f"[TENDER {idx}] = {tender.get('tender_id', 'N/A')}\n")
+        if context and context.get("last_queried_engagements"):
+            engagements_list = context.get("last_queried_engagements", [])
+            if engagements_list:
+                context_parts.append(f"\n\n🎯 ENGAGEMENT REFERENCE INDEX ({len(engagements_list)} total):\n")
+                for idx, engagement in enumerate(engagements_list[:10], 1):
+                    context_parts.append(f"[ENGAGEMENT {idx}] = {engagement.get('engagement_id', 'N/A')}\n")
                 context_parts.append("\n⚠️ ORDINAL REFERENCE INSTRUCTIONS:\n")
-                context_parts.append("- User says 'the third tender' → use tender_id from [TENDER 3]\n")
+                context_parts.append("- User says 'the third engagement' → use engagement_id from [ENGAGEMENT 3]\n")
                 context_parts.append("- ALWAYS use ID field for tool calls, NEVER index numbers\n")
-                context_parts.append("- Full tender details are in conversation history (don't duplicate)\n")
+                context_parts.append("- Full engagement details are in conversation history (don't duplicate)\n")
         if context and context.get("last_search_results"):
             search_results = context.get("last_search_results", [])
             if search_results:
-                context_parts.append(f"\n\n👥 EMPLOYEE REFERENCE INDEX ({len(search_results)} total):\n")
-                for idx, emp in enumerate(search_results[:10], 1):
+                context_parts.append(f"\n\n👥 CONSULTANT REFERENCE INDEX ({len(search_results)} total):\n")
+                for idx, con in enumerate(search_results[:10], 1):
                     context_parts.append(
-                        f"[EMP {idx}] {emp.get('nome', '')} {emp.get('cognome', '')} - {emp.get('ruolo', 'N/A')}\n")
+                        f"[CON {idx}] {con.get('first_name', '')} {con.get('last_name', '')} - {con.get('role', 'N/A')}\n")
                 context_parts.append("\n⚠️ INSTRUCTIONS:\n")
-                context_parts.append("- User asks 'details of the first one' → refer to [EMP 1] from conversation history\n")
-                context_parts.append("- Full employee details already shown in previous messages\n")
-                context_parts.append("- Use search_employees tool ONLY for NEW search criteria\n")
+                context_parts.append("- User asks 'details of the first one' → refer to [CON 1] from conversation history\n")
+                context_parts.append("- Full consultant details already shown in previous messages\n")
+                context_parts.append("- Use search_consultants tool ONLY for NEW search criteria\n")
     except Exception as e:
         logger.warning(f"⚠️  Could not retrieve context: {e}")
     return "".join(context_parts)
@@ -1211,7 +1213,7 @@ def _classify_provider_error(err, model_to_use, lang, msg, request_id):
             or "temporarily" in low or "RateLimitError" in error_type or status in (429, 502, 503)
             or any(f"Error code: {c}" in error_str for c in (429, 502, 503))):
         logger.warning("🚦 LLM provider overloaded/rate-limited for model %s: %s", model_to_use, error_str[:200])
-        _record_observed_health(model_to_use, "down", "errore recente")
+        _record_observed_health(model_to_use, "down", "recent error")
         return _payload("model_overloaded", msg["model_overloaded"]), 503
     if "content_filter" in error_str or "ResponsibleAIPolicyViolation" in error_str:
         logger.warning("⚠️  Content filter triggered")
@@ -1256,9 +1258,9 @@ def _prepare_turn(data):
 
     sanitized_message = user_message
     lowered = user_message.lower()
-    if any(p in lowered for p in ("show all", "show me all", "list all employees")):
-        sanitized_message = re.sub(r"show me all", "list the available employees", sanitized_message, flags=re.IGNORECASE)
-        sanitized_message = re.sub(r"show all", "list the available employees", sanitized_message, flags=re.IGNORECASE)
+    if any(p in lowered for p in ("show all", "show me all", "list all consultants")):
+        sanitized_message = re.sub(r"show me all", "list the available consultants", sanitized_message, flags=re.IGNORECASE)
+        sanitized_message = re.sub(r"show all", "list the available consultants", sanitized_message, flags=re.IGNORECASE)
 
     try:
         mcp_tools = mcp_client.discover_tools()

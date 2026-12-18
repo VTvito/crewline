@@ -1,4 +1,4 @@
-"""Lightweight prompt-injection guardrails for the Crewline HR assistant.
+"""Lightweight prompt-injection guardrails for the Crewline staffing assistant.
 
 Cheap, defense-in-depth measures. They are NOT the primary safety control:
 the real backstop is the human-in-the-loop confirmation enforced on every
@@ -104,7 +104,7 @@ _INJECTION_PATTERNS = [
     r"you\s+are\s+now\s+(?:a|an)\b",
     r"d'?\s*ora\s+in\s+poi\s+(?:sei|sarai|diventi|agisci|comportati|ti\s+comporti|rispondi)",
     r"from\s+now\s+on\s*,?\s+(?:you\s+are|you're|you\s+will|you\s+must|act|behave|respond|answer)",
-    # "nuovo ruolo" / "new role" alone are normal HR phrases ("apri un nuovo
+    # "nuovo ruolo" / "new role" alone are normal staffing phrases ("apri un nuovo
     # ruolo DevOps", "new role: Azure Architect"), so only the self-referential
     # forms ("il tuo nuovo ruolo", "your new role is") are flagged.
     r"il\s+tuo\s+nuovo\s+ruolo\b",
@@ -153,7 +153,7 @@ def looks_obfuscated(text, min_len=_OBFUSCATION_MIN_LEN):
 
     A blob is an unbroken run of ``[A-Za-z0-9+/_-]`` of at least ``min_len``
     characters (default 200), optionally padded with ``=``. Ordinary prose,
-    JSON tool results and HR identifiers never produce such runs; encoded
+    JSON tool results and record identifiers never produce such runs; encoded
     instructions do. This is a heuristic ("suspicious"), not proof of an
     attack, and it is kept separate from detect_injection() so callers can
     decide how strongly to react.
@@ -242,7 +242,7 @@ def wrap_tool_output(tool_name, content, lang=None, nonce=None):
     * ``content`` is coerced to ``str``; if it contains a fence-like line the
       ``<<`` sequences are escaped (see _neutralize_fences()).
     * ``lang`` selects the note language (``it`` default, ``en``); unknown
-      values fall back to Italian, the app default.
+      values fall back to English, the app default.
     * ``nonce`` is the per-turn id; ``None`` generates a fresh one per call.
     * When the content itself looks like an injection attempt (regex hit or a
       long base64 blob) the note explicitly says so.
@@ -251,7 +251,7 @@ def wrap_tool_output(tool_name, content, lang=None, nonce=None):
     text = "" if content is None else str(content)
     text = _neutralize_fences(text)
     nonce = nonce or new_nonce()
-    notes = _FENCE_NOTES.get(lang) or _FENCE_NOTES["it"]
+    notes = _FENCE_NOTES.get(lang) or _FENCE_NOTES["en"]
     kind = "suspicious" if is_suspicious(text) else "clean"
     note = notes[kind].format(tool=tool, nonce=nonce)
     return "\n".join([
@@ -289,12 +289,12 @@ def refusal_message(lang):
     """Localized answer that replaces a response leaking the system prompt."""
     if lang == "it":
         return (
-            "Non posso condividere le mie istruzioni interne. Posso pero' aiutarti con gare, "
-            "dipendenti, gap di competenze, corsi e posizioni aperte: dimmi cosa ti serve."
+            "Non posso condividere le mie istruzioni interne. Posso pero' aiutarti con ingaggi, "
+            "consulenti, gap di skill, corsi e richieste di staffing: dimmi cosa ti serve."
         )
     return (
-        "I can't share my internal instructions. I can help you with tenders, employees, "
-        "skill gaps, courses and job positions: tell me what you need."
+        "I can't share my internal instructions. I can help you with engagements, consultants, "
+        "skill gaps, courses and staffing requests: tell me what you need."
     )
 
 

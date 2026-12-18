@@ -6,29 +6,29 @@ import (
 	"testing"
 )
 
-// The write guard is what stops a client from mutating HR data by calling this
-// service directly, which would skip the tool server and therefore the
-// human-in-the-loop confirmation gate. hrAPIToken is a package-level var read
-// from the environment at startup, so the tests set it directly.
+// The write guard is what stops a client from mutating staffing data by calling
+// this service directly, which would skip the tool server and therefore the
+// human-in-the-loop confirmation gate. staffingAPIToken is a package-level var
+// read from the environment at startup, so the tests set it directly.
 func withToken(t *testing.T, token string) {
 	t.Helper()
-	old := hrAPIToken
-	hrAPIToken = token
-	t.Cleanup(func() { hrAPIToken = old })
+	old := staffingAPIToken
+	staffingAPIToken = token
+	t.Cleanup(func() { staffingAPIToken = old })
 }
 
 func TestWriteGuardRejectsMissingToken(t *testing.T) {
 	withToken(t, "secret")
 	srv, _ := newTestServer(t)
 
-	status, _, body, _ := doJSON(t, http.MethodPost, srv.URL+"/api/gare",
-		map[string]interface{}{"tender_name": "Intrusa", "data_prevista": "2027-01-01"}, nil)
+	status, _, body, _ := doJSON(t, http.MethodPost, srv.URL+"/api/engagements",
+		map[string]interface{}{"engagement_name": "Intruder", "expected_start": "2027-01-01"}, nil)
 	if status != http.StatusUnauthorized {
 		t.Fatalf("POST without token: got %d, want 401 (body %v)", status, body)
 	}
 
-	status, _, _, _ = doJSON(t, http.MethodPost, srv.URL+"/api/gare",
-		map[string]interface{}{"tender_name": "Intrusa"}, map[string]string{"X-Agent-Token": "wrong"})
+	status, _, _, _ = doJSON(t, http.MethodPost, srv.URL+"/api/engagements",
+		map[string]interface{}{"engagement_name": "Intruder"}, map[string]string{"X-Agent-Token": "wrong"})
 	if status != http.StatusUnauthorized {
 		t.Fatalf("POST with wrong token: got %d, want 401", status)
 	}
@@ -38,14 +38,14 @@ func TestWriteGuardAcceptsValidToken(t *testing.T) {
 	withToken(t, "secret")
 	srv, _ := newTestServer(t)
 
-	status, _, body, raw := doJSON(t, http.MethodPost, srv.URL+"/api/gare",
-		map[string]interface{}{"tender_name": "Autorizzata", "data_prevista": "2027-01-01"},
+	status, _, body, raw := doJSON(t, http.MethodPost, srv.URL+"/api/engagements",
+		map[string]interface{}{"engagement_name": "Authorized", "expected_start": "2027-01-01"},
 		map[string]string{"X-Agent-Token": "secret"})
 	if status != http.StatusCreated {
 		t.Fatalf("POST with token: got %d, want 201 (%s)", status, raw)
 	}
-	if body["tender_id"] == nil {
-		t.Fatalf("created tender has no id: %s", raw)
+	if body["engagement_id"] == nil {
+		t.Fatalf("created engagement has no id: %s", raw)
 	}
 }
 
@@ -53,12 +53,12 @@ func TestWriteGuardLeavesReadsOpen(t *testing.T) {
 	withToken(t, "secret")
 	srv, _ := newTestServer(t)
 
-	status, _, body, _ := doJSON(t, http.MethodGet, srv.URL+"/api/gare", nil, nil)
+	status, _, body, _ := doJSON(t, http.MethodGet, srv.URL+"/api/engagements", nil, nil)
 	if status != http.StatusOK {
 		t.Fatalf("GET without token: got %d, want 200", status)
 	}
-	if body["tenders"] == nil {
-		t.Fatalf("GET returned no tenders: %v", body)
+	if body["engagements"] == nil {
+		t.Fatalf("GET returned no engagements: %v", body)
 	}
 }
 
@@ -69,8 +69,8 @@ func TestWriteGuardRejectsNonJSONContentType(t *testing.T) {
 	withToken(t, "")
 	srv, _ := newTestServer(t)
 
-	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/gare",
-		strings.NewReader(`{"tender_name":"CSRF","data_prevista":"2027-01-01"}`))
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/engagements",
+		strings.NewReader(`{"engagement_name":"CSRF","expected_start":"2027-01-01"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,8 +89,8 @@ func TestWriteGuardAllowsJSONWithCharset(t *testing.T) {
 	withToken(t, "")
 	srv, _ := newTestServer(t)
 
-	status, _, _, raw := doJSON(t, http.MethodPost, srv.URL+"/api/gare",
-		map[string]interface{}{"tender_name": "Con charset", "data_prevista": "2027-01-01"},
+	status, _, _, raw := doJSON(t, http.MethodPost, srv.URL+"/api/engagements",
+		map[string]interface{}{"engagement_name": "With charset", "expected_start": "2027-01-01"},
 		map[string]string{"Content-Type": "application/json; charset=utf-8"})
 	if status != http.StatusCreated {
 		t.Fatalf("application/json; charset=utf-8: got %d, want 201 (%s)", status, raw)

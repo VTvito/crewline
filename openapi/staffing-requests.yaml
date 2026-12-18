@@ -1,0 +1,1839 @@
+openapi: 3.0.3
+info:
+  title: Staffing Requests API
+  description: |
+    Staffing requests of the Crewline staffing example: roles on a client engagement
+    that the firm cannot cover yet, and the people proposed to fill them.
+
+    This API lets you:
+    - Open a staffing request with its skills, daily-rate range and urgency
+    - List the open requests, filtered by status and urgency
+    - Propose people for a request: internal consultants or external contractors
+    - Review the proposals received, each with a match score
+
+    ## Examples
+
+    The `staffing-api` service exposes these routes under `/api` (port 8080):
+
+    ```bash
+    curl "http://localhost:8080/api/staffing-requests?urgency=high"
+    curl "http://localhost:8080/api/staffing-requests/SR-2026-001/proposals"
+    ```
+
+    ## Writes
+
+    `POST` needs `Content-Type: application/json` (415 otherwise) and, when
+    `STAFFING_API_TOKEN` is set on the service, the `X-Agent-Token` header (401
+    otherwise). An optional `Idempotency-Key` header makes a retry replay the stored
+    response instead of writing twice. Errors are always `{"error": "<message>"}`.
+  version: "1.0.0"
+  contact:
+    name: Crewline maintainers
+    email: maintainers@crewline.example
+
+tags:
+  - name: Staffing Requests
+    description: Uncovered roles on client engagements
+  - name: Proposals
+    description: People proposed for a staffing request
+
+servers:
+  - url: http://localhost:8080/api
+    description: staffing-api (local dev server)
+
+paths:
+  /staffing-requests:
+    post:
+      summary: Open a staffing request
+      tags:
+        - Staffing Requests
+      description: |
+        Stores a new staffing request. When the body carries no `staffing_request_id`
+        the service assigns the next free `SR-YYYY-NNN` of the current year; an id that
+        already exists is refused with 409.
+
+        Defaults applied by the service: `status` is `open`, `proposals_received` is 0
+        and `opened_on` is today.
+      operationId: createStaffingRequest
+      security:
+        - AgentToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffingRequestRequest'
+            examples:
+              high_urgency:
+                summary: High-urgency request tied to an engagement
+                value:
+                  role: "Kubernetes Engineer"
+                  required_skills:
+                    - name: "Kubernetes"
+                      level: "expert"
+                      mandatory: true
+                    - name: "Terraform"
+                      level: "intermediate"
+                      mandatory: true
+                    - name: "Azure"
+                      level: "intermediate"
+                      mandatory: false
+                  required_certifications: ["CKA"]
+                  min_degree: "Bachelor's degree"
+                  min_years_experience: 5
+                  contract_type: "contractor"
+                  daily_rate_min: 750
+                  daily_rate_max: 950
+                  office: "London"
+                  remote: "hybrid"
+                  urgency: "high"
+                  engagement_reference: "ENG-2026-001"
+                  description: "Kubernetes engineer to build the landing zone of a strategic cloud migration"
+              skills_as_names:
+                summary: Skills given as plain names (what the tool server sends)
+                value:
+                  role: "Power BI Developer"
+                  required_skills: ["Power BI", "SQL"]
+                  office: "Berlin"
+                  urgency: "medium"
+                  contract_type: "internal"
+                  daily_rate_min: 450
+                  daily_rate_max: 600
+                  min_years_experience: 3
+                  engagement_reference: "ENG-2026-003"
+                  description: "Dashboard developer for the customer analytics workstream"
+      responses:
+        '201':
+          description: Staffing request opened; the stored record is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffingRequest'
+              examples:
+                success:
+                  summary: Stored request with its new id and the defaults
+                  value:
+                    staffing_request_id: "SR-2026-016"
+                    role: "Power BI Developer"
+                    required_skills: ["Power BI", "SQL"]
+                    office: "Berlin"
+                    urgency: "medium"
+                    contract_type: "internal"
+                    daily_rate_min: 450
+                    daily_rate_max: 600
+                    min_years_experience: 3
+                    engagement_reference: "ENG-2026-003"
+                    description: "Dashboard developer for the customer analytics workstream"
+                    status: "open"
+                    proposals_received: 0
+                    opened_on: "2026-10-13"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    get:
+      summary: List staffing requests
+      tags:
+        - Staffing Requests
+      description: |
+        Returns the staffing requests that satisfy every filter given. Without
+        filters it returns all of them.
+      operationId: listStaffingRequests
+      parameters:
+        - name: status
+          in: query
+          description: Filter by request status
+          required: false
+          schema:
+            type: string
+            enum: [open, closed, on_hold]
+        - name: urgency
+          in: query
+          description: Filter by urgency
+          required: false
+          schema:
+            type: string
+            enum: [low, medium, high]
+      responses:
+        '200':
+          description: Staffing requests found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffingRequestListResponse'
+              examples:
+                success:
+                  summary: All open requests (staffing-api seed)
+                  value:
+                    staffing_requests:
+                      - staffing_request_id: SR-2026-001
+                        role: Kubernetes Engineer
+                        engagement_reference: ENG-2026-001
+                        status: open
+                        proposals_received: 5
+                        days_open: 15
+                        urgency: high
+                        office: London
+                        remote: hybrid
+                        daily_rate_min: 750
+                        daily_rate_max: 950
+                        opened_on: '2026-09-03'
+                      - staffing_request_id: SR-2026-002
+                        role: Terraform Infrastructure Engineer
+                        engagement_reference: ENG-2026-001
+                        status: open
+                        proposals_received: 12
+                        days_open: 22
+                        urgency: high
+                        office: Amsterdam
+                        remote: hybrid
+                        daily_rate_min: 650
+                        daily_rate_max: 850
+                        opened_on: '2026-08-27'
+                      - staffing_request_id: SR-2026-003
+                        role: Power BI Developer
+                        engagement_reference: ENG-2026-003
+                        status: open
+                        proposals_received: 8
+                        days_open: 60
+                        urgency: medium
+                        office: Berlin
+                        remote: full_remote
+                        daily_rate_min: 450
+                        daily_rate_max: 600
+                        opened_on: '2026-07-20'
+                      - staffing_request_id: SR-2026-004
+                        role: MLOps Engineer
+                        engagement_reference: ENG-2026-004
+                        status: open
+                        proposals_received: 3
+                        days_open: 10
+                        urgency: high
+                        office: Amsterdam
+                        remote: hybrid
+                        daily_rate_min: 700
+                        daily_rate_max: 900
+                        opened_on: '2026-09-08'
+                      - staffing_request_id: SR-2026-005
+                        role: Senior UI Designer
+                        engagement_reference: ENG-2026-005
+                        status: open
+                        proposals_received: 7
+                        days_open: 18
+                        urgency: high
+                        office: London
+                        remote: hybrid
+                        daily_rate_min: 550
+                        daily_rate_max: 700
+                        opened_on: '2026-08-31'
+                      - staffing_request_id: SR-2026-006
+                        role: SD-WAN Network Engineer
+                        engagement_reference: ENG-2026-006
+                        status: open
+                        proposals_received: 4
+                        days_open: 55
+                        urgency: medium
+                        office: Madrid
+                        remote: on_site
+                        daily_rate_min: 600
+                        daily_rate_max: 780
+                        opened_on: '2026-07-25'
+                      - staffing_request_id: SR-2026-007
+                        role: Cloud FinOps Analyst
+                        engagement_reference: ENG-2026-007
+                        status: open
+                        proposals_received: 2
+                        days_open: 8
+                        urgency: medium
+                        office: Amsterdam
+                        remote: full_remote
+                        daily_rate_min: 550
+                        daily_rate_max: 700
+                        opened_on: '2026-09-10'
+                      - staffing_request_id: SR-2026-008
+                        role: Test Automation Engineer
+                        engagement_reference: ENG-2026-008
+                        status: open
+                        proposals_received: 6
+                        days_open: 40
+                        urgency: medium
+                        office: Dublin
+                        remote: full_remote
+                        daily_rate_min: 500
+                        daily_rate_max: 650
+                        opened_on: '2026-08-09'
+                      - staffing_request_id: SR-2026-009
+                        role: Platform Engineering Lead
+                        engagement_reference: ENG-2026-009
+                        status: open
+                        proposals_received: 9
+                        days_open: 12
+                        urgency: high
+                        office: London
+                        remote: hybrid
+                        daily_rate_min: 850
+                        daily_rate_max: 1050
+                        opened_on: '2026-09-06'
+                      - staffing_request_id: SR-2026-010
+                        role: Databricks Data Engineer
+                        engagement_reference: ENG-2026-010
+                        status: open
+                        proposals_received: 10
+                        days_open: 70
+                        urgency: medium
+                        office: Amsterdam
+                        remote: hybrid
+                        daily_rate_min: 650
+                        daily_rate_max: 820
+                        opened_on: '2026-07-10'
+                      - staffing_request_id: SR-2026-011
+                        role: SAFe Program Consultant
+                        engagement_reference: ENG-2026-011
+                        status: open
+                        proposals_received: 5
+                        days_open: 14
+                        urgency: medium
+                        office: Berlin
+                        remote: full_remote
+                        daily_rate_min: 800
+                        daily_rate_max: 1000
+                        opened_on: '2026-09-04'
+                      - staffing_request_id: SR-2026-012
+                        role: SAP Data Migration Lead
+                        engagement_reference: ENG-2026-012
+                        status: open
+                        proposals_received: 11
+                        days_open: 58
+                        urgency: high
+                        office: London
+                        remote: hybrid
+                        daily_rate_min: 850
+                        daily_rate_max: 1100
+                        opened_on: '2026-07-22'
+                      - staffing_request_id: SR-2026-013
+                        role: Microservices Architect
+                        engagement_reference: ENG-2026-013
+                        status: open
+                        proposals_received: 4
+                        days_open: 16
+                        urgency: medium
+                        office: Stockholm
+                        remote: hybrid
+                        daily_rate_min: 800
+                        daily_rate_max: 1000
+                        opened_on: '2026-09-02'
+                      - staffing_request_id: SR-2026-014
+                        role: Service Improvement Analyst
+                        engagement_reference: ENG-2026-014
+                        status: open
+                        proposals_received: 7
+                        days_open: 45
+                        urgency: low
+                        office: Amsterdam
+                        remote: full_remote
+                        daily_rate_min: 450
+                        daily_rate_max: 580
+                        opened_on: '2026-08-04'
+                      - staffing_request_id: SR-2026-015
+                        role: Senior Business Analyst
+                        engagement_reference: ENG-2026-015
+                        status: open
+                        proposals_received: 3
+                        days_open: 9
+                        urgency: high
+                        office: London
+                        remote: hybrid
+                        daily_rate_min: 600
+                        daily_rate_max: 780
+                        opened_on: '2026-09-09'
+                    total: 15
+                empty:
+                  summary: No request matches
+                  value:
+                    staffing_requests: []
+                    total: 0
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /staffing-requests/{staffing_request_id}:
+    get:
+      summary: Get one staffing request
+      tags:
+        - Staffing Requests
+      description: |
+        Returns one staffing request as stored. Seeded requests carry the summary
+        fields of the list; a request created with more detail returns that detail.
+      operationId: getStaffingRequest
+      parameters:
+        - $ref: '#/components/parameters/StaffingRequestId'
+      responses:
+        '200':
+          description: Staffing request found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffingRequest'
+              examples:
+                success:
+                  summary: Seeded request
+                  value:
+                    staffing_request_id: SR-2026-001
+                    role: Kubernetes Engineer
+                    engagement_reference: ENG-2026-001
+                    status: open
+                    proposals_received: 5
+                    days_open: 15
+                    urgency: high
+                    office: London
+                    remote: hybrid
+                    daily_rate_min: 750
+                    daily_rate_max: 950
+                    opened_on: '2026-09-03'
+                detailed:
+                  summary: Request opened with full detail
+                  value:
+                    staffing_request_id: "SR-2026-016"
+                    role: "Kubernetes Engineer"
+                    status: "open"
+                    required_skills:
+                      - name: "Kubernetes"
+                        level: "expert"
+                        mandatory: true
+                      - name: "Terraform"
+                        level: "intermediate"
+                        mandatory: true
+                      - name: "Azure"
+                        level: "intermediate"
+                        mandatory: false
+                    required_certifications: ["CKA"]
+                    min_degree: "Bachelor's degree"
+                    min_years_experience: 5
+                    contract_type: "contractor"
+                    daily_rate_min: 750
+                    daily_rate_max: 950
+                    office: "London"
+                    remote: "hybrid"
+                    urgency: "high"
+                    engagement_reference: "ENG-2026-001"
+                    description: "Kubernetes engineer to build the landing zone of a strategic cloud migration"
+                    opened_on: "2026-10-13"
+                    expected_close_date: "2026-11-30"
+                    sourcing_channels: ["Internal bench", "Partner network", "Contractor marketplace"]
+                    proposals_received: 5
+                    days_open: 15
+                    staffing_manager: "Dana Whitlock"
+                    contact_email: "staffing.desk@example.com"
+                    terms:
+                      - "Hybrid working, two days a week on the client site"
+                      - "Travel expenses reimbursed"
+                      - "Six-month initial term, renewable"
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /staffing-requests/{staffing_request_id}/proposals:
+    post:
+      summary: Propose a person for a staffing request
+      tags:
+        - Proposals
+      description: |
+        Registers a proposal: a person put forward to fill the request, either an
+        internal consultant or an external contractor. The proposal id
+        (`PROP-YYYY-NNN`) is assigned by the service.
+
+        Defaults applied by the service: `status` is `submitted` and `proposed_at` is
+        today. The `proposals_received` counter of the request is incremented.
+      operationId: createProposal
+      security:
+        - AgentToken: []
+      parameters:
+        - $ref: '#/components/parameters/StaffingRequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalRequest'
+            examples:
+              internal_consultant:
+                summary: Internal consultant with a high match
+                value:
+                  full_name: "Sofia Lindqvist"
+                  email: "sofia.lindqvist@example.com"
+                  source: "internal"
+                  consultant_id: "CON-10003"
+                  match_score: 88
+                  years_experience: 8
+              external_contractor:
+                summary: External contractor with a profile attached
+                value:
+                  full_name: "Hugo Lambert"
+                  email: "hugo.lambert@example.com"
+                  phone: "+44 20 7946 0190"
+                  source: "external"
+                  match_score: 65
+                  years_experience: 4
+                  skills: ["Kubernetes", "Docker"]
+                  certifications: ["CKA"]
+                  degree: "Bachelor's degree in Computer Science"
+                  cv_url: "https://files.example.com/cv/hugo_lambert.pdf"
+                  linkedin: "https://social.example.com/in/hugolambert"
+                  cover_note: "Available from November, two similar platform build-outs delivered."
+      responses:
+        '201':
+          description: Proposal registered; the stored record is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+              examples:
+                success:
+                  summary: Stored proposal with its id and the defaults
+                  value:
+                    proposal_id: "PROP-2026-097"
+                    staffing_request_id: "SR-2026-001"
+                    full_name: "Sofia Lindqvist"
+                    email: "sofia.lindqvist@example.com"
+                    source: "internal"
+                    consultant_id: "CON-10003"
+                    match_score: 88
+                    years_experience: 8
+                    status: "submitted"
+                    proposed_at: "2026-10-13"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    get:
+      summary: List the proposals of a staffing request
+      tags:
+        - Proposals
+      description: |
+        Returns every proposal registered for one staffing request. An unknown
+        request id returns an empty list, not a 404.
+      operationId: listProposals
+      parameters:
+        - $ref: '#/components/parameters/StaffingRequestId'
+      responses:
+        '200':
+          description: Proposals found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProposalListResponse'
+              examples:
+                success:
+                  summary: Proposals of every open request (staffing-api seed)
+                  value:
+                    proposals:
+                      - proposal_id: PROP-2026-001
+                        staffing_request_id: SR-2026-001
+                        full_name: Sofia Lindqvist
+                        email: sofia.lindqvist@example.com
+                        source: internal
+                        consultant_id: CON-10003
+                        match_score: 92
+                        status: interview_scheduled
+                        proposed_at: '2026-09-05T13:00:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-002
+                        staffing_request_id: SR-2026-001
+                        full_name: Kwame Boateng
+                        email: kwame.boateng@example.com
+                        source: internal
+                        consultant_id: CON-10027
+                        match_score: 88
+                        status: under_review
+                        proposed_at: '2026-09-07T17:45:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-003
+                        staffing_request_id: SR-2026-001
+                        full_name: Gareth Pritchard
+                        email: gareth.pritchard@example.com
+                        source: external
+                        match_score: 65
+                        status: under_review
+                        proposed_at: '2026-09-16T17:45:00Z'
+                        years_experience: 4
+                      - proposal_id: PROP-2026-004
+                        staffing_request_id: SR-2026-001
+                        full_name: Nadia El-Amin
+                        email: nadia.el-amin@example.com
+                        source: external
+                        match_score: 92
+                        status: under_review
+                        proposed_at: '2026-09-13T09:00:00Z'
+                        years_experience: 2
+                      - proposal_id: PROP-2026-005
+                        staffing_request_id: SR-2026-001
+                        full_name: Oskar Nyberg
+                        email: oskar.nyberg@example.com
+                        source: external
+                        match_score: 83
+                        status: submitted
+                        proposed_at: '2026-09-11T18:30:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-006
+                        staffing_request_id: SR-2026-002
+                        full_name: Amara Okafor
+                        email: amara.okafor@example.com
+                        source: internal
+                        consultant_id: CON-10001
+                        match_score: 71
+                        status: submitted
+                        proposed_at: '2026-09-09T16:00:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-007
+                        staffing_request_id: SR-2026-002
+                        full_name: Diego Salazar
+                        email: diego.salazar@example.com
+                        source: internal
+                        consultant_id: CON-10018
+                        match_score: 60
+                        status: under_review
+                        proposed_at: '2026-09-06T15:15:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-008
+                        staffing_request_id: SR-2026-002
+                        full_name: Dmitri Volkov
+                        email: dmitri.volkov@example.com
+                        source: internal
+                        consultant_id: CON-10012
+                        match_score: 91
+                        status: submitted
+                        proposed_at: '2026-09-08T15:45:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-009
+                        staffing_request_id: SR-2026-002
+                        full_name: Fatima Idrissi
+                        email: fatima.idrissi@example.com
+                        source: external
+                        match_score: 92
+                        status: under_review
+                        proposed_at: '2026-09-10T16:45:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-010
+                        staffing_request_id: SR-2026-002
+                        full_name: Jonas Weber
+                        email: jonas.weber@example.com
+                        source: external
+                        match_score: 71
+                        status: interview_scheduled
+                        proposed_at: '2026-09-12T16:00:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-011
+                        staffing_request_id: SR-2026-002
+                        full_name: Camille Laurent
+                        email: camille.laurent@example.com
+                        source: external
+                        match_score: 63
+                        status: interview_scheduled
+                        proposed_at: '2026-08-31T17:45:00Z'
+                        years_experience: 10
+                      - proposal_id: PROP-2026-012
+                        staffing_request_id: SR-2026-002
+                        full_name: Ravi Subramanian
+                        email: ravi.subramanian@example.com
+                        source: external
+                        match_score: 85
+                        status: rejected
+                        proposed_at: '2026-09-17T15:45:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-013
+                        staffing_request_id: SR-2026-002
+                        full_name: Marta Kowalczyk
+                        email: marta.kowalczyk@example.com
+                        source: external
+                        match_score: 71
+                        status: under_review
+                        proposed_at: '2026-09-06T16:45:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-014
+                        staffing_request_id: SR-2026-002
+                        full_name: Liam Connolly
+                        email: liam.connolly@example.com
+                        source: external
+                        match_score: 82
+                        status: submitted
+                        proposed_at: '2026-08-28T08:15:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-015
+                        staffing_request_id: SR-2026-002
+                        full_name: Ana Pereira
+                        email: ana.pereira@example.com
+                        source: external
+                        match_score: 84
+                        status: interview_scheduled
+                        proposed_at: '2026-09-08T11:30:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-016
+                        staffing_request_id: SR-2026-002
+                        full_name: Tunde Bakare
+                        email: tunde.bakare@example.com
+                        source: external
+                        match_score: 84
+                        status: under_review
+                        proposed_at: '2026-09-10T16:00:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-017
+                        staffing_request_id: SR-2026-002
+                        full_name: Sven Eriksson
+                        email: sven.eriksson@example.com
+                        source: external
+                        match_score: 75
+                        status: under_review
+                        proposed_at: '2026-09-11T16:30:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-018
+                        staffing_request_id: SR-2026-003
+                        full_name: Hannah Kowalski
+                        email: hannah.kowalski@example.com
+                        source: internal
+                        consultant_id: CON-10011
+                        match_score: 82
+                        status: interview_scheduled
+                        proposed_at: '2026-08-21T12:45:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-019
+                        staffing_request_id: SR-2026-003
+                        full_name: Emre Demir
+                        email: emre.demir@example.com
+                        source: internal
+                        consultant_id: CON-10039
+                        match_score: 67
+                        status: interview_scheduled
+                        proposed_at: '2026-08-15T08:00:00Z'
+                        years_experience: 10
+                      - proposal_id: PROP-2026-020
+                        staffing_request_id: SR-2026-003
+                        full_name: Minjun Park
+                        email: minjun.park@example.com
+                        source: external
+                        match_score: 92
+                        status: under_review
+                        proposed_at: '2026-08-29T11:15:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-021
+                        staffing_request_id: SR-2026-003
+                        full_name: Valentina Greco
+                        email: valentina.greco@example.com
+                        source: external
+                        match_score: 57
+                        status: interview_scheduled
+                        proposed_at: '2026-09-01T18:30:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-022
+                        staffing_request_id: SR-2026-003
+                        full_name: Pieter Jansen
+                        email: pieter.jansen@example.com
+                        source: external
+                        match_score: 75
+                        status: under_review
+                        proposed_at: '2026-09-08T15:15:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-023
+                        staffing_request_id: SR-2026-003
+                        full_name: Noor Hussain
+                        email: noor.hussain@example.com
+                        source: external
+                        match_score: 85
+                        status: under_review
+                        proposed_at: '2026-09-15T16:30:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-024
+                        staffing_request_id: SR-2026-003
+                        full_name: Andrei Popescu
+                        email: andrei.popescu@example.com
+                        source: external
+                        match_score: 65
+                        status: rejected
+                        proposed_at: '2026-08-09T16:45:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-025
+                        staffing_request_id: SR-2026-003
+                        full_name: Chloe Bennett
+                        email: chloe.bennett@example.com
+                        source: external
+                        match_score: 88
+                        status: interview_scheduled
+                        proposed_at: '2026-08-04T14:00:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-026
+                        staffing_request_id: SR-2026-004
+                        full_name: Isabela Carvalho
+                        email: isabela.carvalho@example.com
+                        source: internal
+                        consultant_id: CON-10007
+                        match_score: 77
+                        status: rejected
+                        proposed_at: '2026-09-09T16:45:00Z'
+                        years_experience: 5
+                      - proposal_id: PROP-2026-027
+                        staffing_request_id: SR-2026-004
+                        full_name: Hiroshi Nakamura
+                        email: hiroshi.nakamura@example.com
+                        source: external
+                        match_score: 74
+                        status: under_review
+                        proposed_at: '2026-09-16T15:15:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-028
+                        staffing_request_id: SR-2026-004
+                        full_name: Lucia Romero
+                        email: lucia.romero@example.com
+                        source: external
+                        match_score: 88
+                        status: submitted
+                        proposed_at: '2026-09-14T15:15:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-029
+                        staffing_request_id: SR-2026-005
+                        full_name: Linnea Jarvinen
+                        email: linnea.jarvinen@example.com
+                        source: internal
+                        consultant_id: CON-10041
+                        match_score: 59
+                        status: under_review
+                        proposed_at: '2026-09-07T18:15:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-030
+                        staffing_request_id: SR-2026-005
+                        full_name: Aleksander Petrov
+                        email: aleksander.petrov@example.com
+                        source: internal
+                        consultant_id: CON-10044
+                        match_score: 89
+                        status: rejected
+                        proposed_at: '2026-09-15T18:15:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-031
+                        staffing_request_id: SR-2026-005
+                        full_name: Emeka Nwosu
+                        email: emeka.nwosu@example.com
+                        source: external
+                        match_score: 56
+                        status: submitted
+                        proposed_at: '2026-09-07T16:15:00Z'
+                        years_experience: 10
+                      - proposal_id: PROP-2026-032
+                        staffing_request_id: SR-2026-005
+                        full_name: Astrid Holm
+                        email: astrid.holm@example.com
+                        source: external
+                        match_score: 66
+                        status: under_review
+                        proposed_at: '2026-09-14T09:45:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-033
+                        staffing_request_id: SR-2026-005
+                        full_name: Deepak Nair
+                        email: deepak.nair@example.com
+                        source: external
+                        match_score: 77
+                        status: submitted
+                        proposed_at: '2026-09-16T14:30:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-034
+                        staffing_request_id: SR-2026-005
+                        full_name: Zofia Wisniewska
+                        email: zofia.wisniewska@example.com
+                        source: external
+                        match_score: 75
+                        status: under_review
+                        proposed_at: '2026-09-04T16:30:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-035
+                        staffing_request_id: SR-2026-005
+                        full_name: Miguel Santos
+                        email: miguel.santos@example.com
+                        source: external
+                        match_score: 68
+                        status: submitted
+                        proposed_at: '2026-09-15T18:30:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-036
+                        staffing_request_id: SR-2026-006
+                        full_name: Viktor Lindholm
+                        email: viktor.lindholm@example.com
+                        source: internal
+                        consultant_id: CON-10029
+                        match_score: 66
+                        status: rejected
+                        proposed_at: '2026-08-05T13:15:00Z'
+                        years_experience: 10
+                      - proposal_id: PROP-2026-037
+                        staffing_request_id: SR-2026-006
+                        full_name: Yasmin Karimi
+                        email: yasmin.karimi@example.com
+                        source: external
+                        match_score: 90
+                        status: interview_scheduled
+                        proposed_at: '2026-08-31T12:30:00Z'
+                        years_experience: 5
+                      - proposal_id: PROP-2026-038
+                        staffing_request_id: SR-2026-006
+                        full_name: Fergus MacLeod
+                        email: fergus.macleod@example.com
+                        source: external
+                        match_score: 63
+                        status: submitted
+                        proposed_at: '2026-08-01T14:15:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-039
+                        staffing_request_id: SR-2026-006
+                        full_name: Thandiwe Mokoena
+                        email: thandiwe.mokoena@example.com
+                        source: external
+                        match_score: 58
+                        status: interview_scheduled
+                        proposed_at: '2026-09-05T18:00:00Z'
+                        years_experience: 4
+                      - proposal_id: PROP-2026-040
+                        staffing_request_id: SR-2026-007
+                        full_name: Javier Ortega
+                        email: javier.ortega@example.com
+                        source: internal
+                        consultant_id: CON-10033
+                        match_score: 72
+                        status: under_review
+                        proposed_at: '2026-09-13T13:15:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-041
+                        staffing_request_id: SR-2026-007
+                        full_name: Bruno Keller
+                        email: bruno.keller@example.com
+                        source: external
+                        match_score: 59
+                        status: submitted
+                        proposed_at: '2026-09-14T08:00:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-042
+                        staffing_request_id: SR-2026-008
+                        full_name: Rohan Kapoor
+                        email: rohan.kapoor@example.com
+                        source: internal
+                        consultant_id: CON-10037
+                        match_score: 56
+                        status: submitted
+                        proposed_at: '2026-09-14T17:30:00Z'
+                        years_experience: 14
+                      - proposal_id: PROP-2026-043
+                        staffing_request_id: SR-2026-008
+                        full_name: Ines Moreau
+                        email: ines.moreau@example.com
+                        source: external
+                        match_score: 84
+                        status: under_review
+                        proposed_at: '2026-08-12T14:30:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-044
+                        staffing_request_id: SR-2026-008
+                        full_name: Sanjay Iyer
+                        email: sanjay.iyer@example.com
+                        source: external
+                        match_score: 93
+                        status: under_review
+                        proposed_at: '2026-08-17T18:30:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-045
+                        staffing_request_id: SR-2026-008
+                        full_name: Katarzyna Zielinska
+                        email: katarzyna.zielinska@example.com
+                        source: external
+                        match_score: 71
+                        status: under_review
+                        proposed_at: '2026-08-13T14:00:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-046
+                        staffing_request_id: SR-2026-008
+                        full_name: Declan Murphy
+                        email: declan.murphy@example.com
+                        source: external
+                        match_score: 76
+                        status: submitted
+                        proposed_at: '2026-08-29T14:30:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-047
+                        staffing_request_id: SR-2026-008
+                        full_name: Carolina Vargas
+                        email: carolina.vargas@example.com
+                        source: external
+                        match_score: 89
+                        status: rejected
+                        proposed_at: '2026-09-14T08:00:00Z'
+                        years_experience: 5
+                      - proposal_id: PROP-2026-048
+                        staffing_request_id: SR-2026-009
+                        full_name: Lukas Brandt
+                        email: lukas.brandt@example.com
+                        source: internal
+                        consultant_id: CON-10002
+                        match_score: 62
+                        status: submitted
+                        proposed_at: '2026-09-15T13:30:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-049
+                        staffing_request_id: SR-2026-009
+                        full_name: Nora Bergstrom
+                        email: nora.bergstrom@example.com
+                        source: internal
+                        consultant_id: CON-10032
+                        match_score: 92
+                        status: submitted
+                        proposed_at: '2026-09-13T14:15:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-050
+                        staffing_request_id: SR-2026-009
+                        full_name: Kwame Boateng
+                        email: kwame.boateng@example.com
+                        source: internal
+                        consultant_id: CON-10027
+                        match_score: 69
+                        status: interview_scheduled
+                        proposed_at: '2026-09-15T08:45:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-051
+                        staffing_request_id: SR-2026-009
+                        full_name: Chidi Eze
+                        email: chidi.eze@example.com
+                        source: external
+                        match_score: 64
+                        status: submitted
+                        proposed_at: '2026-09-11T16:45:00Z'
+                        years_experience: 2
+                      - proposal_id: PROP-2026-052
+                        staffing_request_id: SR-2026-009
+                        full_name: Maja Novak
+                        email: maja.novak@example.com
+                        source: external
+                        match_score: 75
+                        status: submitted
+                        proposed_at: '2026-09-16T09:15:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-053
+                        staffing_request_id: SR-2026-009
+                        full_name: Wei Zhang
+                        email: wei.zhang@example.com
+                        source: external
+                        match_score: 87
+                        status: interview_scheduled
+                        proposed_at: '2026-09-17T16:30:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-054
+                        staffing_request_id: SR-2026-009
+                        full_name: Paola Sartori
+                        email: paola.sartori@example.com
+                        source: external
+                        match_score: 55
+                        status: under_review
+                        proposed_at: '2026-09-14T08:15:00Z'
+                        years_experience: 5
+                      - proposal_id: PROP-2026-055
+                        staffing_request_id: SR-2026-009
+                        full_name: Daan Visser
+                        email: daan.visser@example.com
+                        source: external
+                        match_score: 64
+                        status: rejected
+                        proposed_at: '2026-09-12T11:30:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-056
+                        staffing_request_id: SR-2026-009
+                        full_name: Farah Qureshi
+                        email: farah.qureshi@example.com
+                        source: external
+                        match_score: 78
+                        status: under_review
+                        proposed_at: '2026-09-14T16:45:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-057
+                        staffing_request_id: SR-2026-010
+                        full_name: Leila Nasser
+                        email: leila.nasser@example.com
+                        source: internal
+                        consultant_id: CON-10028
+                        match_score: 92
+                        status: submitted
+                        proposed_at: '2026-09-01T10:45:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-058
+                        staffing_request_id: SR-2026-010
+                        full_name: Thabo Nkosi
+                        email: thabo.nkosi@example.com
+                        source: internal
+                        consultant_id: CON-10035
+                        match_score: 88
+                        status: interview_scheduled
+                        proposed_at: '2026-08-02T09:30:00Z'
+                        years_experience: 13
+                      - proposal_id: PROP-2026-059
+                        staffing_request_id: SR-2026-010
+                        full_name: Stefan Dragomir
+                        email: stefan.dragomir@example.com
+                        source: external
+                        match_score: 71
+                        status: submitted
+                        proposed_at: '2026-08-18T11:30:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-060
+                        staffing_request_id: SR-2026-010
+                        full_name: Harriet Ashworth
+                        email: harriet.ashworth@example.com
+                        source: external
+                        match_score: 80
+                        status: under_review
+                        proposed_at: '2026-08-17T09:00:00Z'
+                        years_experience: 10
+                      - proposal_id: PROP-2026-061
+                        staffing_request_id: SR-2026-010
+                        full_name: Takumi Sato
+                        email: takumi.sato@example.com
+                        source: external
+                        match_score: 79
+                        status: submitted
+                        proposed_at: '2026-08-19T08:15:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-062
+                        staffing_request_id: SR-2026-010
+                        full_name: Renata Oliveira
+                        email: renata.oliveira@example.com
+                        source: external
+                        match_score: 73
+                        status: under_review
+                        proposed_at: '2026-08-13T11:00:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-063
+                        staffing_request_id: SR-2026-010
+                        full_name: Kofi Asante
+                        email: kofi.asante@example.com
+                        source: external
+                        match_score: 85
+                        status: rejected
+                        proposed_at: '2026-09-17T10:00:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-064
+                        staffing_request_id: SR-2026-010
+                        full_name: Elin Sundberg
+                        email: elin.sundberg@example.com
+                        source: external
+                        match_score: 89
+                        status: submitted
+                        proposed_at: '2026-08-17T18:00:00Z'
+                        years_experience: 2
+                      - proposal_id: PROP-2026-065
+                        staffing_request_id: SR-2026-010
+                        full_name: Vikram Chatterjee
+                        email: vikram.chatterjee@example.com
+                        source: external
+                        match_score: 59
+                        status: under_review
+                        proposed_at: '2026-09-17T10:15:00Z'
+                        years_experience: 5
+                      - proposal_id: PROP-2026-066
+                        staffing_request_id: SR-2026-010
+                        full_name: Agnieszka Lis
+                        email: agnieszka.lis@example.com
+                        source: external
+                        match_score: 75
+                        status: under_review
+                        proposed_at: '2026-08-28T12:30:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-067
+                        staffing_request_id: SR-2026-011
+                        full_name: Kenji Morita
+                        email: kenji.morita@example.com
+                        source: internal
+                        consultant_id: CON-10006
+                        match_score: 77
+                        status: under_review
+                        proposed_at: '2026-09-06T16:15:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-068
+                        staffing_request_id: SR-2026-011
+                        full_name: Clara Dubois
+                        email: clara.dubois@example.com
+                        source: internal
+                        consultant_id: CON-10036
+                        match_score: 84
+                        status: rejected
+                        proposed_at: '2026-09-06T09:00:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-069
+                        staffing_request_id: SR-2026-011
+                        full_name: Pablo Navarro
+                        email: pablo.navarro@example.com
+                        source: external
+                        match_score: 74
+                        status: submitted
+                        proposed_at: '2026-09-08T10:30:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-070
+                        staffing_request_id: SR-2026-011
+                        full_name: Soraya Mansour
+                        email: soraya.mansour@example.com
+                        source: external
+                        match_score: 90
+                        status: submitted
+                        proposed_at: '2026-09-12T14:30:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-071
+                        staffing_request_id: SR-2026-011
+                        full_name: Alasdair Kerr
+                        email: alasdair.kerr@example.com
+                        source: external
+                        match_score: 84
+                        status: submitted
+                        proposed_at: '2026-09-17T13:45:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-072
+                        staffing_request_id: SR-2026-012
+                        full_name: Beatriz Almeida
+                        email: beatriz.almeida@example.com
+                        source: internal
+                        consultant_id: CON-10040
+                        match_score: 79
+                        status: submitted
+                        proposed_at: '2026-09-08T17:15:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-073
+                        staffing_request_id: SR-2026-012
+                        full_name: Mei Chen
+                        email: mei.chen@example.com
+                        source: internal
+                        consultant_id: CON-10030
+                        match_score: 76
+                        status: interview_scheduled
+                        proposed_at: '2026-08-09T15:30:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-074
+                        staffing_request_id: SR-2026-012
+                        full_name: Naledi Khumalo
+                        email: naledi.khumalo@example.com
+                        source: external
+                        match_score: 95
+                        status: submitted
+                        proposed_at: '2026-08-01T16:00:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-075
+                        staffing_request_id: SR-2026-012
+                        full_name: Matthias Vogel
+                        email: matthias.vogel@example.com
+                        source: external
+                        match_score: 91
+                        status: under_review
+                        proposed_at: '2026-08-17T08:30:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-076
+                        staffing_request_id: SR-2026-012
+                        full_name: Elodie Fontaine
+                        email: elodie.fontaine@example.com
+                        source: external
+                        match_score: 76
+                        status: submitted
+                        proposed_at: '2026-09-04T18:15:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-077
+                        staffing_request_id: SR-2026-012
+                        full_name: Karthik Reddy
+                        email: karthik.reddy@example.com
+                        source: external
+                        match_score: 76
+                        status: submitted
+                        proposed_at: '2026-09-07T10:00:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-078
+                        staffing_request_id: SR-2026-012
+                        full_name: Bogdan Ivanov
+                        email: bogdan.ivanov@example.com
+                        source: external
+                        match_score: 71
+                        status: submitted
+                        proposed_at: '2026-09-02T17:45:00Z'
+                        years_experience: 11
+                      - proposal_id: PROP-2026-079
+                        staffing_request_id: SR-2026-012
+                        full_name: Rhys Llewellyn
+                        email: rhys.llewellyn@example.com
+                        source: external
+                        match_score: 85
+                        status: interview_scheduled
+                        proposed_at: '2026-08-13T08:00:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-080
+                        staffing_request_id: SR-2026-012
+                        full_name: Daniela Castillo
+                        email: daniela.castillo@example.com
+                        source: external
+                        match_score: 95
+                        status: submitted
+                        proposed_at: '2026-08-12T08:15:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-081
+                        staffing_request_id: SR-2026-012
+                        full_name: Obinna Okeke
+                        email: obinna.okeke@example.com
+                        source: external
+                        match_score: 87
+                        status: submitted
+                        proposed_at: '2026-08-15T09:15:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-082
+                        staffing_request_id: SR-2026-012
+                        full_name: Tove Lindgren
+                        email: tove.lindgren@example.com
+                        source: external
+                        match_score: 55
+                        status: rejected
+                        proposed_at: '2026-08-13T11:45:00Z'
+                        years_experience: 4
+                      - proposal_id: PROP-2026-083
+                        staffing_request_id: SR-2026-013
+                        full_name: Anika Schroeder
+                        email: anika.schroeder@example.com
+                        source: internal
+                        consultant_id: CON-10034
+                        match_score: 65
+                        status: interview_scheduled
+                        proposed_at: '2026-09-12T14:15:00Z'
+                        years_experience: 10
+                      - proposal_id: PROP-2026-084
+                        staffing_request_id: SR-2026-013
+                        full_name: Elif Yildiz
+                        email: elif.yildiz@example.com
+                        source: internal
+                        consultant_id: CON-10024
+                        match_score: 72
+                        status: rejected
+                        proposed_at: '2026-09-05T16:15:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-085
+                        staffing_request_id: SR-2026-013
+                        full_name: Jun Watanabe
+                        email: jun.watanabe@example.com
+                        source: external
+                        match_score: 76
+                        status: submitted
+                        proposed_at: '2026-09-12T15:30:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-086
+                        staffing_request_id: SR-2026-013
+                        full_name: Leonor Teixeira
+                        email: leonor.teixeira@example.com
+                        source: external
+                        match_score: 71
+                        status: submitted
+                        proposed_at: '2026-09-05T08:45:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-087
+                        staffing_request_id: SR-2026-014
+                        full_name: Aisha Rahman
+                        email: aisha.rahman@example.com
+                        source: internal
+                        consultant_id: CON-10019
+                        match_score: 71
+                        status: interview_scheduled
+                        proposed_at: '2026-08-17T13:30:00Z'
+                        years_experience: 10
+                      - proposal_id: PROP-2026-088
+                        staffing_request_id: SR-2026-014
+                        full_name: Henrik Solberg
+                        email: henrik.solberg@example.com
+                        source: internal
+                        consultant_id: CON-10008
+                        match_score: 80
+                        status: submitted
+                        proposed_at: '2026-08-08T14:00:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-089
+                        staffing_request_id: SR-2026-014
+                        full_name: Tomasz Nowak
+                        email: tomasz.nowak@example.com
+                        source: internal
+                        consultant_id: CON-10020
+                        match_score: 87
+                        status: under_review
+                        proposed_at: '2026-09-04T17:00:00Z'
+                        years_experience: 3
+                      - proposal_id: PROP-2026-090
+                        staffing_request_id: SR-2026-014
+                        full_name: Imran Sheikh
+                        email: imran.sheikh@example.com
+                        source: external
+                        match_score: 88
+                        status: under_review
+                        proposed_at: '2026-08-25T18:30:00Z'
+                        years_experience: 9
+                      - proposal_id: PROP-2026-091
+                        staffing_request_id: SR-2026-014
+                        full_name: Greta Hoffmann
+                        email: greta.hoffmann@example.com
+                        source: external
+                        match_score: 59
+                        status: rejected
+                        proposed_at: '2026-08-21T16:45:00Z'
+                        years_experience: 4
+                      - proposal_id: PROP-2026-092
+                        staffing_request_id: SR-2026-014
+                        full_name: Cormac Doyle
+                        email: cormac.doyle@example.com
+                        source: external
+                        match_score: 93
+                        status: rejected
+                        proposed_at: '2026-09-03T11:15:00Z'
+                        years_experience: 2
+                      - proposal_id: PROP-2026-093
+                        staffing_request_id: SR-2026-014
+                        full_name: Marisol Gutierrez
+                        email: marisol.gutierrez@example.com
+                        source: external
+                        match_score: 63
+                        status: under_review
+                        proposed_at: '2026-09-05T10:30:00Z'
+                        years_experience: 6
+                      - proposal_id: PROP-2026-094
+                        staffing_request_id: SR-2026-015
+                        full_name: Mei Chen
+                        email: mei.chen@example.com
+                        source: internal
+                        consultant_id: CON-10030
+                        match_score: 80
+                        status: under_review
+                        proposed_at: '2026-09-13T10:15:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-095
+                        staffing_request_id: SR-2026-015
+                        full_name: Yuki Tanaka
+                        email: yuki.tanaka@example.com
+                        source: internal
+                        consultant_id: CON-10021
+                        match_score: 63
+                        status: interview_scheduled
+                        proposed_at: '2026-09-10T18:00:00Z'
+                        years_experience: 12
+                      - proposal_id: PROP-2026-096
+                        staffing_request_id: SR-2026-015
+                        full_name: Adebayo Ogunleye
+                        email: adebayo.ogunleye@example.com
+                        source: external
+                        match_score: 74
+                        status: rejected
+                        proposed_at: '2026-09-12T12:30:00Z'
+                        years_experience: 4
+                    total: 96
+                one_request:
+                  summary: Proposals of SR-2026-001
+                  value:
+                    proposals:
+                      - proposal_id: PROP-2026-001
+                        staffing_request_id: SR-2026-001
+                        full_name: Sofia Lindqvist
+                        email: sofia.lindqvist@example.com
+                        source: internal
+                        consultant_id: CON-10003
+                        match_score: 92
+                        status: interview_scheduled
+                        proposed_at: '2026-09-05T13:00:00Z'
+                        years_experience: 8
+                      - proposal_id: PROP-2026-002
+                        staffing_request_id: SR-2026-001
+                        full_name: Kwame Boateng
+                        email: kwame.boateng@example.com
+                        source: internal
+                        consultant_id: CON-10027
+                        match_score: 88
+                        status: under_review
+                        proposed_at: '2026-09-07T17:45:00Z'
+                        years_experience: 7
+                      - proposal_id: PROP-2026-003
+                        staffing_request_id: SR-2026-001
+                        full_name: Gareth Pritchard
+                        email: gareth.pritchard@example.com
+                        source: external
+                        match_score: 65
+                        status: under_review
+                        proposed_at: '2026-09-16T17:45:00Z'
+                        years_experience: 4
+                      - proposal_id: PROP-2026-004
+                        staffing_request_id: SR-2026-001
+                        full_name: Nadia El-Amin
+                        email: nadia.el-amin@example.com
+                        source: external
+                        match_score: 92
+                        status: under_review
+                        proposed_at: '2026-09-13T09:00:00Z'
+                        years_experience: 2
+                      - proposal_id: PROP-2026-005
+                        staffing_request_id: SR-2026-001
+                        full_name: Oskar Nyberg
+                        email: oskar.nyberg@example.com
+                        source: external
+                        match_score: 83
+                        status: submitted
+                        proposed_at: '2026-09-11T18:30:00Z'
+                        years_experience: 12
+                    total: 5
+                empty:
+                  summary: No proposal yet
+                  value:
+                    proposals: []
+                    total: 0
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    AgentToken:
+      type: apiKey
+      in: header
+      name: X-Agent-Token
+      description: Shared secret, enforced on writes when `STAFFING_API_TOKEN` is set
+
+  parameters:
+    StaffingRequestId:
+      name: staffing_request_id
+      in: path
+      description: Unique id of the staffing request (`SR-YYYY-NNN`)
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: |
+        Optional, max 200 characters. A repeated key replays the stored response
+        (header `Idempotent-Replayed: true`) without writing again.
+      required: false
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: The body is not valid JSON
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalid_json:
+              summary: Malformed body
+              value:
+                error: "invalid JSON body"
+    Unauthorized:
+      description: Missing or invalid `X-Agent-Token`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unauthorized:
+              summary: Token missing or wrong
+              value:
+                error: "missing or invalid X-Agent-Token"
+    NotFound:
+      description: Staffing request not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            notfound:
+              summary: Unknown id on a read
+              value:
+                error: "staffing_requests \"SR-1999-999\" not found"
+            notfound_on_proposal:
+              summary: Unknown id when proposing a person
+              value:
+                error: "staffing request \"SR-1999-999\" not found"
+    Conflict:
+      description: A staffing request with this id already exists
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            conflict:
+              summary: Client-supplied id already stored
+              value:
+                error: "staffing_requests \"SR-2026-001\" already exists"
+    UnsupportedMediaType:
+      description: Writes must be sent as `application/json`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            wrong_content_type:
+              summary: Form or plain-text body
+              value:
+                error: "Content-Type must be application/json"
+    ServerError:
+      description: Internal error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+    StaffingRequestRequest:
+      type: object
+      required:
+        - role
+      properties:
+        staffing_request_id:
+          type: string
+          description: Optional; assigned by the service when absent
+        role:
+          type: string
+          description: Role to fill
+        required_skills:
+          type: array
+          description: Skills needed, as plain names or as detailed entries
+          items:
+            oneOf:
+              - type: string
+              - $ref: '#/components/schemas/RequiredSkill'
+        required_certifications:
+          type: array
+          items:
+            type: string
+        min_degree:
+          type: string
+        min_years_experience:
+          type: integer
+        contract_type:
+          type: string
+          enum: [internal, fixed_term, contractor, subcontractor]
+          description: |
+            How the role is expected to be filled: an `internal` consultant, a
+            `fixed_term` hire, a freelance `contractor` or a partner-firm `subcontractor`.
+        daily_rate_min:
+          type: number
+          description: Lower bound of the daily rate, EUR per day
+        daily_rate_max:
+          type: number
+          description: Upper bound of the daily rate, EUR per day
+        office:
+          type: string
+          description: Office the role reports to
+        remote:
+          type: string
+          enum: [on_site, hybrid, full_remote]
+        urgency:
+          type: string
+          enum: [low, medium, high]
+        engagement_reference:
+          type: string
+          nullable: true
+          description: Id of the engagement the role belongs to (`ENG-YYYY-NNN`)
+        description:
+          type: string
+
+    RequiredSkill:
+      type: object
+      properties:
+        name:
+          type: string
+        level:
+          type: string
+          enum: [junior, intermediate, expert]
+        mandatory:
+          type: boolean
+
+    StaffingRequest:
+      type: object
+      properties:
+        staffing_request_id:
+          type: string
+          description: "`SR-YYYY-NNN`"
+        role:
+          type: string
+        engagement_reference:
+          type: string
+          nullable: true
+          description: Id of the engagement the role belongs to (`ENG-YYYY-NNN`)
+        status:
+          type: string
+          enum: [open, closed, on_hold]
+        proposals_received:
+          type: integer
+          description: Number of proposals registered for this request
+        days_open:
+          type: integer
+        urgency:
+          type: string
+          enum: [low, medium, high]
+        office:
+          type: string
+        remote:
+          type: string
+          enum: [on_site, hybrid, full_remote]
+        daily_rate_min:
+          type: number
+          description: EUR per day
+        daily_rate_max:
+          type: number
+          description: EUR per day
+        opened_on:
+          type: string
+          format: date
+        required_skills:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - $ref: '#/components/schemas/RequiredSkill'
+        required_certifications:
+          type: array
+          items:
+            type: string
+        min_degree:
+          type: string
+        min_years_experience:
+          type: integer
+        contract_type:
+          type: string
+          enum: [internal, fixed_term, contractor, subcontractor]
+        description:
+          type: string
+        expected_close_date:
+          type: string
+          format: date
+        sourcing_channels:
+          type: array
+          items:
+            type: string
+        staffing_manager:
+          type: string
+        contact_email:
+          type: string
+        terms:
+          type: array
+          items:
+            type: string
+        created_by:
+          type: string
+
+    StaffingRequestListResponse:
+      type: object
+      properties:
+        staffing_requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffingRequest'
+        total:
+          type: integer
+
+    ProposalRequest:
+      type: object
+      required:
+        - full_name
+      properties:
+        full_name:
+          type: string
+          description: Person being proposed
+        email:
+          type: string
+          format: email
+        source:
+          type: string
+          enum: [internal, external]
+          description: "`internal` for a consultant of the firm, `external` for a contractor"
+        consultant_id:
+          type: string
+          description: Id of the consultant (`CON-NNNNN`) when `source` is `internal`
+        match_score:
+          type: integer
+          description: Match against the request, 0-100
+        years_experience:
+          type: integer
+        phone:
+          type: string
+        cv_url:
+          type: string
+          format: uri
+        linkedin:
+          type: string
+          format: uri
+        skills:
+          type: array
+          items:
+            type: string
+        certifications:
+          type: array
+          items:
+            type: string
+        degree:
+          type: string
+        cover_note:
+          type: string
+
+    Proposal:
+      type: object
+      properties:
+        proposal_id:
+          type: string
+          description: "`PROP-YYYY-NNN`"
+        staffing_request_id:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: string
+        source:
+          type: string
+          enum: [internal, external]
+        consultant_id:
+          type: string
+          description: Present when `source` is `internal`
+        match_score:
+          type: integer
+          description: Match against the request, 0-100
+        status:
+          type: string
+          # Aligned with the seed data (staffing-api/seed/proposals.json): a new
+          # proposal starts as "submitted", then moves to review and interview.
+          enum: [submitted, under_review, interview_scheduled, accepted, rejected]
+        proposed_at:
+          type: string
+          description: Date-time in the seed data, plain date for proposals created through the API
+        years_experience:
+          type: integer
+        strengths:
+          type: array
+          items:
+            type: string
+        weaknesses:
+          type: array
+          items:
+            type: string
+        recommendation:
+          type: string
+
+    ProposalListResponse:
+      type: object
+      properties:
+        proposals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Proposal'
+        total:
+          type: integer

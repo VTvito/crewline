@@ -11,7 +11,7 @@ flask-agent/.env (which may hold a real key) is never read.
 Fixtures:
   fake_llm  - FakeOpenAI installed as ``app.client`` (script + recorded calls)
   fake_mcp  - FakeMCP installed as ``app.mcp_client``
-  client    - a Flask test client (one browser = one hr_client_id cookie)
+  client    - a Flask test client (one browser = one crewline_client_id cookie)
   new_client- factory for extra browsers (ownership / isolation tests)
 """
 import os
@@ -96,7 +96,7 @@ def llm_calls(fake_llm):
 
 @pytest.fixture
 def new_client(fake_llm, fake_mcp):
-    """Factory: every call returns a fresh browser (new hr_client_id cookie)."""
+    """Factory: every call returns a fresh browser (new crewline_client_id cookie)."""
     return lambda: app_module.app.test_client()
 
 

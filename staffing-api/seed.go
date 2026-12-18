@@ -12,20 +12,20 @@ var seedFS embed.FS
 
 // seedFiles maps each embedded seed file to its target table.
 var seedFiles = map[string]string{
-	"seed/employees.json":     "employees",
-	"seed/tenders.json":       "tenders",
-	"seed/courses.json":       "courses",
-	"seed/job_positions.json": "job_positions",
-	"seed/candidatures.json":  "candidatures",
+	"seed/consultants.json":       "consultants",
+	"seed/engagements.json":       "engagements",
+	"seed/courses.json":           "courses",
+	"seed/staffing_requests.json": "staffing_requests",
+	"seed/proposals.json":         "proposals",
 }
 
 // seedIfEmpty loads the OpenAPI-derived seed data into any table that is empty.
 // Idempotent: tables that already hold rows are left untouched, so writes
 // survive restarts.
 func seedIfEmpty(s *Store) error {
-	// Resolve a job position id to attach the seed candidatures to, so that
-	// GET /job-positions/{id}/candidature returns them for a real position.
-	firstJobID := firstJobPositionID(s)
+	// Resolve a staffing request id to attach orphan seed proposals to, so that
+	// GET /staffing-requests/{id}/proposals returns them for a real request.
+	firstRequestID := firstStaffingRequestID(s)
 
 	for file, table := range seedFiles {
 		n, err := s.count(table)
@@ -48,10 +48,10 @@ func seedIfEmpty(s *Store) error {
 
 		loaded := 0
 		for _, rec := range records {
-			// Seed candidature already carry their own id_job_position:
-			// only orphan records are attached to the first position.
-			if table == "candidatures" && firstJobID != "" && rec["id_job_position"] == nil {
-				rec["id_job_position"] = firstJobID
+			// Seed proposals already carry their own staffing_request_id:
+			// only orphan records are attached to the first request.
+			if table == "proposals" && firstRequestID != "" && rec["staffing_request_id"] == nil {
+				rec["staffing_request_id"] = firstRequestID
 			}
 			if _, err := s.put(table, rec); err != nil {
 				return fmt.Errorf("insert into %s: %w", table, err)
@@ -63,22 +63,22 @@ func seedIfEmpty(s *Store) error {
 	return nil
 }
 
-func firstJobPositionID(s *Store) string {
-	jobs, err := s.list("job_positions")
-	if err == nil && len(jobs) > 0 {
-		if id, ok := jobs[0]["id_job_position"].(string); ok {
+func firstStaffingRequestID(s *Store) string {
+	requests, err := s.list("staffing_requests")
+	if err == nil && len(requests) > 0 {
+		if id, ok := requests[0]["staffing_request_id"].(string); ok {
 			return id
 		}
 	}
-	// job_positions may not be seeded yet when candidatures load first; the map
+	// staffing_requests may not be seeded yet when proposals load first; the map
 	// iteration order is non-deterministic, so read straight from the seed file.
-	raw, err := seedFS.ReadFile("seed/job_positions.json")
+	raw, err := seedFS.ReadFile("seed/staffing_requests.json")
 	if err != nil {
 		return ""
 	}
 	var recs []map[string]interface{}
 	if json.Unmarshal(raw, &recs) == nil && len(recs) > 0 {
-		if id, ok := recs[0]["id_job_position"].(string); ok {
+		if id, ok := recs[0]["staffing_request_id"].(string); ok {
 			return id
 		}
 	}

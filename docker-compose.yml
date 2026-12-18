@@ -5,8 +5,8 @@
 #   3. open http://localhost:5000
 #
 # Services talk to each other by name on the default compose network. Flask
-# (5000), the Go tool server (8083, for curl smoke checks) and hr-api (8080) are
-# published to the host.
+# (5000), the Go tool server (8083, for curl smoke checks) and staffing-api
+# (8080) are published to the host.
 #
 # MCP_SHARED_TOKEN is injected into both Flask and the tool server so that only
 # the agent can call /execute_tool. The default value is public, so the gate is
@@ -21,39 +21,41 @@
 name: crewline
 
 services:
-  # Stateful HR REST API (SQLite, seeded from the OpenAPI examples). Writes
+  # Stateful staffing REST API (SQLite, seeded from the OpenAPI examples). Writes
   # (create/update) persist on a durable volume and honour Idempotency-Key.
-  hr-api:
-    build: ./hr-api
+  staffing-api:
+    build: ./staffing-api
     environment:
-      - HR_API_PORT=8080
-      - HR_DB_PATH=/data/hr.db
+      - STAFFING_API_PORT=8080
+      - STAFFING_DB_PATH=/data/staffing.db
       # Writes require this token (sent by the tool server as X-Agent-Token), so
-      # nothing can mutate HR data by calling :8080 directly and skipping the
-      # human-in-the-loop confirmation gate. Reads stay open for smoke checks.
-      - HR_API_TOKEN=${HR_API_TOKEN:-crewline-dev-token}
+      # nothing can mutate staffing data by calling :8080 directly and skipping
+      # the human-in-the-loop confirmation gate. Reads stay open for smoke checks.
+      - STAFFING_API_TOKEN=${STAFFING_API_TOKEN:-crewline-dev-token}
     ports:
       - "8080:8080"
     volumes:
-      - hr-api-data:/data
+      - staffing-api-data:/data
     restart: unless-stopped
 
   # Go tool server — tool implementations + per-session context. It only calls
-  # hr-api at request time, so plain start-order ordering is enough.
+  # staffing-api at request time, so plain start-order ordering is enough.
   mcp-server:
     build: ./mcp-server
+    # The binary's only subcommand (see mcp-server/main.go).
+    command: ["serve"]
     environment:
-      - HR_API_URL=http://hr-api:8080
+      - STAFFING_API_URL=http://staffing-api:8080
       - MCP_PORT=8083
       - MCP_SHARED_TOKEN=${MCP_SHARED_TOKEN:-crewline-dev-token}
-      - HR_API_TOKEN=${HR_API_TOKEN:-crewline-dev-token}
+      - STAFFING_API_TOKEN=${STAFFING_API_TOKEN:-crewline-dev-token}
       - MAX_SESSIONS=${MAX_SESSIONS:-500}
       - SESSION_TTL_MIN=${SESSION_TTL_MIN:-120}
       - MAX_SESSION_RESULTS=${MAX_SESSION_RESULTS:-50}
     ports:
       - "8083:8083"
     depends_on:
-      - hr-api
+      - staffing-api
     restart: unless-stopped
 
   # Flask agent — web UI + LLM orchestration. Reads provider/keys from
@@ -87,4 +89,4 @@ services:
 
 volumes:
   chat-data:
-  hr-api-data:
+  staffing-api-data:

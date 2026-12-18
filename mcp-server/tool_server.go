@@ -23,12 +23,12 @@ import (
 
 // Config holds the runtime settings of the tool server (all from env).
 type Config struct {
-	HRAPIURL          string        // base URL of the stateful hr-api REST service
-	HRAPIToken        string        // HR_API_TOKEN: sent as X-Agent-Token on writes to hr-api
+	StaffingAPIURL    string        // STAFFING_API_URL: base URL of the stateful staffing-api REST service
+	StaffingAPIToken  string        // STAFFING_API_TOKEN: sent as X-Agent-Token on writes to staffing-api
 	SharedToken       string        // MCP_SHARED_TOKEN: when set, /execute_tool requires X-Agent-Token
 	MaxSessions       int           // MAX_SESSIONS: cap on in-memory sessions (LRU eviction)
 	SessionTTL        time.Duration // SESSION_TTL_MIN: idle sessions older than this are dropped
-	MaxSessionResults int           // MAX_SESSION_RESULTS: cap on cached search/tender results per session
+	MaxSessionResults int           // MAX_SESSION_RESULTS: cap on cached search/engagement results per session
 }
 
 // getenvDefault returns the value of the environment variable named key,
@@ -54,8 +54,8 @@ func getenvInt(key string, fallback int) int {
 // configFromEnv builds the Config from the process environment.
 func configFromEnv() Config {
 	return Config{
-		HRAPIURL:          getenvDefault("HR_API_URL", "http://localhost:8080"),
-		HRAPIToken:        os.Getenv("HR_API_TOKEN"),
+		StaffingAPIURL:    getenvDefault("STAFFING_API_URL", "http://localhost:8080"),
+		StaffingAPIToken:  os.Getenv("STAFFING_API_TOKEN"),
 		SharedToken:       os.Getenv("MCP_SHARED_TOKEN"),
 		MaxSessions:       getenvInt("MAX_SESSIONS", 500),
 		SessionTTL:        time.Duration(getenvInt("SESSION_TTL_MIN", 120)) * time.Minute,
@@ -139,18 +139,18 @@ func succeed(result interface{}) ToolResponse {
 // ============================================================================
 
 // Session is the per-conversation tool memory: defined projects plus the last
-// tender list and the last employee search, so the orchestrator can resolve
-// references such as "the third tender" across turns.
+// engagement list and the last consultant search, so the orchestrator can
+// resolve references such as "the third engagement" across turns.
 type Session struct {
-	ID                 string                   `json:"id"`
-	Projects           map[string]Project       `json:"projects"`
-	LastQueriedTenders []map[string]interface{} `json:"last_queried_tenders"`
-	LastSearchResults  []map[string]interface{} `json:"last_search_results"`
-	CreatedAt          time.Time                `json:"created_at"`
-	LastActivity       time.Time                `json:"last_activity"`
+	ID                     string                   `json:"id"`
+	Projects               map[string]Project       `json:"projects"`
+	LastQueriedEngagements []map[string]interface{} `json:"last_queried_engagements"`
+	LastSearchResults      []map[string]interface{} `json:"last_search_results"`
+	CreatedAt              time.Time                `json:"created_at"`
+	LastActivity           time.Time                `json:"last_activity"`
 }
 
-// Project represents a project/tender with required roles.
+// Project represents a project with required roles.
 type Project struct {
 	Name        string    `json:"name"`
 	Description string    `json:"description,omitempty"`
@@ -167,17 +167,17 @@ type Role struct {
 	Certifications []string `json:"certifications,omitempty"`
 }
 
-// HRServer is the tool server: config, thread-safe session memory and the
-// HTTP client used to reach hr-api.
-type HRServer struct {
+// ToolServer is the tool server: config, thread-safe session memory and the
+// HTTP client used to reach staffing-api.
+type ToolServer struct {
 	cfg      Config
 	mu       sync.RWMutex
 	sessions map[string]*Session
 	client   *http.Client
 }
 
-// NewHRServer initializes the tool server.
-func NewHRServer(cfg Config) *HRServer {
+// NewToolServer initializes the tool server.
+func NewToolServer(cfg Config) *ToolServer {
 	if cfg.MaxSessions <= 0 {
 		cfg.MaxSessions = 500
 	}
@@ -187,7 +187,7 @@ func NewHRServer(cfg Config) *HRServer {
 	if cfg.SessionTTL <= 0 {
 		cfg.SessionTTL = 120 * time.Minute
 	}
-	return &HRServer{
+	return &ToolServer{
 		cfg:      cfg,
 		sessions: make(map[string]*Session),
 		client:   &http.Client{Timeout: 10 * time.Second},
@@ -196,7 +196,7 @@ func NewHRServer(cfg Config) *HRServer {
 
 // getOrCreateLocked returns the session, creating it (and evicting the
 // least-recently-active one when the cap is reached). Caller holds s.mu.
-func (s *HRServer) getOrCreateLocked(sessionID string) *Session {
+func (s *ToolServer) getOrCreateLocked(sessionID string) *Session {
 	if sess, ok := s.sessions[sessionID]; ok {
 		return sess
 	}
@@ -205,19 +205,19 @@ func (s *HRServer) getOrCreateLocked(sessionID string) *Session {
 	}
 	now := time.Now()
 	sess := &Session{
-		ID:                 sessionID,
-		Projects:           make(map[string]Project),
-		LastQueriedTenders: []map[string]interface{}{},
-		LastSearchResults:  []map[string]interface{}{},
-		CreatedAt:          now,
-		LastActivity:       now,
+		ID:                     sessionID,
+		Projects:               make(map[string]Project),
+		LastQueriedEngagements: []map[string]interface{}{},
+		LastSearchResults:      []map[string]interface{}{},
+		CreatedAt:              now,
+		LastActivity:           now,
 	}
 	s.sessions[sessionID] = sess
 	return sess
 }
 
 // evictOldestLocked removes the least-recently-active session. Caller holds s.mu.
-func (s *HRServer) evictOldestLocked() {
+func (s *ToolServer) evictOldestLocked() {
 	var oldestID string
 	var oldest time.Time
 	for id, sess := range s.sessions {
@@ -233,7 +233,7 @@ func (s *HRServer) evictOldestLocked() {
 
 // updateSession runs fn on the session (creating it if needed) under the
 // write lock and bumps its activity timestamp.
-func (s *HRServer) updateSession(sessionID string, fn func(*Session)) {
+func (s *ToolServer) updateSession(sessionID string, fn func(*Session)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sess := s.getOrCreateLocked(sessionID)
@@ -242,7 +242,7 @@ func (s *HRServer) updateSession(sessionID string, fn func(*Session)) {
 }
 
 // sessionJSON returns the encoded session, or found=false when unknown.
-func (s *HRServer) sessionJSON(sessionID string) ([]byte, bool) {
+func (s *ToolServer) sessionJSON(sessionID string) ([]byte, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	sess, ok := s.sessions[sessionID]
@@ -257,37 +257,37 @@ func (s *HRServer) sessionJSON(sessionID string) ([]byte, bool) {
 }
 
 // sessionCount returns the number of live sessions.
-func (s *HRServer) sessionCount() int {
+func (s *ToolServer) sessionCount() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return len(s.sessions)
 }
 
 // capList truncates a result list to the configured per-session cap.
-func (s *HRServer) capList(items []map[string]interface{}) []map[string]interface{} {
+func (s *ToolServer) capList(items []map[string]interface{}) []map[string]interface{} {
 	if len(items) > s.cfg.MaxSessionResults {
 		return items[:s.cfg.MaxSessionResults]
 	}
 	return items
 }
 
-// saveSearchResults stores the last employee search in the session.
-func (s *HRServer) saveSearchResults(sessionID string, results []map[string]interface{}) {
+// saveSearchResults stores the last consultant search in the session.
+func (s *ToolServer) saveSearchResults(sessionID string, results []map[string]interface{}) {
 	capped := s.capList(results)
 	s.updateSession(sessionID, func(sess *Session) { sess.LastSearchResults = capped })
 	log.Printf("💾 Saved %d/%d search results to session %s", len(capped), len(results), sessionID)
 }
 
-// saveTenders stores the last tender list in the session.
-func (s *HRServer) saveTenders(sessionID string, tenders []map[string]interface{}) {
-	capped := s.capList(tenders)
-	s.updateSession(sessionID, func(sess *Session) { sess.LastQueriedTenders = capped })
-	log.Printf("💾 Saved %d/%d gare to session %s", len(capped), len(tenders), sessionID)
+// saveEngagements stores the last engagement list in the session.
+func (s *ToolServer) saveEngagements(sessionID string, engagements []map[string]interface{}) {
+	capped := s.capList(engagements)
+	s.updateSession(sessionID, func(sess *Session) { sess.LastQueriedEngagements = capped })
+	log.Printf("💾 Saved %d/%d engagements to session %s", len(capped), len(engagements), sessionID)
 }
 
 // cleanupIdleSessions drops sessions idle for longer than the TTL and
 // returns how many were removed.
-func (s *HRServer) cleanupIdleSessions(now time.Time) int {
+func (s *ToolServer) cleanupIdleSessions(now time.Time) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	deleted := 0
@@ -302,7 +302,7 @@ func (s *HRServer) cleanupIdleSessions(now time.Time) int {
 
 // startSessionCleanup starts a background goroutine that periodically drops
 // sessions idle for longer than SESSION_TTL_MIN.
-func (s *HRServer) startSessionCleanup() {
+func (s *ToolServer) startSessionCleanup() {
 	interval := s.cfg.SessionTTL / 4
 	if interval < time.Minute {
 		interval = time.Minute
@@ -326,7 +326,7 @@ func (s *HRServer) startSessionCleanup() {
 // ============================================================================
 
 // routes builds the HTTP mux (shared by main and tests).
-func (s *HRServer) routes() *http.ServeMux {
+func (s *ToolServer) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("/context", s.handleContext)
@@ -343,7 +343,7 @@ func writeJSON(w http.ResponseWriter, status int, body interface{}) {
 }
 
 // handleHealth reports liveness plus the tool and session counts.
-func (s *HRServer) handleHealth(w http.ResponseWriter, r *http.Request) {
+func (s *ToolServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"status":      "ok",
 		"tools_count": len(toolDefinitions()),
@@ -354,13 +354,13 @@ func (s *HRServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 // handleContext returns one session's memory (?session_id= or
 // /context/session/<id>) or an overview of all sessions. Unknown sessions
 // are NOT created here: reads return 404 {"error":"unknown session"}.
-func (s *HRServer) handleContext(w http.ResponseWriter, r *http.Request) {
+func (s *ToolServer) handleContext(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
 		return
 	}
 
-	// Session context caches employee data (names, roles, availability) and, with
+	// Session context caches consultant data (names, roles, availability) and, with
 	// no session id, the list of live session ids. It is as sensitive as a tool
 	// result, so it needs the same token.
 	if !s.authorized(r) {
@@ -401,13 +401,13 @@ func (s *HRServer) handleContext(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleListTools implements tool discovery.
-func (s *HRServer) handleListTools(w http.ResponseWriter, r *http.Request) {
+func (s *ToolServer) handleListTools(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{"tools": toolDefinitions()})
 }
 
 // authorized checks the shared secret. When MCP_SHARED_TOKEN is unset every
 // caller is accepted (local dev); otherwise X-Agent-Token must match.
-func (s *HRServer) authorized(r *http.Request) bool {
+func (s *ToolServer) authorized(r *http.Request) bool {
 	if s.cfg.SharedToken == "" {
 		return true
 	}
@@ -418,7 +418,7 @@ func (s *HRServer) authorized(r *http.Request) bool {
 // handleToolExecution routes tool requests to the appropriate handler.
 // Tool-level failures are always HTTP 200 with success:false + code (the
 // Flask client expects 200); only a missing/invalid shared token is 401.
-func (s *HRServer) handleToolExecution(w http.ResponseWriter, r *http.Request) {
+func (s *ToolServer) handleToolExecution(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, fail(CodeValidation, "method not allowed"))
 		return
@@ -455,38 +455,38 @@ func (s *HRServer) handleToolExecution(w http.ResponseWriter, r *http.Request) {
 }
 
 // dispatch maps a tool name to its handler.
-func (s *HRServer) dispatch(tool string, params map[string]interface{}) ToolResponse {
+func (s *ToolServer) dispatch(tool string, params map[string]interface{}) ToolResponse {
 	switch tool {
 	case "define_project_requirements":
 		return s.toolDefineProject(params)
-	case "search_employees":
-		return s.toolSearchEmployees(params)
+	case "search_consultants":
+		return s.toolSearchConsultants(params)
 	case "analyze_skill_gap":
 		return s.toolAnalyzeSkillGap(params)
 	case "get_course_recommendations":
 		return s.toolGetCourseRecommendations(params)
-	case "list_all_tenders":
-		return s.toolListAllTenders(params)
-	case "list_incomplete_tenders":
-		return s.toolListIncompleteTenders(params)
-	case "get_employee_by_name":
-		return s.toolGetEmployeeByName(params)
-	case "list_job_positions":
-		return s.toolListJobPositions(params)
-	case "get_job_position_details":
-		return s.toolGetJobPositionDetails(params)
-	case "list_job_applications":
-		return s.toolListJobApplications(params)
-	case "create_job_position":
-		return s.toolCreateJobPosition(params)
-	case "enroll_employees_in_course":
-		return s.toolEnrollEmployeesInCourse(params)
-	case "update_employee_availability":
-		return s.toolUpdateEmployeeAvailability(params)
-	case "create_tender":
-		return s.toolCreateTender(params)
-	case "submit_candidature":
-		return s.toolSubmitCandidature(params)
+	case "list_all_engagements":
+		return s.toolListAllEngagements(params)
+	case "list_understaffed_engagements":
+		return s.toolListUnderstaffedEngagements(params)
+	case "get_consultant_by_name":
+		return s.toolGetConsultantByName(params)
+	case "list_staffing_requests":
+		return s.toolListStaffingRequests(params)
+	case "get_staffing_request_details":
+		return s.toolGetStaffingRequestDetails(params)
+	case "list_staffing_proposals":
+		return s.toolListStaffingProposals(params)
+	case "create_staffing_request":
+		return s.toolCreateStaffingRequest(params)
+	case "enroll_consultants_in_course":
+		return s.toolEnrollConsultantsInCourse(params)
+	case "update_consultant_availability":
+		return s.toolUpdateConsultantAvailability(params)
+	case "create_engagement":
+		return s.toolCreateEngagement(params)
+	case "submit_staffing_proposal":
+		return s.toolSubmitStaffingProposal(params)
 	default:
 		return failf(CodeUnknownTool, "Unknown tool: %s", tool)
 	}
@@ -495,7 +495,7 @@ func (s *HRServer) dispatch(tool string, params map[string]interface{}) ToolResp
 // redactedKeys are parameter names whose values are personal data and must
 // not reach the logs.
 var redactedKeys = map[string]bool{
-	"nome": true, "cognome": true, "nome_completo": true, "email": true, "telefono": true,
+	"first_name": true, "last_name": true, "full_name": true, "email": true, "phone": true,
 }
 
 // redactParams renders params for logging with personal fields masked.
@@ -520,10 +520,10 @@ func redactParams(params map[string]interface{}) string {
 // ============================================================================
 
 var (
-	enumUrgenza   = []string{"alta", "media", "bassa"}
-	enumPriorita  = []string{"alta", "media", "bassa"}
-	enumStatoJob  = []string{"aperta", "chiusa", "sospesa"}
-	enumContratto = []string{"tempo_indeterminato", "tempo_determinato", "stage", "consulenza"}
+	enumUrgency       = []string{"high", "medium", "low"}
+	enumPriority      = []string{"high", "medium", "low"}
+	enumRequestStatus = []string{"open", "closed", "on_hold"}
+	enumContractType  = []string{"internal", "fixed_term", "subcontractor", "contractor"}
 )
 
 // sessionParam is shared by every tool: the orchestrator injects it.
@@ -543,7 +543,7 @@ func toolDefinitions() []Tool {
 		{
 			Name: "define_project_requirements",
 			Description: "Save a project's required roles and skills in the session memory so later turns can refer to them " +
-				"(e.g. 'find people for this project'). Does not call the HR system and is not persisted beyond the session. " +
+				"(e.g. 'find people for this project'). Does not call the staffing system and is not persisted beyond the session. " +
 				"Returns the saved project with its parsed roles.",
 			Parameters: []Param{
 				sessionParam(),
@@ -559,7 +559,7 @@ func toolDefinitions() []Tool {
 						"type": "object",
 						"properties": map[string]interface{}{
 							"title":     map[string]interface{}{"type": "string", "description": "Role title, e.g. 'Senior Backend Developer'"},
-							"seniority": map[string]interface{}{"type": "string", "description": "Seniority level, same scale as the HR skill levels", "enum": []string{"junior", "intermedio", "esperto"}},
+							"seniority": map[string]interface{}{"type": "string", "description": "Seniority level, same scale as the consultant skill levels", "enum": []string{"junior", "intermediate", "expert"}},
 							"skills":    map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "Required skills for the role"},
 							"years_exp": map[string]interface{}{"type": "integer", "description": "Years of experience required"},
 						},
@@ -568,36 +568,36 @@ func toolDefinitions() []Tool {
 			},
 		},
 		{
-			Name: "search_employees",
-			Description: "Search employees in the HR database by skills, availability and/or role. Use for questions like " +
-				"'who knows Kubernetes' or 'available DevOps engineers'. With no filters it returns ALL employees. " +
-				"Matching is case-insensitive and an employee matches when they hold ANY of the listed skills. " +
-				"Returns the full employee records (id, name, role, skills with level, certifications, availability) " +
+			Name: "search_consultants",
+			Description: "Search the firm's consultants by skills, availability and/or role. Use for questions like " +
+				"'who knows Kubernetes' or 'available DevOps engineers'. With no filters it returns ALL consultants. " +
+				"Matching is case-insensitive and a consultant matches when they hold ANY of the listed skills. " +
+				"Returns the full consultant records (id, name, role, skills with level, certifications, availability) " +
 				"and saves a condensed copy in the session memory for later references.",
 			Parameters: []Param{
 				sessionParam(),
 				{Name: "skills", Type: "array", Required: false,
 					Description: "Skill names to match (ANY of them). Empty or omitted = no skill filter. Max 50 items.",
 					Example:     []string{"Kubernetes", "Azure"}},
-				{Name: "disponibile", Type: "boolean", Required: false,
-					Description: "true = only employees currently available; false = only employees already assigned. Omit to get both.",
+				{Name: "available", Type: "boolean", Required: false,
+					Description: "true = only consultants currently available; false = only consultants already staffed on an engagement. Omit to get both.",
 					Example:     true},
-				{Name: "ruolo", Type: "string", Required: false,
-					Description: "Exact role title as stored in HR (case-insensitive), e.g. 'DevOps Engineer' or 'Cloud Architect'.",
+				{Name: "role", Type: "string", Required: false,
+					Description: "Exact role title as stored in the staffing system (case-insensitive), e.g. 'DevOps Engineer' or 'Cloud Architect'.",
 					Example:     "DevOps Engineer"},
 			},
 		},
 		{
 			Name: "analyze_skill_gap",
-			Description: "Analyse the staffing coverage of one tender (gara): whether it is fully covered, which required skills " +
-				"are missing, up to 10 internal employees ranked by how many required skills they hold, and training courses " +
-				"for the first missing skill. Use for questions about gaps, coverage or staffing of a specific tender. " +
-				"Requires the tender id: call list_all_tenders or list_incomplete_tenders first if you only know the name.",
+			Description: "Analyse the staffing coverage of one client engagement: whether it is fully covered, which required skills " +
+				"are missing, up to 10 consultants ranked by how many required skills they hold, and training courses " +
+				"for the first missing skill. Use for questions about gaps, coverage or staffing of a specific engagement. " +
+				"Requires the engagement id: call list_all_engagements or list_understaffed_engagements first if you only know the name.",
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "tender_id", Type: "string", Required: true,
-					Description: "Tender identifier in the format TENDER-YYYY-NNN.",
-					Format:      "TENDER-YYYY-NNN", Example: "TENDER-2026-001"},
+				{Name: "engagement_id", Type: "string", Required: true,
+					Description: "Engagement identifier in the format ENG-YYYY-NNN.",
+					Format:      "ENG-YYYY-NNN", Example: "ENG-2026-001"},
 			},
 		},
 		{
@@ -607,188 +607,190 @@ func toolDefinitions() []Tool {
 				"duration, cost, entry level, certification and upcoming sessions.",
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "competenza_mancante", Type: "string", Required: true,
+				{Name: "missing_skill", Type: "string", Required: true,
 					Description: "Skill to acquire, e.g. 'Kubernetes' or 'Azure'. Max 200 chars.",
 					Example:     "Kubernetes"},
 			},
 		},
 		{
-			Name: "list_all_tenders",
-			Description: "List every tender (gara) in the planning system regardless of state or coverage, with required skills, " +
-				"assigned resources and coverage status. Use for overviews or when the user refers to tenders by position " +
+			Name: "list_all_engagements",
+			Description: "List every client engagement in the pipeline regardless of status or coverage, with client, practice area, " +
+				"required skills and staffing coverage. Use for overviews or when the user refers to engagements by position " +
 				"('the second one'). The list is saved in the session memory for later references.",
 			Parameters: []Param{sessionParam()},
 		},
 		{
-			Name: "list_incomplete_tenders",
-			Description: "List only the tenders whose coverage is incomplete (stato_copertura.coperto = false), i.e. those with " +
-				"open staffing gaps. Use for prioritisation questions such as 'which tenders still need people'. " +
+			Name: "list_understaffed_engagements",
+			Description: "List only the engagements whose staffing is incomplete (staffing_coverage.covered = false), i.e. those with " +
+				"open staffing gaps. Use for prioritisation questions such as 'which engagements still need people'. " +
 				"The list is saved in the session memory for later references.",
 			Parameters: []Param{sessionParam()},
 		},
 		{
-			Name: "get_employee_by_name",
-			Description: "Look up employees by first name and/or last name (exact match, case-insensitive). Use when the user " +
+			Name: "get_consultant_by_name",
+			Description: "Look up consultants by first name and/or last name (exact match, case-insensitive). Use when the user " +
 				"names a person. Returns the full record(s): id, email, phone, role, skills, certifications, experience " +
-				"and availability. At least one of 'nome' or 'cognome' is required.",
+				"and availability. At least one of 'first_name' or 'last_name' is required.",
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "nome", Type: "string", Required: false,
-					Description: "First name (exact, case-insensitive).", Example: "Mario"},
-				{Name: "cognome", Type: "string", Required: false,
-					Description: "Last name (exact, case-insensitive).", Example: "Rossi"},
+				{Name: "first_name", Type: "string", Required: false,
+					Description: "First name (exact, case-insensitive).", Example: "Amara"},
+				{Name: "last_name", Type: "string", Required: false,
+					Description: "Last name (exact, case-insensitive).", Example: "Okafor"},
 			},
 		},
 		{
-			Name: "list_job_positions",
-			Description: "List job positions (recruiting openings), optionally filtered by state and urgency. Use for " +
-				"'open positions', 'urgent hires'. Returns id, role, state, urgency, location, salary range and the " +
-				"number of applications received.",
+			Name: "list_staffing_requests",
+			Description: "List staffing requests (uncovered roles on an engagement), optionally filtered by status and urgency. " +
+				"Use for 'open requests', 'urgent roles to fill'. Returns id, role, engagement reference, status, urgency, " +
+				"office, daily rate range and the number of proposals received.",
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "stato", Type: "string", Required: false,
-					Description: "Filter by position state.", Enum: enumStatoJob, Example: "aperta"},
-				{Name: "urgenza", Type: "string", Required: false,
-					Description: "Filter by hiring urgency.", Enum: enumUrgenza, Example: "alta"},
+				{Name: "status", Type: "string", Required: false,
+					Description: "Filter by request status.", Enum: enumRequestStatus, Example: "open"},
+				{Name: "urgency", Type: "string", Required: false,
+					Description: "Filter by staffing urgency.", Enum: enumUrgency, Example: "high"},
 			},
 		},
 		{
-			Name: "get_job_position_details",
-			Description: "Get the full record of one job position by id, including salary range, location, remote policy " +
-				"and required skills. Use after list_job_positions when the user asks about a specific opening.",
+			Name: "get_staffing_request_details",
+			Description: "Get the full record of one staffing request by id, including daily rate range, office, remote policy " +
+				"and required skills. Use after list_staffing_requests when the user asks about a specific request.",
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "id_job_position", Type: "string", Required: true,
-					Description: "Job position identifier in the format JP-YYYY-NNN.",
-					Format:      "JP-YYYY-NNN", Example: "JP-2026-003"},
+				{Name: "staffing_request_id", Type: "string", Required: true,
+					Description: "Staffing request identifier in the format SR-YYYY-NNN.",
+					Format:      "SR-YYYY-NNN", Example: "SR-2026-003"},
 			},
 		},
 		{
-			Name: "list_job_applications",
-			Description: "List the applications (candidature) received for one job position, each with match score, state " +
-				"and years of experience. Use for 'who applied to' or 'best candidates for' a position.",
+			Name: "list_staffing_proposals",
+			Description: "List the proposals received for one staffing request (people proposed for the role, internal consultants " +
+				"or external profiles), each with match score, status and years of experience. Use for 'who was proposed for' " +
+				"or 'best profiles for' a request.",
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "id_job_position", Type: "string", Required: true,
-					Description: "Job position identifier in the format JP-YYYY-NNN.",
-					Format:      "JP-YYYY-NNN", Example: "JP-2026-003"},
+				{Name: "staffing_request_id", Type: "string", Required: true,
+					Description: "Staffing request identifier in the format SR-YYYY-NNN.",
+					Format:      "SR-YYYY-NNN", Example: "SR-2026-003"},
 			},
 		},
 		// ---- Write tools (mutating, require human-in-the-loop confirmation) ----
 		{
-			Name: "create_job_position",
-			Description: "Open a new job position (recruiting). Use after a skill-gap analysis when no internal employee " +
-				"covers a required role. Requires human confirmation. The position is persisted and appears in later " +
-				"listings; returns the created record with its new id.",
+			Name: "create_staffing_request",
+			Description: "Open a new staffing request for a role that is not covered. Use after a skill-gap analysis when no " +
+				"available consultant covers a required role. Requires human confirmation. The request is persisted and appears " +
+				"in later listings; returns the created record with its new id.",
 			Mutating: true,
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "ruolo", Type: "string", Required: true,
-					Description: "Role title of the opening. Max 2000 chars.", Example: "Kubernetes Engineer"},
+				{Name: "role", Type: "string", Required: true,
+					Description: "Role title to staff. Max 2000 chars.", Example: "Kubernetes Engineer"},
 				{Name: "required_skills", Type: "array", Required: false,
 					Description: "Skill names required for the role. Max 50 items.", Example: []string{"Kubernetes", "Helm"}},
-				{Name: "sede", Type: "string", Required: false,
-					Description: "Office city.", Example: "Roma"},
-				{Name: "urgenza", Type: "string", Required: false,
-					Description: "Hiring urgency.", Enum: enumUrgenza, Example: "alta"},
-				{Name: "contratto", Type: "string", Required: false,
-					Description: "Contract type.", Enum: enumContratto, Example: "tempo_indeterminato"},
-				{Name: "ral_min", Type: "number", Required: false,
-					Description: "Minimum gross annual salary in EUR (0 - 10000000, must be <= ral_max).", Example: 45000},
-				{Name: "ral_max", Type: "number", Required: false,
-					Description: "Maximum gross annual salary in EUR (0 - 10000000, must be >= ral_min).", Example: 60000},
-				{Name: "anni_esperienza_min", Type: "number", Required: false,
+				{Name: "office", Type: "string", Required: false,
+					Description: "Office city.", Example: "London"},
+				{Name: "urgency", Type: "string", Required: false,
+					Description: "Staffing urgency.", Enum: enumUrgency, Example: "high"},
+				{Name: "contract_type", Type: "string", Required: false,
+					Description: "How the role is to be filled: an internal consultant, a fixed-term hire, a subcontractor or an independent contractor.",
+					Enum:        enumContractType, Example: "internal"},
+				{Name: "daily_rate_min", Type: "number", Required: false,
+					Description: "Minimum daily rate in EUR (0 - 10000000, must be <= daily_rate_max).", Example: 650},
+				{Name: "daily_rate_max", Type: "number", Required: false,
+					Description: "Maximum daily rate in EUR (0 - 10000000, must be >= daily_rate_min).", Example: 850},
+				{Name: "min_years_experience", Type: "number", Required: false,
 					Description: "Minimum years of experience required (0 - 60).", Example: 3},
-				{Name: "tender_reference", Type: "string", Required: false,
-					Description: "Id of the tender this hire serves, if any.", Format: "TENDER-YYYY-NNN", Example: "TENDER-2026-003"},
-				{Name: "descrizione", Type: "string", Required: false,
-					Description: "Free-text description of the position. Max 2000 chars.",
-					Example:     "Platform engineer for the Kubernetes migration of the tender TENDER-2026-003"},
+				{Name: "engagement_reference", Type: "string", Required: false,
+					Description: "Id of the engagement this request serves, if any.", Format: "ENG-YYYY-NNN", Example: "ENG-2026-003"},
+				{Name: "description", Type: "string", Required: false,
+					Description: "Free-text description of the request. Max 2000 chars.",
+					Example:     "Platform engineer for the Kubernetes migration of the engagement ENG-2026-003"},
 			},
 		},
 		{
-			Name: "enroll_employees_in_course",
-			Description: "Enroll one or more employees in a training course from the catalog. Use after a skill-gap analysis " +
-				"to upskill internal people on a missing skill. Requires human confirmation. Returns the enrollment record.",
+			Name: "enroll_consultants_in_course",
+			Description: "Enroll one or more consultants in a training course from the catalog. Use after a skill-gap analysis " +
+				"to upskill consultants on a missing skill. Requires human confirmation. Returns the enrollment record.",
 			Mutating: true,
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "id_corso", Type: "string", Required: true,
-					Description: "Course identifier from the catalog.", Format: "CORSO-<AREA>-NNN", Example: "CORSO-K8S-201"},
-				{Name: "dipendenti", Type: "array", Required: true,
-					Description: "Employee ids to enroll (1 - 50 items).", Example: []string{"EMP-12345", "EMP-23456"}},
-				{Name: "data_inizio", Type: "string", Required: false,
-					Description: "Start date of the session to enroll in.", Format: "YYYY-MM-DD", Example: "2026-11-02"},
+				{Name: "course_id", Type: "string", Required: true,
+					Description: "Course identifier, exactly as returned by the catalog.", Format: "COURSE-<TOPIC>-NNN", Example: "COURSE-K8S-201"},
+				{Name: "consultants", Type: "array", Required: true,
+					Description: "Consultant ids to enroll (1 - 50 items).", Example: []string{"CON-10003", "CON-10027"}},
+				{Name: "start_date", Type: "string", Required: false,
+					Description: "Start date of the session to enroll in.", Format: "YYYY-MM-DD", Example: "2026-11-20"},
 			},
 		},
 		{
-			Name: "update_employee_availability",
-			Description: "Set an employee as assigned to a project (disponibile=false) or free again (disponibile=true), " +
-				"optionally with the date they become available and the name of their current project. " +
-				"Requires human confirmation. Returns the updated employee record.",
+			Name: "update_consultant_availability",
+			Description: "Set a consultant as staffed on an engagement (available=false) or free again (available=true), " +
+				"optionally with the date they become available and the name of their current engagement. " +
+				"Requires human confirmation. Returns the updated consultant record.",
 			Mutating: true,
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "id_dipendente", Type: "string", Required: true,
-					Description: "Employee identifier.", Format: "EMP-NNNNN", Example: "EMP-12345"},
-				{Name: "disponibile", Type: "boolean", Required: true,
-					Description: "true = available for new assignments; false = assigned/busy.", Example: false},
-				{Name: "data_disponibilita", Type: "string", Required: false,
-					Description: "Date from which the employee is (or will be) available.", Format: "YYYY-MM-DD", Example: "2027-01-15"},
-				{Name: "progetto_corrente", Type: "string", Required: false,
-					Description: "Name of the project the employee is assigned to. Max 2000 chars.", Example: "Cloud Migration Q4"},
+				{Name: "consultant_id", Type: "string", Required: true,
+					Description: "Consultant identifier.", Format: "CON-NNNNN", Example: "CON-10003"},
+				{Name: "available", Type: "boolean", Required: true,
+					Description: "true = available for new engagements; false = staffed/busy.", Example: false},
+				{Name: "available_from", Type: "string", Required: false,
+					Description: "Date from which the consultant is (or will be) available.", Format: "YYYY-MM-DD", Example: "2027-01-15"},
+				{Name: "current_engagement", Type: "string", Required: false,
+					Description: "Name of the engagement the consultant is staffed on. Max 2000 chars.", Example: "Cloud Migration Program"},
 			},
 		},
 		{
-			Name: "create_tender",
-			Description: "Register a new tender (gara) in the planning system with its expected date, priority and required " +
-				"skills. It starts in state 'pianificata' with no assigned resources. Requires human confirmation. " +
-				"Returns the created tender with its new id.",
+			Name: "create_engagement",
+			Description: "Register a new client engagement in the pipeline with its expected start date, priority, practice area " +
+				"and required skills. It starts in status 'planned' with no consultants assigned. Requires human confirmation. " +
+				"Returns the created engagement with its new id.",
 			Mutating: true,
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "tender_name", Type: "string", Required: true,
-					Description: "Name of the tender. Max 2000 chars.", Example: "Cloud Migration Public Sector"},
-				{Name: "data_prevista", Type: "string", Required: false,
-					Description: "Expected start date.", Format: "YYYY-MM-DD", Example: "2027-03-01"},
-				{Name: "priorita", Type: "string", Required: false,
-					Description: "Business priority.", Enum: enumPriorita, Example: "alta"},
-				{Name: "ambito", Type: "string", Required: false,
-					Description: "Domain / scope of the tender. Max 2000 chars.", Example: "Cloud & DevOps"},
+				{Name: "engagement_name", Type: "string", Required: true,
+					Description: "Name of the engagement. Max 2000 chars.", Example: "Payments Platform Modernization"},
+				{Name: "expected_start", Type: "string", Required: false,
+					Description: "Expected start date.", Format: "YYYY-MM-DD", Example: "2027-03-15"},
+				{Name: "priority", Type: "string", Required: false,
+					Description: "Business priority.", Enum: enumPriority, Example: "high"},
+				{Name: "practice_area", Type: "string", Required: false,
+					Description: "Practice area that owns the engagement. Max 2000 chars.", Example: "Cloud & Infrastructure"},
 				{Name: "required_skills", Type: "array", Required: false,
-					Description: "Skill names required by the tender. Max 50 items.", Example: []string{"Azure", "Terraform"}},
+					Description: "Skill names required by the engagement. Max 50 items.", Example: []string{"Azure", "Terraform"}},
 			},
 		},
 		{
-			Name: "submit_candidature",
-			Description: "Register an application (candidatura) from an external candidate for an existing job position. " +
-				"Requires human confirmation. Returns the created application (initial state 'ricevuta').",
+			Name: "submit_staffing_proposal",
+			Description: "Register a proposal: put a person forward for an existing staffing request. " +
+				"Requires human confirmation. Returns the created proposal (initial status 'submitted').",
 			Mutating: true,
 			Parameters: []Param{
 				sessionParam(),
-				{Name: "id_job_position", Type: "string", Required: true,
-					Description: "Job position the candidate applies to.", Format: "JP-YYYY-NNN", Example: "JP-2026-003"},
-				{Name: "nome_completo", Type: "string", Required: true,
-					Description: "Candidate's full name. Max 2000 chars.", Example: "Laura Verdi"},
+				{Name: "staffing_request_id", Type: "string", Required: true,
+					Description: "Staffing request the person is proposed for.", Format: "SR-YYYY-NNN", Example: "SR-2026-003"},
+				{Name: "full_name", Type: "string", Required: true,
+					Description: "Full name of the proposed person. Max 2000 chars.", Example: "Jane Doe"},
 				{Name: "email", Type: "string", Required: false,
-					Description: "Candidate's e-mail address.", Format: "email", Example: "laura.verdi@example.com"},
+					Description: "E-mail address of the proposed person.", Format: "email", Example: "jane.doe@example.com"},
 				{Name: "match_score", Type: "number", Required: false,
-					Description: "Estimated fit with the position (0 - 100).", Example: 85},
-				{Name: "anni_esperienza", Type: "number", Required: false,
-					Description: "Candidate's years of experience (0 - 60).", Example: 7},
+					Description: "Estimated fit with the request (0 - 100).", Example: 85},
+				{Name: "years_experience", Type: "number", Required: false,
+					Description: "Years of experience of the proposed person (0 - 60).", Example: 7},
 			},
 		},
 	}
 }
 
 // ============================================================================
-// hr-api client
+// staffing-api client
 // ============================================================================
 
-// hrRequest performs an HTTP call to hr-api and decodes a JSON object body.
+// apiRequest performs an HTTP call to staffing-api and decodes a JSON object body.
 // idempotencyKey, when non-empty, is sent as the Idempotency-Key header so
-// hr-api can replay a duplicate write instead of applying it twice.
-func (s *HRServer) hrRequest(method, path string, body map[string]interface{}, idempotencyKey string) (map[string]interface{}, int, error) {
+// staffing-api can replay a duplicate write instead of applying it twice.
+func (s *ToolServer) apiRequest(method, path string, body map[string]interface{}, idempotencyKey string) (map[string]interface{}, int, error) {
 	var reader io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -797,22 +799,22 @@ func (s *HRServer) hrRequest(method, path string, body map[string]interface{}, i
 		}
 		reader = strings.NewReader(string(raw))
 	}
-	req, err := http.NewRequest(method, s.cfg.HRAPIURL+path, reader)
+	req, err := http.NewRequest(method, s.cfg.StaffingAPIURL+path, reader)
 	if err != nil {
 		return nil, 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if s.cfg.HRAPIToken != "" {
-		// hr-api requires this on mutating calls when HR_API_TOKEN is set, so a
+	if s.cfg.StaffingAPIToken != "" {
+		// staffing-api requires this on mutating calls when STAFFING_API_TOKEN is set, so a
 		// write cannot reach the data layer without passing through this server
 		// (and therefore through the human-in-the-loop confirmation gate).
-		req.Header.Set("X-Agent-Token", s.cfg.HRAPIToken)
+		req.Header.Set("X-Agent-Token", s.cfg.StaffingAPIToken)
 	}
 	if idempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", idempotencyKey)
 	}
 
-	log.Printf("🔗 hr-api %s %s", method, path)
+	log.Printf("🔗 staffing-api %s %s", method, path)
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, 0, err
@@ -826,19 +828,19 @@ func (s *HRServer) hrRequest(method, path string, body map[string]interface{}, i
 	var out map[string]interface{}
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &out); err != nil {
-			return nil, resp.StatusCode, fmt.Errorf("invalid hr-api response: %v", err)
+			return nil, resp.StatusCode, fmt.Errorf("invalid staffing-api response: %v", err)
 		}
 	}
 	return out, resp.StatusCode, nil
 }
 
-// hrGet is a GET against hr-api.
-func (s *HRServer) hrGet(path string) (map[string]interface{}, int, error) {
-	return s.hrRequest(http.MethodGet, path, nil, "")
+// apiGet is a GET against staffing-api.
+func (s *ToolServer) apiGet(path string) (map[string]interface{}, int, error) {
+	return s.apiRequest(http.MethodGet, path, nil, "")
 }
 
-// hrErrorMessage extracts the error text hr-api puts in {"error": ...}.
-func hrErrorMessage(body map[string]interface{}) string {
+// apiErrorMessage extracts the error text staffing-api puts in {"error": ...}.
+func apiErrorMessage(body map[string]interface{}) string {
 	if body != nil {
 		if e, ok := body["error"].(string); ok && e != "" {
 			return e
@@ -847,29 +849,29 @@ func hrErrorMessage(body map[string]interface{}) string {
 	return "unknown error"
 }
 
-// upstreamFailure maps an hr-api transport error or non-2xx status to a
-// ToolResponse. notFoundMsg, when set, replaces hr-api's own 404 text.
+// upstreamFailure maps a staffing-api transport error or non-2xx status to a
+// ToolResponse. notFoundMsg, when set, replaces staffing-api's own 404 text.
 func upstreamFailure(status int, body map[string]interface{}, err error, notFoundMsg string) ToolResponse {
 	if err != nil {
-		log.Printf("❌ hr-api call failed: %v", err)
-		return failf(CodeUpstream, "hr-api call failed: %v", err)
+		log.Printf("❌ staffing-api call failed: %v", err)
+		return failf(CodeUpstream, "staffing-api call failed: %v", err)
 	}
-	msg := hrErrorMessage(body)
-	log.Printf("⚠️  hr-api returned HTTP %d: %s", status, msg)
+	msg := apiErrorMessage(body)
+	log.Printf("⚠️  staffing-api returned HTTP %d: %s", status, msg)
 	switch {
 	case status == http.StatusNotFound:
 		if notFoundMsg != "" {
 			return fail(CodeNotFound, notFoundMsg)
 		}
-		return failf(CodeNotFound, "hr-api: %s", msg)
+		return failf(CodeNotFound, "staffing-api: %s", msg)
 	case status == http.StatusBadRequest:
-		return failf(CodeValidation, "hr-api rejected the request (HTTP 400): %s", msg)
+		return failf(CodeValidation, "staffing-api rejected the request (HTTP 400): %s", msg)
 	default:
-		return failf(CodeUpstream, "hr-api error (HTTP %d): %s", status, msg)
+		return failf(CodeUpstream, "staffing-api error (HTTP %d): %s", status, msg)
 	}
 }
 
-// listOf extracts an array-of-objects field from an hr-api response.
+// listOf extracts an array-of-objects field from a staffing-api response.
 func listOf(body map[string]interface{}, key string) ([]map[string]interface{}, bool) {
 	raw, ok := body[key].([]interface{})
 	if !ok {
@@ -898,7 +900,7 @@ func requireSession(params map[string]interface{}) (string, ToolResponse, bool) 
 }
 
 // toolDefineProject saves project requirements to the session context.
-func (s *HRServer) toolDefineProject(params map[string]interface{}) ToolResponse {
+func (s *ToolServer) toolDefineProject(params map[string]interface{}) ToolResponse {
 	sessionID, resp, ok := requireSession(params)
 	if !ok {
 		return resp
@@ -975,8 +977,8 @@ func (s *HRServer) toolDefineProject(params map[string]interface{}) ToolResponse
 	})
 }
 
-// toolSearchEmployees searches employees via the hr-api employees endpoint.
-func (s *HRServer) toolSearchEmployees(params map[string]interface{}) ToolResponse {
+// toolSearchConsultants searches consultants via the staffing-api consultants endpoint.
+func (s *ToolServer) toolSearchConsultants(params map[string]interface{}) ToolResponse {
 	sessionID, resp, ok := requireSession(params)
 	if !ok {
 		return resp
@@ -993,176 +995,176 @@ func (s *HRServer) toolSearchEmployees(params map[string]interface{}) ToolRespon
 
 	query := url.Values{}
 	if len(skills) > 0 {
-		query.Set("competenze", strings.Join(skills, ","))
+		query.Set("skills", strings.Join(skills, ","))
 	}
-	if disponibile, ok := params["disponibile"].(bool); ok {
-		query.Set("disponibile", strconv.FormatBool(disponibile))
+	if available, ok := params["available"].(bool); ok {
+		query.Set("available", strconv.FormatBool(available))
 	}
-	if ruolo, ok := params["ruolo"].(string); ok && ruolo != "" {
-		query.Set("ruolo", ruolo)
+	if role, ok := params["role"].(string); ok && role != "" {
+		query.Set("role", role)
 	}
-	path := "/api/dipendenti"
+	path := "/api/consultants"
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
 
-	body, status, err := s.hrGet(path)
+	body, status, err := s.apiGet(path)
 	if err != nil || status != http.StatusOK {
 		return upstreamFailure(status, body, err, "")
 	}
 
-	// hr-api applies the competenze/disponibile/ruolo filters server-side, so
+	// staffing-api applies the skills/available/role filters server-side, so
 	// the returned list is already the matching set.
-	employees, ok := listOf(body, "dipendenti")
+	consultants, ok := listOf(body, "consultants")
 	if !ok {
-		return fail(CodeUpstream, "Invalid API response format (missing 'dipendenti')")
+		return fail(CodeUpstream, "Invalid API response format (missing 'consultants')")
 	}
-	log.Printf("📦 hr-api returned %d employees matching criteria", len(employees))
+	log.Printf("📦 staffing-api returned %d consultants matching criteria", len(consultants))
 
 	// Save a CONDENSED copy in the session (keeps the context small).
-	s.saveSearchResults(sessionID, condenseEmployees(employees))
+	s.saveSearchResults(sessionID, condenseConsultants(consultants))
 
 	return succeed(map[string]interface{}{
-		"employees":        employees,
+		"consultants":      consultants,
 		"skills":           skills,
-		"count":            len(employees),
-		"total_unfiltered": len(employees),
+		"count":            len(consultants),
+		"total_unfiltered": len(consultants),
 	})
 }
 
-// toolGetEmployeeByName finds employees by first and/or last name.
-func (s *HRServer) toolGetEmployeeByName(params map[string]interface{}) ToolResponse {
+// toolGetConsultantByName finds consultants by first and/or last name.
+func (s *ToolServer) toolGetConsultantByName(params map[string]interface{}) ToolResponse {
 	sessionID, resp, ok := requireSession(params)
 	if !ok {
 		return resp
 	}
-	nome, hasNome := params["nome"].(string)
-	cognome, hasCognome := params["cognome"].(string)
-	hasNome = hasNome && strings.TrimSpace(nome) != ""
-	hasCognome = hasCognome && strings.TrimSpace(cognome) != ""
-	if !hasNome && !hasCognome {
-		return fail(CodeValidation, "At least one of 'nome' or 'cognome' parameter required")
+	firstName, hasFirst := params["first_name"].(string)
+	lastName, hasLast := params["last_name"].(string)
+	hasFirst = hasFirst && strings.TrimSpace(firstName) != ""
+	hasLast = hasLast && strings.TrimSpace(lastName) != ""
+	if !hasFirst && !hasLast {
+		return fail(CodeValidation, "At least one of 'first_name' or 'last_name' parameter required")
 	}
 
-	body, status, err := s.hrGet("/api/dipendenti")
+	body, status, err := s.apiGet("/api/consultants")
 	if err != nil || status != http.StatusOK {
 		return upstreamFailure(status, body, err, "")
 	}
-	employees, ok := listOf(body, "dipendenti")
+	consultants, ok := listOf(body, "consultants")
 	if !ok {
-		return fail(CodeUpstream, "Could not extract employees from API response")
+		return fail(CodeUpstream, "Could not extract consultants from API response")
 	}
 
 	matched := []map[string]interface{}{}
-	for _, emp := range employees {
-		empNome, _ := emp["nome"].(string)
-		empCognome, _ := emp["cognome"].(string)
-		nameMatch := !hasNome || strings.EqualFold(strings.TrimSpace(empNome), strings.TrimSpace(nome))
-		cognomeMatch := !hasCognome || strings.EqualFold(strings.TrimSpace(empCognome), strings.TrimSpace(cognome))
-		if nameMatch && cognomeMatch {
-			matched = append(matched, emp)
+	for _, con := range consultants {
+		conFirst, _ := con["first_name"].(string)
+		conLast, _ := con["last_name"].(string)
+		firstMatch := !hasFirst || strings.EqualFold(strings.TrimSpace(conFirst), strings.TrimSpace(firstName))
+		lastMatch := !hasLast || strings.EqualFold(strings.TrimSpace(conLast), strings.TrimSpace(lastName))
+		if firstMatch && lastMatch {
+			matched = append(matched, con)
 		}
 	}
-	log.Printf("✅ Found %d employees matching name criteria", len(matched))
+	log.Printf("✅ Found %d consultants matching name criteria", len(matched))
 
-	s.saveSearchResults(sessionID, condenseEmployees(matched))
+	s.saveSearchResults(sessionID, condenseConsultants(matched))
 
 	return succeed(map[string]interface{}{
-		"employees": matched,
-		"count":     len(matched),
-		"query":     map[string]string{"nome": nome, "cognome": cognome},
+		"consultants": matched,
+		"count":       len(matched),
+		"query":       map[string]string{"first_name": firstName, "last_name": lastName},
 	})
 }
 
-// fetchTenders returns the full tender list from hr-api.
-func (s *HRServer) fetchTenders() ([]map[string]interface{}, map[string]interface{}, ToolResponse, bool) {
-	body, status, err := s.hrGet("/api/gare")
+// fetchEngagements returns the full engagement list from staffing-api.
+func (s *ToolServer) fetchEngagements() ([]map[string]interface{}, map[string]interface{}, ToolResponse, bool) {
+	body, status, err := s.apiGet("/api/engagements")
 	if err != nil || status != http.StatusOK {
 		return nil, nil, upstreamFailure(status, body, err, ""), false
 	}
-	tenders, ok := listOf(body, "tenders")
+	engagements, ok := listOf(body, "engagements")
 	if !ok {
-		return nil, nil, fail(CodeUpstream, "Invalid API response format (missing 'tenders')"), false
+		return nil, nil, fail(CodeUpstream, "Invalid API response format (missing 'engagements')"), false
 	}
-	return tenders, body, ToolResponse{}, true
+	return engagements, body, ToolResponse{}, true
 }
 
-// toolAnalyzeSkillGap analyses the coverage of one tender.
-func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolResponse {
+// toolAnalyzeSkillGap analyses the staffing coverage of one engagement.
+func (s *ToolServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolResponse {
 	sessionID, resp, ok := requireSession(params)
 	if !ok {
 		return resp
 	}
-	tenderID, ok := params["tender_id"].(string)
-	if !ok || strings.TrimSpace(tenderID) == "" {
-		return fail(CodeValidation, "tender_id parameter required")
+	engagementID, ok := params["engagement_id"].(string)
+	if !ok || strings.TrimSpace(engagementID) == "" {
+		return fail(CodeValidation, "engagement_id parameter required")
 	}
-	log.Printf("🔍 Analyzing skill gap for tender: %s", tenderID)
+	log.Printf("🔍 Analyzing skill gap for engagement: %s", engagementID)
 
-	tenders, _, resp, ok := s.fetchTenders()
+	engagements, _, resp, ok := s.fetchEngagements()
 	if !ok {
 		return resp
 	}
 	var target map[string]interface{}
-	for _, t := range tenders {
-		if tid, ok := t["tender_id"].(string); ok && strings.EqualFold(tid, tenderID) {
-			target = t
+	for _, e := range engagements {
+		if eid, ok := e["engagement_id"].(string); ok && strings.EqualFold(eid, engagementID) {
+			target = e
 			break
 		}
 	}
 	if target == nil {
-		return failf(CodeNotFound, "Tender %s not found. Check the ID and try again.", tenderID)
+		return failf(CodeNotFound, "Engagement %s not found. Check the ID and try again.", engagementID)
 	}
-	log.Printf("✅ Found tender: %v - %v", target["tender_id"], target["tender_name"])
+	log.Printf("✅ Found engagement: %v - %v", target["engagement_id"], target["engagement_name"])
 
-	statoCopertura, ok := target["stato_copertura"].(map[string]interface{})
+	coverage, ok := target["staffing_coverage"].(map[string]interface{})
 	if !ok {
-		return fail(CodeUpstream, "Missing stato_copertura in tender data")
+		return fail(CodeUpstream, "Missing staffing_coverage in engagement data")
 	}
-	coperto, _ := statoCopertura["coperto"].(bool)
-	gapTotali := 0
-	if gt, ok := statoCopertura["gap_totali"].(float64); ok {
-		gapTotali = int(gt)
+	covered, _ := coverage["covered"].(bool)
+	gapCount := 0
+	if gc, ok := coverage["gap_count"].(float64); ok {
+		gapCount = int(gc)
 	}
 
 	requiredSkills := []string{}
-	if compReq, ok := target["required_skills"].([]interface{}); ok {
-		for _, c := range compReq {
-			if skill, ok := c.(string); ok {
+	if reqSkills, ok := target["required_skills"].([]interface{}); ok {
+		for _, rs := range reqSkills {
+			if skill, ok := rs.(string); ok {
 				requiredSkills = append(requiredSkills, skill)
 			}
 		}
 	}
 	missingSkills := []string{}
-	if !coperto && gapTotali > 0 {
+	if !covered && gapCount > 0 {
 		missingSkills = append(missingSkills, requiredSkills...)
 	}
 
 	gapData := map[string]interface{}{
-		"tender_id":           target["tender_id"],
-		"tender_name":         target["tender_name"],
-		"coperto":             coperto,
-		"gap_totali":          gapTotali,
-		"competenze_mancanti": missingSkills,
-		"required_skills":     target["required_skills"],
-		"risorse_assegnate":   target["risorse_assegnate"],
+		"engagement_id":        target["engagement_id"],
+		"engagement_name":      target["engagement_name"],
+		"covered":              covered,
+		"gap_count":            gapCount,
+		"missing_skills":       missingSkills,
+		"required_skills":      target["required_skills"],
+		"assigned_consultants": target["assigned_consultants"],
 	}
 
-	// Rank internal employees by how many of the required skills they hold,
-	// with a minimum threshold so that "ANY skill" does not return everyone.
-	matchingEmployees := []interface{}{}
+	// Rank consultants by how many of the required skills they hold, with a
+	// minimum threshold so that "ANY skill" does not return everyone.
+	matchingConsultants := []interface{}{}
 	if len(requiredSkills) > 0 {
-		log.Printf("🔍 Searching employees with ANY of required skills: %v", requiredSkills)
-		employeesResp := s.toolSearchEmployees(map[string]interface{}{
+		log.Printf("🔍 Searching consultants with ANY of required skills: %v", requiredSkills)
+		consultantsResp := s.toolSearchConsultants(map[string]interface{}{
 			"session_id": sessionID,
 			"skills":     requiredSkills,
 		})
-		if employeesResp.Success {
-			if result, ok := employeesResp.Result.(map[string]interface{}); ok {
-				if employees, ok := result["employees"].([]map[string]interface{}); ok && len(employees) > 0 {
-					log.Printf("✅ Found %d employees matching any of the requested skills, applying score threshold", len(employees))
-					matchingEmployees = rankEmployeesBySkills(employees, requiredSkills, 10)
-					log.Printf("✅ Selected %d top employees for gap analysis", len(matchingEmployees))
+		if consultantsResp.Success {
+			if result, ok := consultantsResp.Result.(map[string]interface{}); ok {
+				if consultants, ok := result["consultants"].([]map[string]interface{}); ok && len(consultants) > 0 {
+					log.Printf("✅ Found %d consultants matching any of the requested skills, applying score threshold", len(consultants))
+					matchingConsultants = rankConsultantsBySkills(consultants, requiredSkills, 10)
+					log.Printf("✅ Selected %d top consultants for gap analysis", len(matchingConsultants))
 				}
 			}
 		}
@@ -1172,8 +1174,8 @@ func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolRespon
 	courses := []interface{}{}
 	if len(missingSkills) > 0 {
 		coursesResp := s.toolGetCourseRecommendations(map[string]interface{}{
-			"session_id":          sessionID,
-			"competenza_mancante": missingSkills[0],
+			"session_id":    sessionID,
+			"missing_skill": missingSkills[0],
 		})
 		if coursesResp.Success {
 			if result, ok := coursesResp.Result.(map[string]interface{}); ok {
@@ -1184,37 +1186,37 @@ func (s *HRServer) toolAnalyzeSkillGap(params map[string]interface{}) ToolRespon
 		}
 	}
 
-	log.Printf("✅ Gap analysis completed for %s", tenderID)
+	log.Printf("✅ Gap analysis completed for %s", engagementID)
 	return succeed(map[string]interface{}{
-		"tender_id":           tenderID,
-		"gap_analysis":        gapData,
-		"missing_skills":      missingSkills,
-		"matching_employees":  matchingEmployees,
-		"course_suggestions":  courses,
-		"recommendation_type": "upskilling",
+		"engagement_id":        engagementID,
+		"gap_analysis":         gapData,
+		"missing_skills":       missingSkills,
+		"matching_consultants": matchingConsultants,
+		"course_suggestions":   courses,
+		"recommendation_type":  "upskilling",
 	})
 }
 
-// rankEmployeesBySkills scores each employee by the number of required
+// rankConsultantsBySkills scores each consultant by the number of required
 // skills they hold, applies a minimum threshold (2 when 3+ skills are
-// required, else 1) and returns at most max employees, best first.
-func rankEmployeesBySkills(employees []map[string]interface{}, requiredSkills []string, max int) []interface{} {
-	type scoredEmployee struct {
+// required, else 1) and returns at most max consultants, best first.
+func rankConsultantsBySkills(consultants []map[string]interface{}, requiredSkills []string, max int) []interface{} {
+	type scoredConsultant struct {
 		data  map[string]interface{}
 		score int
 	}
-	var scored []scoredEmployee
-	for _, emp := range employees {
+	var scored []scoredConsultant
+	for _, con := range consultants {
 		matched := 0
-		if competenze, ok := emp["competenze"].([]interface{}); ok {
-			for _, comp := range competenze {
-				compMap, ok := comp.(map[string]interface{})
+		if conSkills, ok := con["skills"].([]interface{}); ok {
+			for _, cs := range conSkills {
+				skillMap, ok := cs.(map[string]interface{})
 				if !ok {
 					continue
 				}
-				compNome, _ := compMap["nome"].(string)
+				skillName, _ := skillMap["name"].(string)
 				for _, req := range requiredSkills {
-					if strings.EqualFold(compNome, req) {
+					if strings.EqualFold(skillName, req) {
 						matched++
 						break
 					}
@@ -1222,7 +1224,7 @@ func rankEmployeesBySkills(employees []map[string]interface{}, requiredSkills []
 			}
 		}
 		if matched > 0 {
-			scored = append(scored, scoredEmployee{data: emp, score: matched})
+			scored = append(scored, scoredConsultant{data: con, score: matched})
 		}
 	}
 	sort.SliceStable(scored, func(i, j int) bool { return scored[i].score > scored[j].score })
@@ -1232,11 +1234,11 @@ func rankEmployeesBySkills(employees []map[string]interface{}, requiredSkills []
 		minScore = 2
 	}
 	out := []interface{}{}
-	for _, se := range scored {
-		if se.score < minScore {
+	for _, sc := range scored {
+		if sc.score < minScore {
 			continue
 		}
-		out = append(out, se.data)
+		out = append(out, sc.data)
 		if len(out) >= max {
 			break
 		}
@@ -1244,151 +1246,151 @@ func rankEmployeesBySkills(employees []map[string]interface{}, requiredSkills []
 	return out
 }
 
-// toolGetCourseRecommendations gets course recommendations from hr-api.
-func (s *HRServer) toolGetCourseRecommendations(params map[string]interface{}) ToolResponse {
+// toolGetCourseRecommendations gets course recommendations from staffing-api.
+func (s *ToolServer) toolGetCourseRecommendations(params map[string]interface{}) ToolResponse {
 	if _, resp, ok := requireSession(params); !ok {
 		return resp
 	}
-	competenza, ok := params["competenza_mancante"].(string)
-	if !ok || strings.TrimSpace(competenza) == "" {
-		// Fallback accepted for robustness: some models use 'competenza_target'.
-		competenza, ok = params["competenza_target"].(string)
-		if !ok || strings.TrimSpace(competenza) == "" {
-			return fail(CodeValidation, "competenza_mancante parameter required")
+	skill, ok := params["missing_skill"].(string)
+	if !ok || strings.TrimSpace(skill) == "" {
+		// Fallback accepted for robustness: some models use 'target_skill'.
+		skill, ok = params["target_skill"].(string)
+		if !ok || strings.TrimSpace(skill) == "" {
+			return fail(CodeValidation, "missing_skill parameter required")
 		}
-		log.Printf("⚠️  Using 'competenza_target' parameter (should be 'competenza_mancante')")
+		log.Printf("⚠️  Using 'target_skill' parameter (should be 'missing_skill')")
 	}
-	if len(competenza) > 200 {
-		return fail(CodeValidation, "competenza_mancante: max 200 characters")
+	if len(skill) > 200 {
+		return fail(CodeValidation, "missing_skill: max 200 characters")
 	}
 
-	body, status, err := s.hrGet("/api/corsi/raccomandazioni?competenza_mancante=" + url.QueryEscape(competenza))
+	body, status, err := s.apiGet("/api/courses/recommendations?missing_skill=" + url.QueryEscape(skill))
 	if err != nil || status != http.StatusOK {
 		return upstreamFailure(status, body, err, "")
 	}
-	log.Printf("✅ Found course recommendations for %s", competenza)
+	log.Printf("✅ Found course recommendations for %s", skill)
 
 	return succeed(map[string]interface{}{
-		"courses":             body,
-		"competenza_mancante": competenza,
+		"courses":       body,
+		"missing_skill": skill,
 	})
 }
 
-// toolListAllTenders retrieves all planned gare without filters.
-func (s *HRServer) toolListAllTenders(params map[string]interface{}) ToolResponse {
+// toolListAllEngagements retrieves all engagements without filters.
+func (s *ToolServer) toolListAllEngagements(params map[string]interface{}) ToolResponse {
 	sessionID, resp, ok := requireSession(params)
 	if !ok {
 		return resp
 	}
-	log.Printf("📋 Listing all gare for session: %s", sessionID)
+	log.Printf("📋 Listing all engagements for session: %s", sessionID)
 
-	tenders, body, resp, ok := s.fetchTenders()
+	engagements, body, resp, ok := s.fetchEngagements()
 	if !ok {
 		return resp
 	}
-	log.Printf("✅ Successfully retrieved %v gare", body["totale"])
-	s.saveTenders(sessionID, tenders)
+	log.Printf("✅ Successfully retrieved %v engagements", body["total"])
+	s.saveEngagements(sessionID, engagements)
 	return succeed(body)
 }
 
-// toolListIncompleteTenders retrieves only gare with coverage gaps.
-func (s *HRServer) toolListIncompleteTenders(params map[string]interface{}) ToolResponse {
+// toolListUnderstaffedEngagements retrieves only engagements with staffing gaps.
+func (s *ToolServer) toolListUnderstaffedEngagements(params map[string]interface{}) ToolResponse {
 	sessionID, resp, ok := requireSession(params)
 	if !ok {
 		return resp
 	}
-	log.Printf("📋 Listing incomplete gare (with gaps) for session: %s", sessionID)
+	log.Printf("📋 Listing understaffed engagements (with gaps) for session: %s", sessionID)
 
-	tenders, _, resp, ok := s.fetchTenders()
+	engagements, _, resp, ok := s.fetchEngagements()
 	if !ok {
 		return resp
 	}
-	incomplete := make([]map[string]interface{}, 0)
-	for _, t := range tenders {
-		if sc, ok := t["stato_copertura"].(map[string]interface{}); ok {
-			if coperto, ok := sc["coperto"].(bool); ok && !coperto {
-				incomplete = append(incomplete, t)
+	understaffed := make([]map[string]interface{}, 0)
+	for _, e := range engagements {
+		if sc, ok := e["staffing_coverage"].(map[string]interface{}); ok {
+			if covered, ok := sc["covered"].(bool); ok && !covered {
+				understaffed = append(understaffed, e)
 			}
 		}
 	}
-	log.Printf("✅ Found %d incomplete gare out of %d total", len(incomplete), len(tenders))
-	s.saveTenders(sessionID, incomplete)
+	log.Printf("✅ Found %d understaffed engagements out of %d total", len(understaffed), len(engagements))
+	s.saveEngagements(sessionID, understaffed)
 
 	return succeed(map[string]interface{}{
-		"tenders": incomplete,
-		"totale":  len(incomplete),
+		"engagements": understaffed,
+		"total":       len(understaffed),
 	})
 }
 
-// toolListJobPositions lists job positions with optional stato/urgenza filters.
-func (s *HRServer) toolListJobPositions(params map[string]interface{}) ToolResponse {
+// toolListStaffingRequests lists staffing requests with optional status/urgency filters.
+func (s *ToolServer) toolListStaffingRequests(params map[string]interface{}) ToolResponse {
 	if _, resp, ok := requireSession(params); !ok {
 		return resp
 	}
 	// Validate the filters too: an out-of-enum value would silently return an
-	// empty list, which the model would read as "no positions".
+	// empty list, which the model would read as "no requests".
 	v := newValidator(params)
-	stato, hasStato := v.optEnum("stato", enumStatoJob)
-	urgenza, hasUrgenza := v.optEnum("urgenza", enumUrgenza)
+	reqStatus, hasStatus := v.optEnum("status", enumRequestStatus)
+	urgency, hasUrgency := v.optEnum("urgency", enumUrgency)
 	if resp, bad := v.result(); bad {
 		return resp
 	}
 	query := url.Values{}
-	if hasStato {
-		query.Set("stato", stato)
+	if hasStatus {
+		query.Set("status", reqStatus)
 	}
-	if hasUrgenza {
-		query.Set("urgenza", urgenza)
+	if hasUrgency {
+		query.Set("urgency", urgency)
 	}
-	path := "/api/job-positions"
+	path := "/api/staffing-requests"
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
 
-	body, status, err := s.hrGet(path)
+	body, status, err := s.apiGet(path)
 	if err != nil || status != http.StatusOK {
 		return upstreamFailure(status, body, err, "")
 	}
-	log.Printf("✅ Job positions retrieved successfully")
+	log.Printf("✅ Staffing requests retrieved successfully")
 	return succeed(body)
 }
 
-// toolGetJobPositionDetails retrieves one job position by id.
-func (s *HRServer) toolGetJobPositionDetails(params map[string]interface{}) ToolResponse {
+// toolGetStaffingRequestDetails retrieves one staffing request by id.
+func (s *ToolServer) toolGetStaffingRequestDetails(params map[string]interface{}) ToolResponse {
 	if _, resp, ok := requireSession(params); !ok {
 		return resp
 	}
-	id, ok := params["id_job_position"].(string)
+	id, ok := params["staffing_request_id"].(string)
 	if !ok || strings.TrimSpace(id) == "" {
-		return fail(CodeValidation, "id_job_position is required")
+		return fail(CodeValidation, "staffing_request_id is required")
 	}
-	body, status, err := s.hrGet("/api/job-positions/" + url.PathEscape(id))
+	body, status, err := s.apiGet("/api/staffing-requests/" + url.PathEscape(id))
 	if err != nil || status != http.StatusOK {
-		return upstreamFailure(status, body, err, fmt.Sprintf("Job position '%s' not found", id))
+		return upstreamFailure(status, body, err, fmt.Sprintf("Staffing request '%s' not found", id))
 	}
-	log.Printf("✅ Job position details retrieved: %s", id)
+	log.Printf("✅ Staffing request details retrieved: %s", id)
 	return succeed(body)
 }
 
-// toolListJobApplications lists the applications for one job position.
-func (s *HRServer) toolListJobApplications(params map[string]interface{}) ToolResponse {
+// toolListStaffingProposals lists the proposals for one staffing request.
+func (s *ToolServer) toolListStaffingProposals(params map[string]interface{}) ToolResponse {
 	if _, resp, ok := requireSession(params); !ok {
 		return resp
 	}
-	id, ok := params["id_job_position"].(string)
+	id, ok := params["staffing_request_id"].(string)
 	if !ok || strings.TrimSpace(id) == "" {
-		return fail(CodeValidation, "id_job_position is required")
+		return fail(CodeValidation, "staffing_request_id is required")
 	}
-	body, status, err := s.hrGet("/api/job-positions/" + url.PathEscape(id) + "/candidature")
+	body, status, err := s.apiGet("/api/staffing-requests/" + url.PathEscape(id) + "/proposals")
 	if err != nil || status != http.StatusOK {
-		return upstreamFailure(status, body, err, fmt.Sprintf("Job position '%s' not found", id))
+		return upstreamFailure(status, body, err, fmt.Sprintf("Staffing request '%s' not found", id))
 	}
-	log.Printf("✅ Job applications retrieved for: %s", id)
+	log.Printf("✅ Staffing proposals retrieved for: %s", id)
 	return succeed(body)
 }
 
 // ============================================================================
-// Input validation (used by the mutating tools before any hr-api call)
+// Input validation (used by the mutating tools before any staffing-api call)
 // ============================================================================
 
 const (
@@ -1592,15 +1594,15 @@ func (v *validator) optStringArray(key string) ([]string, bool) {
 	return out, true
 }
 
-// idRe is the accepted shape of an entity id (EMP-12345, TENDER-2026-001,
-// JP-2026-003, CORSO-K8S-201...): letters, digits, '-', '_', '.'.
+// idRe is the accepted shape of an entity id (CON-10001, ENG-2026-001,
+// SR-2026-003, COURSE-K8S-201...): letters, digits, '-', '_', '.'.
 var idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
 
 // requireID returns a mandatory entity id.
 func (v *validator) requireID(key string) string {
 	s := v.requireString(key, 100)
 	if s != "" && !idRe.MatchString(s) {
-		v.addf("%s: invalid identifier %q (expected e.g. EMP-12345, TENDER-2026-001, JP-2026-003)", key, s)
+		v.addf("%s: invalid identifier %q (expected e.g. CON-10001, ENG-2026-001, SR-2026-003)", key, s)
 		return ""
 	}
 	return s
@@ -1635,7 +1637,7 @@ func (v *validator) result() (ToolResponse, bool) {
 }
 
 // ============================================================================
-// Write tools (mutating) — persist to the hr-api service
+// Write tools (mutating) — persist to the staffing-api service
 // ============================================================================
 
 // auditWrite emits one structured log line per mutating call. It records
@@ -1653,22 +1655,22 @@ func auditWrite(sessionID, tool, idempotencyKey string, status int, err error, b
 		outcome = "error"
 	}
 	entry := map[string]interface{}{
-		"event":           "write_audit",
-		"ts":              time.Now().UTC().Format(time.RFC3339),
-		"session_id":      sessionID,
-		"tool":            tool,
-		"idempotency_key": idempotencyKey,
-		"hr_api_status":   status,
-		"outcome":         outcome,
-		"fields":          fields,
-		"ids":             ids,
+		"event":               "write_audit",
+		"ts":                  time.Now().UTC().Format(time.RFC3339),
+		"session_id":          sessionID,
+		"tool":                tool,
+		"idempotency_key":     idempotencyKey,
+		"staffing_api_status": status,
+		"outcome":             outcome,
+		"fields":              fields,
+		"ids":                 ids,
 	}
 	raw, _ := json.Marshal(entry)
 	log.Printf("AUDIT %s", raw)
 }
 
-// hrWriteResponse turns an hr-api write result into a ToolResponse.
-func hrWriteResponse(action string, result map[string]interface{}, status int, err error) ToolResponse {
+// apiWriteResponse turns a staffing-api write result into a ToolResponse.
+func apiWriteResponse(action string, result map[string]interface{}, status int, err error) ToolResponse {
 	if err != nil || status >= 400 {
 		return upstreamFailure(status, result, err, "")
 	}
@@ -1679,127 +1681,127 @@ func hrWriteResponse(action string, result map[string]interface{}, status int, e
 	})
 }
 
-func (s *HRServer) toolCreateJobPosition(params map[string]interface{}) ToolResponse {
+func (s *ToolServer) toolCreateStaffingRequest(params map[string]interface{}) ToolResponse {
 	v := newValidator(params)
 	sessionID := v.requireString("session_id", 200)
-	ruolo := v.requireString("ruolo", maxStringLen)
-	body := map[string]interface{}{"ruolo": ruolo}
+	role := v.requireString("role", maxStringLen)
+	body := map[string]interface{}{"role": role}
 	if skills, ok := v.optStringArray("required_skills"); ok {
 		body["required_skills"] = skills
 	}
-	if sede, ok := v.optString("sede", 200); ok {
-		body["sede"] = sede
+	if office, ok := v.optString("office", 200); ok {
+		body["office"] = office
 	}
-	if urgenza, ok := v.optEnum("urgenza", enumUrgenza); ok {
-		body["urgenza"] = urgenza
+	if urgency, ok := v.optEnum("urgency", enumUrgency); ok {
+		body["urgency"] = urgency
 	}
-	if contratto, ok := v.optEnum("contratto", enumContratto); ok {
-		body["contratto"] = contratto
+	if contract, ok := v.optEnum("contract_type", enumContractType); ok {
+		body["contract_type"] = contract
 	}
-	ralMin, hasMin := v.optNumber("ral_min", 0, 10_000_000)
-	ralMax, hasMax := v.optNumber("ral_max", 0, 10_000_000)
+	rateMin, hasMin := v.optNumber("daily_rate_min", 0, 10_000_000)
+	rateMax, hasMax := v.optNumber("daily_rate_max", 0, 10_000_000)
 	if hasMin {
-		body["ral_min"] = ralMin
+		body["daily_rate_min"] = rateMin
 	}
 	if hasMax {
-		body["ral_max"] = ralMax
+		body["daily_rate_max"] = rateMax
 	}
-	if hasMin && hasMax && ralMin > ralMax {
-		v.addf("ral_min: must be <= ral_max (got %v > %v)", ralMin, ralMax)
+	if hasMin && hasMax && rateMin > rateMax {
+		v.addf("daily_rate_min: must be <= daily_rate_max (got %v > %v)", rateMin, rateMax)
 	}
-	if anni, ok := v.optNumber("anni_esperienza_min", 0, 60); ok {
-		body["anni_esperienza_min"] = anni
+	if years, ok := v.optNumber("min_years_experience", 0, 60); ok {
+		body["min_years_experience"] = years
 	}
-	if ref, ok := v.optID("tender_reference"); ok {
-		body["tender_reference"] = ref
+	if ref, ok := v.optID("engagement_reference"); ok {
+		body["engagement_reference"] = ref
 	}
-	if desc, ok := v.optString("descrizione", maxStringLen); ok {
-		body["descrizione"] = desc
+	if desc, ok := v.optString("description", maxStringLen); ok {
+		body["description"] = desc
 	}
 	idem := v.idempotencyKey()
 	if resp, bad := v.result(); bad {
 		return resp
 	}
 
-	log.Printf("✍️  create_job_position session=%s ruolo=%q", sessionID, ruolo)
-	result, status, err := s.hrRequest(http.MethodPost, "/api/job-positions", body, idem)
-	auditWrite(sessionID, "create_job_position", idem, status, err, body,
-		map[string]interface{}{"tender_reference": body["tender_reference"], "id_job_position": idOf(result, "id_job_position")})
-	return hrWriteResponse(fmt.Sprintf("Job position '%s' created", ruolo), result, status, err)
+	log.Printf("✍️  create_staffing_request session=%s role=%q", sessionID, role)
+	result, status, err := s.apiRequest(http.MethodPost, "/api/staffing-requests", body, idem)
+	auditWrite(sessionID, "create_staffing_request", idem, status, err, body,
+		map[string]interface{}{"engagement_reference": body["engagement_reference"], "staffing_request_id": idOf(result, "staffing_request_id")})
+	return apiWriteResponse(fmt.Sprintf("Staffing request '%s' created", role), result, status, err)
 }
 
-func (s *HRServer) toolEnrollEmployeesInCourse(params map[string]interface{}) ToolResponse {
+func (s *ToolServer) toolEnrollConsultantsInCourse(params map[string]interface{}) ToolResponse {
 	v := newValidator(params)
 	sessionID := v.requireString("session_id", 200)
-	idCorso := v.requireID("id_corso")
+	courseID := v.requireID("course_id")
 	body := map[string]interface{}{}
-	dipendenti, ok := v.optStringArray("dipendenti")
-	if !ok || len(dipendenti) == 0 {
-		if v.present("dipendenti") && ok {
-			v.addf("dipendenti: at least one employee id required")
-		} else if !v.present("dipendenti") {
-			v.addf("dipendenti: required")
+	consultants, ok := v.optStringArray("consultants")
+	if !ok || len(consultants) == 0 {
+		if v.present("consultants") && ok {
+			v.addf("consultants: at least one consultant id required")
+		} else if !v.present("consultants") {
+			v.addf("consultants: required")
 		}
 	} else {
-		for i, d := range dipendenti {
-			if !idRe.MatchString(d) {
-				v.addf("dipendenti[%d]: invalid employee id %q", i, d)
+		for i, c := range consultants {
+			if !idRe.MatchString(c) {
+				v.addf("consultants[%d]: invalid consultant id %q", i, c)
 			}
 		}
-		body["dipendenti"] = dipendenti
+		body["consultants"] = consultants
 	}
-	if d, ok := v.optDate("data_inizio"); ok {
-		body["data_inizio"] = d
+	if d, ok := v.optDate("start_date"); ok {
+		body["start_date"] = d
 	}
 	idem := v.idempotencyKey()
 	if resp, bad := v.result(); bad {
 		return resp
 	}
 
-	log.Printf("✍️  enroll_employees_in_course session=%s corso=%s n=%d", sessionID, idCorso, len(dipendenti))
-	result, status, err := s.hrRequest(http.MethodPost, "/api/corsi/"+url.PathEscape(idCorso)+"/iscrizioni", body, idem)
-	auditWrite(sessionID, "enroll_employees_in_course", idem, status, err, body,
-		map[string]interface{}{"id_corso": idCorso, "dipendenti": dipendenti, "iscrizione_id": idOf(result, "iscrizione_id")})
-	return hrWriteResponse("Course enrollment registered", result, status, err)
+	log.Printf("✍️  enroll_consultants_in_course session=%s course=%s n=%d", sessionID, courseID, len(consultants))
+	result, status, err := s.apiRequest(http.MethodPost, "/api/courses/"+url.PathEscape(courseID)+"/enrollments", body, idem)
+	auditWrite(sessionID, "enroll_consultants_in_course", idem, status, err, body,
+		map[string]interface{}{"course_id": courseID, "consultants": consultants, "enrollment_id": idOf(result, "enrollment_id")})
+	return apiWriteResponse("Course enrollment registered", result, status, err)
 }
 
-func (s *HRServer) toolUpdateEmployeeAvailability(params map[string]interface{}) ToolResponse {
+func (s *ToolServer) toolUpdateConsultantAvailability(params map[string]interface{}) ToolResponse {
 	v := newValidator(params)
 	sessionID := v.requireString("session_id", 200)
-	id := v.requireID("id_dipendente")
+	id := v.requireID("consultant_id")
 	body := map[string]interface{}{}
-	body["disponibile"] = v.requireBool("disponibile")
-	if d, ok := v.optDate("data_disponibilita"); ok {
-		body["data_disponibilita"] = d
+	body["available"] = v.requireBool("available")
+	if d, ok := v.optDate("available_from"); ok {
+		body["available_from"] = d
 	}
-	if p, ok := v.optString("progetto_corrente", maxStringLen); ok {
-		body["progetto_corrente"] = p
+	if e, ok := v.optString("current_engagement", maxStringLen); ok {
+		body["current_engagement"] = e
 	}
 	idem := v.idempotencyKey()
 	if resp, bad := v.result(); bad {
 		return resp
 	}
 
-	log.Printf("✍️  update_employee_availability session=%s id=%s disponibile=%v", sessionID, id, body["disponibile"])
-	result, status, err := s.hrRequest(http.MethodPut, "/api/dipendenti/"+url.PathEscape(id)+"/disponibilita", body, idem)
-	auditWrite(sessionID, "update_employee_availability", idem, status, err, body,
-		map[string]interface{}{"id_dipendente": id})
-	return hrWriteResponse("Availability updated", result, status, err)
+	log.Printf("✍️  update_consultant_availability session=%s id=%s available=%v", sessionID, id, body["available"])
+	result, status, err := s.apiRequest(http.MethodPut, "/api/consultants/"+url.PathEscape(id)+"/availability", body, idem)
+	auditWrite(sessionID, "update_consultant_availability", idem, status, err, body,
+		map[string]interface{}{"consultant_id": id})
+	return apiWriteResponse("Availability updated", result, status, err)
 }
 
-func (s *HRServer) toolCreateTender(params map[string]interface{}) ToolResponse {
+func (s *ToolServer) toolCreateEngagement(params map[string]interface{}) ToolResponse {
 	v := newValidator(params)
 	sessionID := v.requireString("session_id", 200)
-	name := v.requireString("tender_name", maxStringLen)
-	body := map[string]interface{}{"tender_name": name}
-	if d, ok := v.optDate("data_prevista"); ok {
-		body["data_prevista"] = d
+	name := v.requireString("engagement_name", maxStringLen)
+	body := map[string]interface{}{"engagement_name": name}
+	if d, ok := v.optDate("expected_start"); ok {
+		body["expected_start"] = d
 	}
-	if p, ok := v.optEnum("priorita", enumPriorita); ok {
-		body["priorita"] = p
+	if p, ok := v.optEnum("priority", enumPriority); ok {
+		body["priority"] = p
 	}
-	if a, ok := v.optString("ambito", maxStringLen); ok {
-		body["ambito"] = a
+	if a, ok := v.optString("practice_area", maxStringLen); ok {
+		body["practice_area"] = a
 	}
 	if skills, ok := v.optStringArray("required_skills"); ok {
 		body["required_skills"] = skills
@@ -1809,41 +1811,41 @@ func (s *HRServer) toolCreateTender(params map[string]interface{}) ToolResponse 
 		return resp
 	}
 
-	log.Printf("✍️  create_tender session=%s name=%q", sessionID, name)
-	result, status, err := s.hrRequest(http.MethodPost, "/api/gare", body, idem)
-	auditWrite(sessionID, "create_tender", idem, status, err, body,
-		map[string]interface{}{"tender_id": idOf(result, "tender_id")})
-	return hrWriteResponse(fmt.Sprintf("Tender '%s' created", name), result, status, err)
+	log.Printf("✍️  create_engagement session=%s name=%q", sessionID, name)
+	result, status, err := s.apiRequest(http.MethodPost, "/api/engagements", body, idem)
+	auditWrite(sessionID, "create_engagement", idem, status, err, body,
+		map[string]interface{}{"engagement_id": idOf(result, "engagement_id")})
+	return apiWriteResponse(fmt.Sprintf("Engagement '%s' created", name), result, status, err)
 }
 
-func (s *HRServer) toolSubmitCandidature(params map[string]interface{}) ToolResponse {
+func (s *ToolServer) toolSubmitStaffingProposal(params map[string]interface{}) ToolResponse {
 	v := newValidator(params)
 	sessionID := v.requireString("session_id", 200)
-	jobID := v.requireID("id_job_position")
-	nome := v.requireString("nome_completo", maxStringLen)
-	body := map[string]interface{}{"nome_completo": nome}
+	requestID := v.requireID("staffing_request_id")
+	fullName := v.requireString("full_name", maxStringLen)
+	body := map[string]interface{}{"full_name": fullName}
 	if e, ok := v.optEmail("email"); ok {
 		body["email"] = e
 	}
 	if score, ok := v.optNumber("match_score", 0, 100); ok {
 		body["match_score"] = score
 	}
-	if anni, ok := v.optNumber("anni_esperienza", 0, 60); ok {
-		body["anni_esperienza"] = anni
+	if years, ok := v.optNumber("years_experience", 0, 60); ok {
+		body["years_experience"] = years
 	}
 	idem := v.idempotencyKey()
 	if resp, bad := v.result(); bad {
 		return resp
 	}
 
-	log.Printf("✍️  submit_candidature session=%s job=%s", sessionID, jobID)
-	result, status, err := s.hrRequest(http.MethodPost, "/api/job-positions/"+url.PathEscape(jobID)+"/candidature", body, idem)
-	auditWrite(sessionID, "submit_candidature", idem, status, err, body,
-		map[string]interface{}{"id_job_position": jobID, "id_candidatura": idOf(result, "id_candidatura")})
-	return hrWriteResponse("Application registered", result, status, err)
+	log.Printf("✍️  submit_staffing_proposal session=%s request=%s", sessionID, requestID)
+	result, status, err := s.apiRequest(http.MethodPost, "/api/staffing-requests/"+url.PathEscape(requestID)+"/proposals", body, idem)
+	auditWrite(sessionID, "submit_staffing_proposal", idem, status, err, body,
+		map[string]interface{}{"staffing_request_id": requestID, "proposal_id": idOf(result, "proposal_id")})
+	return apiWriteResponse("Proposal registered", result, status, err)
 }
 
-// idOf extracts a string id field from an hr-api response (nil when absent).
+// idOf extracts a string id field from a staffing-api response (nil when absent).
 func idOf(result map[string]interface{}, key string) interface{} {
 	if result == nil {
 		return nil
@@ -1865,27 +1867,27 @@ func getStringOrEmpty(m map[string]interface{}, key string) string {
 	return ""
 }
 
-// condenseEmployees reduces employee objects to the few fields needed to
+// condenseConsultants reduces consultant objects to the few fields needed to
 // resolve later references ("the second one"), keeping the session small.
-func condenseEmployees(employees []map[string]interface{}) []map[string]interface{} {
-	condensed := make([]map[string]interface{}, 0, len(employees))
-	for _, emp := range employees {
+func condenseConsultants(consultants []map[string]interface{}) []map[string]interface{} {
+	condensed := make([]map[string]interface{}, 0, len(consultants))
+	for _, con := range consultants {
 		c := map[string]interface{}{
-			"nome":    emp["nome"],
-			"cognome": emp["cognome"],
-			"ruolo":   emp["ruolo"],
+			"first_name": con["first_name"],
+			"last_name":  con["last_name"],
+			"role":       con["role"],
 		}
-		if id, ok := emp["id_dipendente"]; ok {
+		if id, ok := con["consultant_id"]; ok {
 			c["id"] = id
 		}
-		if competenze, ok := emp["competenze"].([]interface{}); ok && len(competenze) > 0 {
+		if conSkills, ok := con["skills"].([]interface{}); ok && len(conSkills) > 0 {
 			topSkills := make([]string, 0, 2)
-			for i, comp := range competenze {
+			for i, cs := range conSkills {
 				if i >= 2 {
 					break
 				}
-				if compMap, ok := comp.(map[string]interface{}); ok {
-					if name, ok := compMap["nome"].(string); ok {
+				if skillMap, ok := cs.(map[string]interface{}); ok {
+					if name, ok := skillMap["name"].(string); ok {
 						topSkills = append(topSkills, name)
 					}
 				}
@@ -1951,18 +1953,18 @@ func extractSkillsFromText(text string) []string {
 // Entry point
 // ============================================================================
 
-// runHRMCPServer starts the Crewline HR tool server.
-func runHRMCPServer() {
+// runToolServer starts the Crewline tool server.
+func runToolServer() {
 	cfg := configFromEnv()
-	server := NewHRServer(cfg)
+	server := NewToolServer(cfg)
 
 	port := getenvDefault("MCP_PORT", "8083")
 	if !strings.HasPrefix(port, ":") {
 		port = ":" + port
 	}
-	log.Printf("🚀 Crewline HR tool server starting on %s", port)
+	log.Printf("🚀 Crewline tool server starting on %s", port)
 	log.Printf("📋 Endpoints: /health, /context, /list_tools, /execute_tool (%d tools)", len(toolDefinitions()))
-	log.Printf("🔗 hr-api URL: %s", cfg.HRAPIURL)
+	log.Printf("🔗 staffing-api URL: %s", cfg.StaffingAPIURL)
 	if cfg.SharedToken != "" {
 		log.Printf("🔒 X-Agent-Token required on /execute_tool")
 	} else if strings.EqualFold(os.Getenv("ALLOW_INSECURE_TOOL_SERVER"), "true") {

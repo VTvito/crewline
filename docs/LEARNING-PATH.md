@@ -26,14 +26,14 @@ arguments.
 
 - `flask-agent/app.py`: `chat_stream()`, then `_prepare_turn()`
 
-Rate limit, client identity from the `hr_client_id` cookie, language and model validation, and
+Rate limit, client identity from the `crewline_client_id` cookie, language and model validation, and
 the tool list for this turn. `POST /chat` goes through the same preparation and drains the
 same generator, which is why there is no second code path.
 
 ### 3. Tools are discovered, not hardcoded
 
 - `flask-agent/mcp_client.py`: `discover_tools()`, `convert_to_openai_tools()`
-- `mcp-server/mcp_hr_server.go`: `toolDefinitions()`
+- `mcp-server/tool_server.go`: `toolDefinitions()`
 
 The Go file is the single source of truth for tools. Flask fetches the list (cached for
 `TOOLS_CACHE_TTL` seconds) and converts each definition into an OpenAI tool schema. This is
@@ -64,12 +64,13 @@ and what happens when each one runs out. The generator yields `(kind, payload)` 
 ### 6. A read tool runs
 
 - `mcp_client.py`: `execute_tool()`
-- `mcp_hr_server.go`: `handleToolExecution()`, `authorized()`, `dispatch()`, `toolSearchEmployees()`, `hrRequest()`
-- `hr-api/handlers.go`: `listEmployees()`
+- `tool_server.go`: `handleToolExecution()`, `authorized()`, `dispatch()`, `toolSearchConsultants()`, `apiRequest()`
+- `staffing-api/handlers.go`: `listConsultants()`
 
 Three hops. Note that `session_id` is set by Flask, never taken from the model, and that the
-tool server condenses the raw records before returning them: its output is shaped for a
-model, which is the reason it is a separate service from `hr-api`.
+tool server returns the matching records and keeps a condensed copy of them in its session
+context (`condenseConsultants()`): shaping and remembering data for a model is its job, which
+is the reason it is a separate service from `staffing-api`.
 
 ### 7. The result goes back to the model as data
 
@@ -107,12 +108,12 @@ them back. [ADR 0003](adr/0003-server-side-pending-actions-for-hitl.md) covers t
 
 - `app.py`: `chat_confirm()`
 - `chat_store.py`: `claim_pending_action()`, `add_audit_entry()`
-- `mcp_hr_server.go`: `toolCreateJobPosition()`, `newValidator()`, `auditWrite()`
-- `hr-api/handlers.go`: `writeGuard()`, `idempotencyMiddleware()`, `createJobPosition()`
+- `tool_server.go`: `toolCreateStaffingRequest()`, `newValidator()`, `auditWrite()`
+- `staffing-api/handlers.go`: `writeGuard()`, `idempotencyMiddleware()`, `createStaffingRequest()`
 
 `/chat/confirm` takes a token and a decision. The claim is atomic, so a second click gets a
 409. The stored arguments are executed, with the token forwarded as `Idempotency-Key` so that
-`hr-api` replays its first response instead of writing twice. Both a confirmation and a
+`staffing-api` replays its first response instead of writing twice. Both a confirmation and a
 cancellation produce an audit row. Then the model gets one call, with tools disabled, to
 phrase the outcome: the loop does not resume.
 
@@ -122,8 +123,8 @@ phrase the outcome: the loop does not resume.
 - `tests/test_app_turn.py::test_sse_read_tool_turn_sequence`
 - `tests/test_app_hitl.py::test_confirm_executes_stored_arguments`
 - `tests/test_chat_store_window.py`
-- `mcp-server/mcp_hr_server_test.go`: `TestIdempotencyKeyForwardedAndStripped`
-- `hr-api/handlers_test.go`: `TestCreateTenderIdempotencyReplay`
+- `mcp-server/tool_server_test.go`: `TestIdempotencyKeyForwardedAndStripped`
+- `staffing-api/handlers_test.go`: `TestCreateEngagementIdempotencyReplay`
 
 `fakes.py` is the part most worth copying into your own project: it lets you test every
 branch of a harness without a model, a network or a key.
@@ -133,12 +134,12 @@ branch of a harness without a model, a network or a key.
 | Concept | Where |
 |---|---|
 | Agent loop | `app.py`: `_turn_body()` |
-| Tool schema | `mcp_hr_server.go`: `toolDefinitions()`; `mcp_client.py`: `convert_to_openai_tools()` |
+| Tool schema | `tool_server.go`: `toolDefinitions()`; `mcp_client.py`: `convert_to_openai_tools()` |
 | Human in the loop | `app.py`: `chat_confirm()`; `chat_store.py`: `create_pending_action()`, `claim_pending_action()` |
-| Idempotency | `hr-api/handlers.go`: `idempotencyMiddleware()` |
+| Idempotency | `staffing-api/handlers.go`: `idempotencyMiddleware()` |
 | Short-term memory | `chat_store.py`: `get_recent_messages()`, `normalize_window()` |
 | Compaction | `app.py`: `maybe_autocompact()` |
-| Tool session context | `mcp_hr_server.go`: `Session`; `app.py`: `_fetch_context_info()` |
+| Tool session context | `tool_server.go`: `Session`; `app.py`: `_fetch_context_info()` |
 | Streaming protocol | `app.py`: `_llm_stream_call()`, `_sse()`; [ARCHITECTURE.md](ARCHITECTURE.md#3-one-turn-end-to-end) |
 | Trace | `chat_store.py`: `turn_events`; `GET /conversations/<id>/trace` |
 | Prompt-injection defence | `guardrails.py` |

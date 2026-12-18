@@ -1,0 +1,134 @@
+### Consultants API - Test Requests
+# Writes need the X-Agent-Token header when STAFFING_API_TOKEN is set on the service.
+@baseUrl = http://localhost:8080/api
+@token = crewline-dev-token
+
+### 1. Consultants with Java or Azure
+GET {{baseUrl}}/consultants?skills=Java,Azure
+
+###
+
+### 2. Available consultants
+GET {{baseUrl}}/consultants?available=true
+
+###
+
+### 3. Experienced consultants holding Kubernetes at expert level
+GET {{baseUrl}}/consultants?skills=Kubernetes&skill_level=expert&min_years_experience=5
+
+###
+
+### 4. No consultant matches (200, empty list)
+GET {{baseUrl}}/consultants?skills=Rust,Go&min_years_experience=10
+
+###
+
+### 5. One consultant
+GET {{baseUrl}}/consultants/CON-10001
+
+###
+
+### 6. Consultant not found (404)
+GET {{baseUrl}}/consultants/CON-99999
+
+###
+
+### 7. Create a consultant profile
+POST {{baseUrl}}/consultants
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "first_name": "Hugo",
+  "last_name": "Lambert",
+  "email": "hugo.lambert@example.com",
+  "phone": "+44 20 7946 0190",
+  "birth_date": "1992-05-18",
+  "total_years_experience": 5,
+  "role": "Full-Stack Developer",
+  "degrees": [
+    {
+      "type": "Master's degree",
+      "field": "Computer Science",
+      "university": "Aldermoor University",
+      "graduation_year": 2017
+    }
+  ],
+  "skills": [
+    {
+      "name": "React",
+      "level": "expert",
+      "years_experience": 4
+    },
+    {
+      "name": "Node.js",
+      "level": "intermediate",
+      "years_experience": 3
+    }
+  ],
+  "certifications": [],
+  "availability": {
+    "available": true,
+    "available_from": "2026-11-01"
+  }
+}
+
+###
+
+### 8. Replace the skills of a consultant
+PUT {{baseUrl}}/consultants/CON-10001/skills
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "skills": [
+    {
+      "name": "Azure",
+      "level": "expert",
+      "years_experience": 10,
+      "last_used": "2026-09"
+    },
+    {
+      "name": "Kubernetes",
+      "level": "expert",
+      "years_experience": 6,
+      "last_used": "2026-10"
+    },
+    {
+      "name": "Terraform",
+      "level": "intermediate",
+      "years_experience": 5,
+      "last_used": "2026-09"
+    }
+  ]
+}
+
+###
+
+### 9. Update availability - staff the consultant on an engagement
+PUT {{baseUrl}}/consultants/CON-10001/availability
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "available": false,
+  "available_from": "2027-01-15",
+  "reason": "Staffed on ENG-2026-001",
+  "current_engagement": "Cloud Migration Program"
+}
+
+###
+
+### 10. Update availability - release the consultant
+PUT {{baseUrl}}/consultants/CON-10001/availability
+Content-Type: application/json
+X-Agent-Token: {{token}}
+
+{
+  "available": true,
+  "available_from": "2026-11-01",
+  "reason": "Engagement completed",
+  "current_engagement": null
+}
+
+###

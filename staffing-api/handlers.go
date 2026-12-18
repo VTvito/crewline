@@ -35,10 +35,11 @@ func (a *API) Routes() http.Handler {
 
 // ---- write guard ------------------------------------------------------------
 
-// hrAPIToken is the shared secret callers must present as X-Agent-Token. It is
-// read once at startup; when empty the guard only enforces the Content-Type
-// rule, so a plain local run keeps working (the tool server behaves the same).
-var hrAPIToken = os.Getenv("HR_API_TOKEN")
+// staffingAPIToken is the shared secret callers must present as X-Agent-Token.
+// It is read once at startup; when empty the guard only enforces the
+// Content-Type rule, so a plain local run keeps working (the tool server
+// behaves the same).
+var staffingAPIToken = os.Getenv("STAFFING_API_TOKEN")
 
 // writeGuard protects mutating requests. Reads stay open (the demo exposes them
 // for smoke checks), but POST/PUT/PATCH/DELETE must:
@@ -46,9 +47,9 @@ var hrAPIToken = os.Getenv("HR_API_TOKEN")
 //  1. carry a JSON Content-Type — this alone blocks cross-site form posts, which
 //     can only send text/plain, multipart or urlencoded bodies and are not
 //     preflighted;
-//  2. present the shared secret in X-Agent-Token when HR_API_TOKEN is set, so a
-//     write cannot skip the tool server (and therefore the human-in-the-loop
-//     confirmation gate) by calling this service directly.
+//  2. present the shared secret in X-Agent-Token when STAFFING_API_TOKEN is set,
+//     so a write cannot skip the tool server (and therefore the
+//     human-in-the-loop confirmation gate) by calling this service directly.
 func (a *API) writeGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -67,9 +68,9 @@ func (a *API) writeGuard(next http.Handler) http.Handler {
 			return
 		}
 
-		if hrAPIToken != "" {
+		if staffingAPIToken != "" {
 			got := r.Header.Get("X-Agent-Token")
-			if subtle.ConstantTimeCompare([]byte(got), []byte(hrAPIToken)) != 1 {
+			if subtle.ConstantTimeCompare([]byte(got), []byte(staffingAPIToken)) != 1 {
 				log.Printf("🔒 rejected %s %s: missing or invalid X-Agent-Token", r.Method, r.URL.Path)
 				writeErr(w, http.StatusUnauthorized, "missing or invalid X-Agent-Token")
 				return
@@ -153,31 +154,31 @@ func (a *API) mux() *http.ServeMux {
 
 	mux.HandleFunc("GET /health", a.health)
 
-	// Employees
-	mux.HandleFunc("GET /api/dipendenti", a.listEmployees)
-	mux.HandleFunc("GET /api/dipendenti/{id}", a.getEmployee)
-	mux.HandleFunc("POST /api/dipendenti", a.createEmployee)
-	mux.HandleFunc("PUT /api/dipendenti/{id}/competenze", a.updateEmployeeSkills)
-	mux.HandleFunc("PUT /api/dipendenti/{id}/disponibilita", a.updateEmployeeAvailability)
+	// Consultants
+	mux.HandleFunc("GET /api/consultants", a.listConsultants)
+	mux.HandleFunc("GET /api/consultants/{id}", a.getConsultant)
+	mux.HandleFunc("POST /api/consultants", a.createConsultant)
+	mux.HandleFunc("PUT /api/consultants/{id}/skills", a.updateConsultantSkills)
+	mux.HandleFunc("PUT /api/consultants/{id}/availability", a.updateConsultantAvailability)
 
-	// Tenders (gare)
-	mux.HandleFunc("GET /api/gare", a.listTenders)
-	mux.HandleFunc("GET /api/gare/{id}", a.getTender)
-	mux.HandleFunc("POST /api/gare", a.createTender)
-	mux.HandleFunc("PUT /api/gare/{id}", a.updateTender)
+	// Engagements
+	mux.HandleFunc("GET /api/engagements", a.listEngagements)
+	mux.HandleFunc("GET /api/engagements/{id}", a.getEngagement)
+	mux.HandleFunc("POST /api/engagements", a.createEngagement)
+	mux.HandleFunc("PUT /api/engagements/{id}", a.updateEngagement)
 
-	// Courses (corsi) — literal /raccomandazioni wins over /{id} in ServeMux
-	mux.HandleFunc("GET /api/corsi", a.listCourses)
-	mux.HandleFunc("GET /api/corsi/raccomandazioni", a.courseRecommendations)
-	mux.HandleFunc("GET /api/corsi/{id}", a.getCourse)
-	mux.HandleFunc("POST /api/corsi/{id}/iscrizioni", a.enrollInCourse)
+	// Courses — literal /recommendations wins over /{id} in ServeMux
+	mux.HandleFunc("GET /api/courses", a.listCourses)
+	mux.HandleFunc("GET /api/courses/recommendations", a.courseRecommendations)
+	mux.HandleFunc("GET /api/courses/{id}", a.getCourse)
+	mux.HandleFunc("POST /api/courses/{id}/enrollments", a.enrollInCourse)
 
-	// Job positions
-	mux.HandleFunc("GET /api/job-positions", a.listJobPositions)
-	mux.HandleFunc("GET /api/job-positions/{id}", a.getJobPosition)
-	mux.HandleFunc("POST /api/job-positions", a.createJobPosition)
-	mux.HandleFunc("GET /api/job-positions/{id}/candidature", a.listCandidatures)
-	mux.HandleFunc("POST /api/job-positions/{id}/candidature", a.createCandidature)
+	// Staffing requests
+	mux.HandleFunc("GET /api/staffing-requests", a.listStaffingRequests)
+	mux.HandleFunc("GET /api/staffing-requests/{id}", a.getStaffingRequest)
+	mux.HandleFunc("POST /api/staffing-requests", a.createStaffingRequest)
+	mux.HandleFunc("GET /api/staffing-requests/{id}/proposals", a.listProposals)
+	mux.HandleFunc("POST /api/staffing-requests/{id}/proposals", a.createProposal)
 
 	return mux
 }
@@ -227,8 +228,8 @@ func getNum(m map[string]interface{}, key string) float64 {
 }
 
 // idScheme describes how new ids of a table are generated: PREFIX-YYYY-NNN
-// (yearly sequence, e.g. TENDER-2026-016, JP-2026-016) or PREFIX-NNNNN
-// (e.g. EMP-12346), matching the formats used by the seed data.
+// (yearly sequence, e.g. ENG-2026-016, SR-2026-016) or PREFIX-NNNNN
+// (e.g. CON-10045), matching the formats used by the seed data.
 type idScheme struct {
 	prefix   string
 	withYear bool
@@ -236,11 +237,11 @@ type idScheme struct {
 }
 
 var idSchemes = map[string]idScheme{
-	"employees":     {"EMP", false, 5},
-	"tenders":       {"TENDER", true, 3},
-	"job_positions": {"JP", true, 3},
-	"candidatures":  {"CAND", true, 3},
-	"enrollments":   {"ISCR", true, 3},
+	"consultants":       {"CON", false, 5},
+	"engagements":       {"ENG", true, 3},
+	"staffing_requests": {"SR", true, 3},
+	"proposals":         {"PROP", true, 3},
+	"enrollments":       {"ENR", true, 3},
 }
 
 // nextID returns the next free sequential id for table: the highest numeric
@@ -301,28 +302,28 @@ func (a *API) create(w http.ResponseWriter, table string, body map[string]interf
 func (a *API) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"status":  "healthy",
-		"service": "hr-api",
+		"service": "staffing-api",
 		"version": "1.0.0",
 	})
 }
 
-// ---- employees --------------------------------------------------------------
+// ---- consultants ------------------------------------------------------------
 
-// empHasAnySkill reports whether the employee has any of the requested skills,
-// optionally constrained to a given proficiency level.
-func empHasAnySkill(emp map[string]interface{}, skills []string, livello string) bool {
-	comps, _ := emp["competenze"].([]interface{})
-	for _, c := range comps {
-		cm, ok := c.(map[string]interface{})
+// consultantHasAnySkill reports whether the consultant has any of the requested
+// skills, optionally constrained to a given proficiency level.
+func consultantHasAnySkill(c map[string]interface{}, skills []string, level string) bool {
+	held, _ := c["skills"].([]interface{})
+	for _, s := range held {
+		sm, ok := s.(map[string]interface{})
 		if !ok {
 			continue
 		}
-		nome := getStr(cm, "nome")
-		if livello != "" && !strings.EqualFold(getStr(cm, "livello"), livello) {
+		name := getStr(sm, "name")
+		if level != "" && !strings.EqualFold(getStr(sm, "level"), level) {
 			continue
 		}
 		for _, want := range skills {
-			if strings.EqualFold(nome, want) {
+			if strings.EqualFold(name, want) {
 				return true
 			}
 		}
@@ -330,16 +331,16 @@ func empHasAnySkill(emp map[string]interface{}, skills []string, livello string)
 	return false
 }
 
-func empHasAnyCert(emp map[string]interface{}, certs []string) bool {
-	cc, _ := emp["certificazioni"].([]interface{})
-	for _, c := range cc {
-		cm, ok := c.(map[string]interface{})
+func consultantHasAnyCert(c map[string]interface{}, certs []string) bool {
+	held, _ := c["certifications"].([]interface{})
+	for _, ct := range held {
+		cm, ok := ct.(map[string]interface{})
 		if !ok {
 			continue
 		}
-		nome := getStr(cm, "nome")
+		name := getStr(cm, "name")
 		for _, want := range certs {
-			if strings.EqualFold(nome, want) || strings.Contains(strings.ToLower(nome), strings.ToLower(want)) {
+			if strings.EqualFold(name, want) || strings.Contains(strings.ToLower(name), strings.ToLower(want)) {
 				return true
 			}
 		}
@@ -347,191 +348,191 @@ func empHasAnyCert(emp map[string]interface{}, certs []string) bool {
 	return false
 }
 
-func empDisponibile(emp map[string]interface{}) bool {
-	if d, ok := emp["disponibilita"].(map[string]interface{}); ok {
-		b, _ := d["disponibile"].(bool)
+func consultantAvailable(c map[string]interface{}) bool {
+	if a, ok := c["availability"].(map[string]interface{}); ok {
+		b, _ := a["available"].(bool)
 		return b
 	}
 	return false
 }
 
-func (a *API) listEmployees(w http.ResponseWriter, r *http.Request) {
-	emps, err := a.store.list("employees")
+func (a *API) listConsultants(w http.ResponseWriter, r *http.Request) {
+	consultants, err := a.store.list("consultants")
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	q := r.URL.Query()
-	skills := splitCSV(q.Get("competenze"))
-	certs := splitCSV(q.Get("certificazioni"))
-	ruolo := q.Get("ruolo")
-	livello := q.Get("livello_competenza")
-	anniMin := -1
-	if v := q.Get("anni_esperienza_min"); v != "" {
+	skills := splitCSV(q.Get("skills"))
+	certs := splitCSV(q.Get("certifications"))
+	role := q.Get("role")
+	level := q.Get("skill_level")
+	minYears := -1
+	if v := q.Get("min_years_experience"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
-			anniMin = n
+			minYears = n
 		}
 	}
-	var disp *bool
-	if v := q.Get("disponibile"); v != "" {
+	var available *bool
+	if v := q.Get("available"); v != "" {
 		b := strings.EqualFold(v, "true")
-		disp = &b
+		available = &b
 	}
 
-	out := make([]map[string]interface{}, 0, len(emps))
-	for _, e := range emps {
-		if len(skills) > 0 && !empHasAnySkill(e, skills, livello) {
+	out := make([]map[string]interface{}, 0, len(consultants))
+	for _, c := range consultants {
+		if len(skills) > 0 && !consultantHasAnySkill(c, skills, level) {
 			continue
 		}
-		if len(certs) > 0 && !empHasAnyCert(e, certs) {
+		if len(certs) > 0 && !consultantHasAnyCert(c, certs) {
 			continue
 		}
-		if ruolo != "" && !strings.EqualFold(getStr(e, "ruolo"), ruolo) {
+		if role != "" && !strings.EqualFold(getStr(c, "role"), role) {
 			continue
 		}
-		if anniMin >= 0 && int(getNum(e, "anni_esperienza_lavorativa_totale")) < anniMin {
+		if minYears >= 0 && int(getNum(c, "total_years_experience")) < minYears {
 			continue
 		}
-		if disp != nil && empDisponibile(e) != *disp {
+		if available != nil && consultantAvailable(c) != *available {
 			continue
+		}
+		out = append(out, c)
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{"consultants": out, "total": len(out)})
+}
+
+func (a *API) getConsultant(w http.ResponseWriter, r *http.Request) {
+	a.getOne(w, "consultants", r.PathValue("id"))
+}
+
+func (a *API) createConsultant(w http.ResponseWriter, r *http.Request) {
+	var body map[string]interface{}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if _, ok := body["availability"]; !ok {
+		body["availability"] = map[string]interface{}{"available": true}
+	}
+	a.create(w, "consultants", body)
+}
+
+func (a *API) updateConsultantSkills(w http.ResponseWriter, r *http.Request) {
+	c, ok := a.mustGet(w, "consultants", r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var body map[string]interface{}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if v, ok := body["skills"]; ok {
+		c["skills"] = v
+	}
+	if v, ok := body["certifications"]; ok {
+		c["certifications"] = v
+	}
+	a.putAndReturn(w, "consultants", c, http.StatusOK)
+}
+
+func (a *API) updateConsultantAvailability(w http.ResponseWriter, r *http.Request) {
+	c, ok := a.mustGet(w, "consultants", r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var body map[string]interface{}
+	if err := readJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	avail, _ := c["availability"].(map[string]interface{})
+	if avail == nil {
+		avail = map[string]interface{}{}
+	}
+	for _, k := range []string{"available", "available_from", "current_engagement"} {
+		if v, ok := body[k]; ok {
+			avail[k] = v
+		}
+	}
+	c["availability"] = avail
+	a.putAndReturn(w, "consultants", c, http.StatusOK)
+}
+
+// ---- engagements ------------------------------------------------------------
+
+func (a *API) listEngagements(w http.ResponseWriter, r *http.Request) {
+	engagements, err := a.store.list("engagements")
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	q := r.URL.Query()
+	status := q.Get("status")
+	priority := q.Get("priority")
+	startFrom := q.Get("start_from")
+	startTo := q.Get("start_to")
+	var covered *bool
+	if v := q.Get("covered"); v != "" {
+		b := strings.EqualFold(v, "true")
+		covered = &b
+	}
+
+	out := make([]map[string]interface{}, 0, len(engagements))
+	for _, e := range engagements {
+		if status != "" && !strings.EqualFold(getStr(e, "status"), status) {
+			continue
+		}
+		if priority != "" && !strings.EqualFold(getStr(e, "priority"), priority) {
+			continue
+		}
+		if es := getStr(e, "expected_start"); es != "" {
+			if startFrom != "" && es < startFrom {
+				continue
+			}
+			if startTo != "" && es > startTo {
+				continue
+			}
+		}
+		if covered != nil {
+			sc, _ := e["staffing_coverage"].(map[string]interface{})
+			b, _ := sc["covered"].(bool)
+			if b != *covered {
+				continue
+			}
 		}
 		out = append(out, e)
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"dipendenti": out, "totale": len(out)})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"engagements": out, "total": len(out)})
 }
 
-func (a *API) getEmployee(w http.ResponseWriter, r *http.Request) {
-	a.getOne(w, "employees", r.PathValue("id"))
+func (a *API) getEngagement(w http.ResponseWriter, r *http.Request) {
+	a.getOne(w, "engagements", r.PathValue("id"))
 }
 
-func (a *API) createEmployee(w http.ResponseWriter, r *http.Request) {
+func (a *API) createEngagement(w http.ResponseWriter, r *http.Request) {
 	var body map[string]interface{}
 	if err := readJSON(r, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if _, ok := body["disponibilita"]; !ok {
-		body["disponibilita"] = map[string]interface{}{"disponibile": true}
+	if _, ok := body["status"]; !ok {
+		body["status"] = "planned"
 	}
-	a.create(w, "employees", body)
-}
-
-func (a *API) updateEmployeeSkills(w http.ResponseWriter, r *http.Request) {
-	emp, ok := a.mustGet(w, "employees", r.PathValue("id"))
-	if !ok {
-		return
-	}
-	var body map[string]interface{}
-	if err := readJSON(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	if v, ok := body["competenze"]; ok {
-		emp["competenze"] = v
-	}
-	if v, ok := body["certificazioni"]; ok {
-		emp["certificazioni"] = v
-	}
-	a.putAndReturn(w, "employees", emp, http.StatusOK)
-}
-
-func (a *API) updateEmployeeAvailability(w http.ResponseWriter, r *http.Request) {
-	emp, ok := a.mustGet(w, "employees", r.PathValue("id"))
-	if !ok {
-		return
-	}
-	var body map[string]interface{}
-	if err := readJSON(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	disp, _ := emp["disponibilita"].(map[string]interface{})
-	if disp == nil {
-		disp = map[string]interface{}{}
-	}
-	for _, k := range []string{"disponibile", "data_disponibilita", "progetto_corrente"} {
-		if v, ok := body[k]; ok {
-			disp[k] = v
-		}
-	}
-	emp["disponibilita"] = disp
-	a.putAndReturn(w, "employees", emp, http.StatusOK)
-}
-
-// ---- tenders ----------------------------------------------------------------
-
-func (a *API) listTenders(w http.ResponseWriter, r *http.Request) {
-	tenders, err := a.store.list("tenders")
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	q := r.URL.Query()
-	stato := q.Get("stato")
-	priorita := q.Get("priorita")
-	dataDa := q.Get("data_da")
-	dataA := q.Get("data_a")
-	var coperto *bool
-	if v := q.Get("coperto"); v != "" {
-		b := strings.EqualFold(v, "true")
-		coperto = &b
-	}
-
-	out := make([]map[string]interface{}, 0, len(tenders))
-	for _, t := range tenders {
-		if stato != "" && !strings.EqualFold(getStr(t, "stato"), stato) {
-			continue
-		}
-		if priorita != "" && !strings.EqualFold(getStr(t, "priorita"), priorita) {
-			continue
-		}
-		if dp := getStr(t, "data_prevista"); dp != "" {
-			if dataDa != "" && dp < dataDa {
-				continue
-			}
-			if dataA != "" && dp > dataA {
-				continue
-			}
-		}
-		if coperto != nil {
-			sc, _ := t["stato_copertura"].(map[string]interface{})
-			b, _ := sc["coperto"].(bool)
-			if b != *coperto {
-				continue
-			}
-		}
-		out = append(out, t)
-	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"tenders": out, "totale": len(out)})
-}
-
-func (a *API) getTender(w http.ResponseWriter, r *http.Request) {
-	a.getOne(w, "tenders", r.PathValue("id"))
-}
-
-func (a *API) createTender(w http.ResponseWriter, r *http.Request) {
-	var body map[string]interface{}
-	if err := readJSON(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON body")
-		return
-	}
-	if _, ok := body["stato"]; !ok {
-		body["stato"] = "pianificata"
-	}
-	// A new gara starts with no assigned resources: without stato_copertura
+	// A new engagement starts with nobody assigned: without staffing_coverage
 	// it would be invisible to the coverage-based listings and gap analysis.
-	if _, ok := body["stato_copertura"]; !ok {
+	if _, ok := body["staffing_coverage"]; !ok {
 		gap := 0
 		if skills, ok := body["required_skills"].([]interface{}); ok {
 			gap = len(skills)
 		}
-		body["stato_copertura"] = map[string]interface{}{"coperto": gap == 0, "gap_totali": gap}
+		body["staffing_coverage"] = map[string]interface{}{"covered": gap == 0, "gap_count": gap}
 	}
-	a.create(w, "tenders", body)
+	a.create(w, "engagements", body)
 }
 
-func (a *API) updateTender(w http.ResponseWriter, r *http.Request) {
-	t, ok := a.mustGet(w, "tenders", r.PathValue("id"))
+func (a *API) updateEngagement(w http.ResponseWriter, r *http.Request) {
+	e, ok := a.mustGet(w, "engagements", r.PathValue("id"))
 	if !ok {
 		return
 	}
@@ -541,12 +542,12 @@ func (a *API) updateTender(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for k, v := range body {
-		if k == "tender_id" {
+		if k == "engagement_id" {
 			continue
 		}
-		t[k] = v
+		e[k] = v
 	}
-	a.putAndReturn(w, "tenders", t, http.StatusOK)
+	a.putAndReturn(w, "engagements", e, http.StatusOK)
 }
 
 // ---- courses ----------------------------------------------------------------
@@ -558,46 +559,46 @@ func (a *API) listCourses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	comp := q.Get("competenza_mancante")
-	livello := q.Get("livello_partenza_richiesto")
-	durataMax := -1
-	if v := q.Get("durata_max_settimane"); v != "" {
+	skill := q.Get("missing_skill")
+	level := q.Get("required_starting_level")
+	maxWeeks := -1
+	if v := q.Get("max_duration_weeks"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
-			durataMax = n
+			maxWeeks = n
 		}
 	}
-	var conCert *bool
-	if v := q.Get("certificazione_finale"); v != "" {
+	var withCert *bool
+	if v := q.Get("final_certification"); v != "" {
 		b := strings.EqualFold(v, "true")
-		conCert = &b
+		withCert = &b
 	}
 
 	out := make([]map[string]interface{}, 0, len(courses))
 	for _, c := range courses {
-		if comp != "" && !courseMatchesSkill(c, comp) {
+		if skill != "" && !courseMatchesSkill(c, skill) {
 			continue
 		}
-		if livello != "" && !strings.EqualFold(getStr(c, "livello_partenza_richiesto"), livello) {
+		if level != "" && !strings.EqualFold(getStr(c, "required_starting_level"), level) {
 			continue
 		}
-		if durataMax >= 0 && int(getNum(c, "durata_settimane")) > durataMax {
+		if maxWeeks >= 0 && int(getNum(c, "duration_weeks")) > maxWeeks {
 			continue
 		}
-		if conCert != nil {
-			cf, _ := c["certificazione_finale"].(map[string]interface{})
-			disp, _ := cf["disponibile"].(bool)
-			if disp != *conCert {
+		if withCert != nil {
+			fc, _ := c["final_certification"].(map[string]interface{})
+			avail, _ := fc["available"].(bool)
+			if avail != *withCert {
 				continue
 			}
 		}
 		out = append(out, c)
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"corsi": out, "totale": len(out)})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"courses": out, "total": len(out)})
 }
 
 func courseMatchesSkill(c map[string]interface{}, skill string) bool {
 	skill = strings.ToLower(skill)
-	for _, f := range []string{"competenza_mancante", "competenza_target", "nome"} {
+	for _, f := range []string{"missing_skill", "target_skill", "name"} {
 		if strings.Contains(strings.ToLower(getStr(c, f)), skill) {
 			return true
 		}
@@ -610,9 +611,9 @@ func (a *API) getCourse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) courseRecommendations(w http.ResponseWriter, r *http.Request) {
-	comp := r.URL.Query().Get("competenza_mancante")
-	if comp == "" {
-		comp = r.URL.Query().Get("competenza_target")
+	skill := r.URL.Query().Get("missing_skill")
+	if skill == "" {
+		skill = r.URL.Query().Get("target_skill")
 	}
 	courses, err := a.store.list("courses")
 	if err != nil {
@@ -621,14 +622,14 @@ func (a *API) courseRecommendations(w http.ResponseWriter, r *http.Request) {
 	}
 	recs := make([]map[string]interface{}, 0)
 	for _, c := range courses {
-		if comp == "" || courseMatchesSkill(c, comp) {
+		if skill == "" || courseMatchesSkill(c, skill) {
 			recs = append(recs, c)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"competenza_richiesta": comp,
-		"raccomandazioni":      recs,
-		"totale":               len(recs),
+		"requested_skill": skill,
+		"recommendations": recs,
+		"total":           len(recs),
 	})
 }
 
@@ -649,86 +650,86 @@ func (a *API) enrollInCourse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	enrollment := map[string]interface{}{
-		"id_corso":    courseID,
-		"corso":       getStr(course, "nome"),
-		"dipendenti":  body["dipendenti"],
-		"data_inizio": body["data_inizio"],
-		"stato":       "confermata",
+		"course_id":   courseID,
+		"course_name": getStr(course, "name"),
+		"consultants": body["consultants"],
+		"start_date":  body["start_date"],
+		"status":      "confirmed",
 		"created_at":  time.Now().Format(time.RFC3339),
 	}
 	a.create(w, "enrollments", enrollment)
 }
 
-// ---- job positions ----------------------------------------------------------
+// ---- staffing requests ------------------------------------------------------
 
-func (a *API) listJobPositions(w http.ResponseWriter, r *http.Request) {
-	jobs, err := a.store.list("job_positions")
+func (a *API) listStaffingRequests(w http.ResponseWriter, r *http.Request) {
+	requests, err := a.store.list("staffing_requests")
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	q := r.URL.Query()
-	stato := q.Get("stato")
-	urgenza := q.Get("urgenza")
-	out := make([]map[string]interface{}, 0, len(jobs))
-	for _, j := range jobs {
-		if stato != "" && !strings.EqualFold(getStr(j, "stato"), stato) {
+	status := q.Get("status")
+	urgency := q.Get("urgency")
+	out := make([]map[string]interface{}, 0, len(requests))
+	for _, sr := range requests {
+		if status != "" && !strings.EqualFold(getStr(sr, "status"), status) {
 			continue
 		}
-		if urgenza != "" && !strings.EqualFold(getStr(j, "urgenza"), urgenza) {
+		if urgency != "" && !strings.EqualFold(getStr(sr, "urgency"), urgency) {
 			continue
 		}
-		out = append(out, j)
+		out = append(out, sr)
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"job_positions": out, "totale": len(out)})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"staffing_requests": out, "total": len(out)})
 }
 
-func (a *API) getJobPosition(w http.ResponseWriter, r *http.Request) {
-	a.getOne(w, "job_positions", r.PathValue("id"))
+func (a *API) getStaffingRequest(w http.ResponseWriter, r *http.Request) {
+	a.getOne(w, "staffing_requests", r.PathValue("id"))
 }
 
-func (a *API) createJobPosition(w http.ResponseWriter, r *http.Request) {
+func (a *API) createStaffingRequest(w http.ResponseWriter, r *http.Request) {
 	var body map[string]interface{}
 	if err := readJSON(r, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	if _, ok := body["stato"]; !ok {
-		body["stato"] = "aperta"
+	if _, ok := body["status"]; !ok {
+		body["status"] = "open"
 	}
-	if _, ok := body["candidature_ricevute"]; !ok {
-		body["candidature_ricevute"] = 0
+	if _, ok := body["proposals_received"]; !ok {
+		body["proposals_received"] = 0
 	}
-	if _, ok := body["data_pubblicazione"]; !ok {
-		body["data_pubblicazione"] = time.Now().Format("2006-01-02")
+	if _, ok := body["opened_on"]; !ok {
+		body["opened_on"] = time.Now().Format("2006-01-02")
 	}
-	a.create(w, "job_positions", body)
+	a.create(w, "staffing_requests", body)
 }
 
-func (a *API) listCandidatures(w http.ResponseWriter, r *http.Request) {
-	jobID := r.PathValue("id")
-	cands, err := a.store.list("candidatures")
+func (a *API) listProposals(w http.ResponseWriter, r *http.Request) {
+	requestID := r.PathValue("id")
+	proposals, err := a.store.list("proposals")
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	out := make([]map[string]interface{}, 0)
-	for _, c := range cands {
-		if getStr(c, "id_job_position") == jobID {
-			out = append(out, c)
+	for _, p := range proposals {
+		if getStr(p, "staffing_request_id") == requestID {
+			out = append(out, p)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{"candidature": out, "totale": len(out)})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"proposals": out, "total": len(out)})
 }
 
-func (a *API) createCandidature(w http.ResponseWriter, r *http.Request) {
-	jobID := r.PathValue("id")
-	job, found, err := a.store.get("job_positions", jobID)
+func (a *API) createProposal(w http.ResponseWriter, r *http.Request) {
+	requestID := r.PathValue("id")
+	request, found, err := a.store.get("staffing_requests", requestID)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	} else if !found {
-		writeErr(w, http.StatusNotFound, fmt.Sprintf("job position %q not found", jobID))
+		writeErr(w, http.StatusNotFound, fmt.Sprintf("staffing request %q not found", requestID))
 		return
 	}
 	var body map[string]interface{}
@@ -736,20 +737,20 @@ func (a *API) createCandidature(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	body["id_job_position"] = jobID
-	if _, ok := body["stato"]; !ok {
-		// Same initial state as the seeded candidature.
-		body["stato"] = "ricevuta"
+	body["staffing_request_id"] = requestID
+	if _, ok := body["status"]; !ok {
+		// Same initial state as the seeded proposals.
+		body["status"] = "submitted"
 	}
-	if _, ok := body["data_candidatura"]; !ok {
-		body["data_candidatura"] = time.Now().Format("2006-01-02")
+	if _, ok := body["proposed_at"]; !ok {
+		body["proposed_at"] = time.Now().Format("2006-01-02")
 	}
-	if a.create(w, "candidatures", body) {
-		// Keep the position's counter in step with the stored candidature
-		// (best effort: the candidature itself is already persisted).
-		job["candidature_ricevute"] = getNum(job, "candidature_ricevute") + 1
-		if _, err := a.store.put("job_positions", job); err != nil {
-			log.Printf("⚠️  could not update candidature_ricevute for %s: %v", jobID, err)
+	if a.create(w, "proposals", body) {
+		// Keep the request's counter in step with the stored proposal
+		// (best effort: the proposal itself is already persisted).
+		request["proposals_received"] = getNum(request, "proposals_received") + 1
+		if _, err := a.store.put("staffing_requests", request); err != nil {
+			log.Printf("⚠️  could not update proposals_received for %s: %v", requestID, err)
 		}
 	}
 }

@@ -1,4 +1,4 @@
-﻿# Start Demo - Crewline (Agentic HR Copilot): hr-api + Go tool server + Flask agent
+﻿# Start Demo - Crewline (Agentic Staffing Copilot): staffing-api + Go tool server + Flask agent
 # Runs the three services as local processes (no Docker needed; for Docker use
 # `docker compose up --build` from the repo root).
 
@@ -31,9 +31,9 @@ try {
 
 # Shared secrets. The tool server refuses to start without MCP_SHARED_TOKEN (an
 # unauthenticated :8083 would let anything run a write tool without the
-# confirmation gate), and hr-api rejects writes that do not carry HR_API_TOKEN.
+# confirmation gate), and staffing-api rejects writes that do not carry STAFFING_API_TOKEN.
 # Values are taken from flask-agent/.env when present so the Flask agent, the
-# tool server and hr-api always agree; otherwise the compose default is used.
+# tool server and staffing-api always agree; otherwise the compose default is used.
 function Get-EnvValue([string]$File, [string]$Key, [string]$Fallback) {
     if (Test-Path $File) {
         $line = Select-String -Path $File -Pattern "^\s*$Key\s*=\s*(.+)$" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -43,10 +43,10 @@ function Get-EnvValue([string]$File, [string]$Key, [string]$Fallback) {
 }
 $envFile = Join-Path $PWD 'flask-agent\.env'
 $mcpToken = Get-EnvValue $envFile 'MCP_SHARED_TOKEN' 'crewline-dev-token'
-$hrToken  = Get-EnvValue $envFile 'HR_API_TOKEN' 'crewline-dev-token'
+$staffingToken = Get-EnvValue $envFile 'STAFFING_API_TOKEN' 'crewline-dev-token'
 $env:MCP_SHARED_TOKEN = $mcpToken
-$env:HR_API_TOKEN = $hrToken
-$tokenPrelude = "`$env:MCP_SHARED_TOKEN='$mcpToken'; `$env:HR_API_TOKEN='$hrToken'; "
+$env:STAFFING_API_TOKEN = $staffingToken
+$tokenPrelude = "`$env:MCP_SHARED_TOKEN='$mcpToken'; `$env:STAFFING_API_TOKEN='$staffingToken'; "
 Write-Host "🔒 Shared tokens set for all three services" -ForegroundColor Green
 
 # Check Go (on PATH, or in the default Windows install folder)
@@ -65,27 +65,27 @@ if ($goCmd) {
 
 Write-Host ""
 
-# Step 1: Start hr-api (stateful HR REST API backed by SQLite)
-Write-Host "1️⃣ Starting hr-api (HR REST API + SQLite)..." -ForegroundColor Yellow
+# Step 1: Start staffing-api (stateful staffing REST API backed by SQLite)
+Write-Host "1️⃣ Starting staffing-api (staffing REST API + SQLite)..." -ForegroundColor Yellow
 Write-Host "   Port: :8080" -ForegroundColor Gray
 
 try {
     $null = Invoke-RestMethod -Uri "http://localhost:8080/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
-    Write-Host "   ⚠️  hr-api already running" -ForegroundColor Yellow
+    Write-Host "   ⚠️  staffing-api already running" -ForegroundColor Yellow
 } catch {
-    Write-Host "   Starting hr-api in background..." -ForegroundColor Gray
-    $hrProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\hr-api'; go run ." -PassThru -WindowStyle Normal
+    Write-Host "   Starting staffing-api in background..." -ForegroundColor Gray
+    $staffingProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\staffing-api'; go run ." -PassThru -WindowStyle Normal
     Start-Sleep -Seconds 3
 
     $maxAttempts = 12
     $attempt = 0
     $healthy = $false
-    Write-Host "   Waiting for hr-api to be healthy..." -ForegroundColor Gray
+    Write-Host "   Waiting for staffing-api to be healthy..." -ForegroundColor Gray
     while ($attempt -lt $maxAttempts -and -not $healthy) {
         try {
             $null = Invoke-RestMethod -Uri "http://localhost:8080/health" -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
             $healthy = $true
-            Write-Host "   ✅ hr-api is healthy (seeded from the OpenAPI examples)" -ForegroundColor Green
+            Write-Host "   ✅ staffing-api is healthy (seeded from the OpenAPI examples)" -ForegroundColor Green
         } catch {
             $attempt++
             Write-Host "   ⏳ Attempt $attempt/$maxAttempts..." -ForegroundColor Gray
@@ -94,7 +94,7 @@ try {
     }
 
     if (-not $healthy) {
-        Write-Host "   ❌ hr-api failed to start" -ForegroundColor Red
+        Write-Host "   ❌ staffing-api failed to start" -ForegroundColor Red
         exit 1
     }
 }
@@ -113,7 +113,7 @@ try {
     Write-Host "   Starting tool server in background..." -ForegroundColor Gray
     
     # Start in new PowerShell window
-    $mcpProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\mcp-server'; go run . hrserver" -PassThru -WindowStyle Normal
+    $mcpProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", "$tokenPrelude cd '$PWD\mcp-server'; go run . serve" -PassThru -WindowStyle Normal
     
     if (-not $mcpProcess) {
         Write-Host "   ❌ Failed to start tool server process" -ForegroundColor Red
@@ -244,7 +244,7 @@ Write-Host ""
 Write-Host "✅ All services are running!" -ForegroundColor Green
 Write-Host ""
 Write-Host "📊 Service Status:" -ForegroundColor Cyan
-Write-Host "   🗄️  hr-api:      http://localhost:8080" -ForegroundColor White
+Write-Host "   🗄️  staffing-api: http://localhost:8080" -ForegroundColor White
 Write-Host "   🔧 tool server:  http://localhost:8083" -ForegroundColor White
 Write-Host "   🌐 Flask Agent: http://localhost:5000" -ForegroundColor White
 Write-Host ""
@@ -253,8 +253,8 @@ Write-Host "   Open your browser: http://localhost:5000" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "💡 Demo Scenarios:" -ForegroundColor Cyan
 Write-Host "   1. 'Plan Project Apollo: Senior Developer with AWS and Kubernetes'" -ForegroundColor Gray
-Write-Host "   2. 'Find available employees with Azure skills'" -ForegroundColor Gray
-Write-Host "   3. 'Analyze tender TENDER-2026-001 and suggest courses'" -ForegroundColor Gray
+Write-Host "   2. 'Find available consultants with Azure skills'" -ForegroundColor Gray
+Write-Host "   3. 'Analyze engagement ENG-2026-001 and suggest courses'" -ForegroundColor Gray
 Write-Host "   4. 'Which courses do you recommend for Kubernetes?'" -ForegroundColor Gray
 Write-Host ""
 Write-Host "🛑 To stop all services, run: .\stop-demo.ps1" -ForegroundColor Yellow

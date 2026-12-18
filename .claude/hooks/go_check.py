@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PostToolUse hook: run `go build` + `go vet` after a Go file in one of the
-repo's Go modules (hr-api/, mcp-server/) is edited, so compile/vet breakages
+repo's Go modules (staffing-api/, mcp-server/) is edited, so compile/vet breakages
 surface immediately.
 
 Reads the Claude Code hook payload from stdin (JSON with tool_input.file_path).

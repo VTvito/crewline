@@ -1,6 +1,6 @@
 ---
 name: rebuild-mcp
-description: Build, vet, test and restart the Go tool server after editing mcp-server/. Use after changing tool definitions or handlers in mcp_hr_server.go.
+description: Build, vet, test and restart the Go tool server after editing mcp-server/. Use after changing tool definitions or handlers in tool_server.go.
 ---
 
 # Rebuild and restart the Go tool server
@@ -16,15 +16,16 @@ Run this after any edit under `mcp-server/`.
    ```
    Fix errors before restarting: a server that does not build fails
    `start-demo`'s check with a confusing "tools not available" message.
-   `TestEnumsCoverSeedData` reads `../hr-api/seed/*.json` and checks that every
-   parameter `Enum` still matches the seeded data.
+   `TestEnumsCoverSeedData` reads `../staffing-api/seed/*.json` and checks that
+   every parameter `Enum` still matches the seeded data.
 
 2. **Restart** the running server: stop the process listening on `:8083`, then
    start it again with the shared secrets set — it refuses to start without
    `MCP_SHARED_TOKEN`:
    ```
-   $env:MCP_SHARED_TOKEN='crewline-dev-token'; $env:HR_API_TOKEN='crewline-dev-token'
-   cd mcp-server; go run . hrserver
+   $env:MCP_SHARED_TOKEN='crewline-dev-token'
+   $env:STAFFING_API_TOKEN='crewline-dev-token'
+   cd mcp-server; go run . serve
    ```
 
 3. **Smoke-test the change:**

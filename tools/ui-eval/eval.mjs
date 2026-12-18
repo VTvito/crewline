@@ -29,8 +29,8 @@ const LANG = langArg === 'it' ? 'it' : 'en';
 const SHOTS = LANG === 'it' ? resolve(REPO_ROOT, 'docs', 'screenshots', 'it') : resolve(REPO_ROOT, 'docs', 'screenshots');
 const LOCALE = { locale: LANG === 'it' ? 'it-IT' : 'en-US', timezoneId: 'Europe/Rome' };
 const PROMPTS = LANG === 'it'
-    ? { search: 'Trova dipendenti con competenze Azure e Kubernetes', write: 'Apri una posizione di Sviluppatore Senior Go per la prima gara' }
-    : { search: 'Find employees with Azure and Kubernetes skills', write: 'Open a Senior Go Developer position for the first tender' };
+    ? { search: 'Trova consulenti con competenze Azure e Kubernetes', write: 'Apri una richiesta di staffing per un Kubernetes Engineer sul primo ingaggio' }
+    : { search: 'Find consultants with Azure and Kubernetes skills', write: 'Open a Kubernetes Engineer staffing request for the first engagement' };
 const pinLang = (c) => c.addInitScript((l) => { try { if (!localStorage.getItem('crewline.language')) localStorage.setItem('crewline.language', l); } catch { /* ignore */ } }, LANG);
 const USE_MOCK = process.argv.includes('--mock');
 
@@ -180,7 +180,7 @@ try {
         check('user bubble rendered', (await page.locator('.message.user .bubble').count()) === 1);
         check('markdown table rendered in a scroll wrapper', (await page.locator('.message.assistant .md .table-wrap table tbody tr').count()) === 3);
         check('markdown bold rendered', (await page.locator('.message.assistant .md strong').count()) > 0);
-        check('tools-used line lists search_employees', ((await page.locator('.bubble-tools').last().textContent()) || '').includes('search_employees'));
+        check('tools-used line lists search_consultants', ((await page.locator('.bubble-tools').last().textContent()) || '').includes('search_consultants'));
         check('copy and regenerate actions shown', (await page.locator('.copy-btn').count()) >= 1 && (await page.locator('.regen-btn').count()) === 1);
         check('agent timeline has a completed tool entry', (await page.locator('#timeline .tl-entry .tl-status.ok').count()) >= 1);
         check('one timeline entry per tool call (legacy events not duplicated)', (await page.locator('#timeline .tl-turn').last().locator('.tl-entry').count()) === 1);
@@ -201,7 +201,7 @@ try {
         await page.waitForTimeout(250);
         await shot(page, '07-agent-panel-hitl');
         await page.locator('#pending-confirm').click();
-        check('confirmed outcome appears in the chat', await visibleSoon(page.locator('.message.assistant .md', { hasText: 'JP-2026-016' }), 5000));
+        check('confirmed outcome appears in the chat', await visibleSoon(page.locator('.message.assistant .md', { hasText: 'SR-2026-016' }), 5000));
         check('timeline marks the action confirmed', await visibleSoon(page.locator('#timeline .tl-entry[data-entry-id^="confirm-"] .tl-status.ok'), 3000));
         check('audit list shows the confirmed write', await visibleSoon(page.locator('#audit-list .audit-item .tag-ok'), 3000));
         await page.waitForTimeout(2000);

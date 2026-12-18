@@ -1,4 +1,4 @@
-module hr-api
+module staffing-api
 
 go 1.25
 

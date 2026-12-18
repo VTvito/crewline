@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// ---- fake hr-api -------------------------------------------------------------
+// ---- fake staffing-api -------------------------------------------------------
 
 type recordedReq struct {
 	Method string
@@ -24,13 +24,13 @@ type recordedReq struct {
 	Body   map[string]interface{}
 }
 
-// fakeHRAPI records every request and answers with canned data.
-type fakeHRAPI struct {
+// fakeStaffingAPI records every request and answers with canned data.
+type fakeStaffingAPI struct {
 	mu   sync.Mutex
 	reqs []recordedReq
 }
 
-func (f *fakeHRAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (f *fakeStaffingAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	var body map[string]interface{}
 	_ = json.Unmarshal(raw, &body)
@@ -39,49 +39,49 @@ func (f *fakeHRAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 
 	w.Header().Set("Content-Type", "application/json")
-	tender := func(id string, coperto bool) map[string]interface{} {
+	engagement := func(id string, covered bool) map[string]interface{} {
 		return map[string]interface{}{
-			"tender_id": id, "tender_name": "Gara " + id, "required_skills": []string{"Azure"},
-			"stato_copertura": map[string]interface{}{"coperto": coperto, "gap_totali": 1},
+			"engagement_id": id, "engagement_name": "Engagement " + id, "required_skills": []string{"Azure"},
+			"staffing_coverage": map[string]interface{}{"covered": covered, "gap_count": 1},
 		}
 	}
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == "/api/gare":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/engagements":
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"tenders": []interface{}{tender("TENDER-2026-001", false), tender("TENDER-2026-002", true), tender("TENDER-2026-003", false)},
-			"totale":  3,
+			"engagements": []interface{}{engagement("ENG-2026-001", false), engagement("ENG-2026-002", true), engagement("ENG-2026-003", false)},
+			"total":       3,
 		})
-	case r.Method == http.MethodPost && r.URL.Path == "/api/gare":
-		body["tender_id"] = "TENDER-2026-016"
+	case r.Method == http.MethodPost && r.URL.Path == "/api/engagements":
+		body["engagement_id"] = "ENG-2026-016"
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(body)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/job-positions":
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"job_positions": []interface{}{}, "totale": 0})
-	case strings.HasPrefix(r.URL.Path, "/api/dipendenti/EMP-404"):
+	case r.Method == http.MethodGet && r.URL.Path == "/api/staffing-requests":
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"staffing_requests": []interface{}{}, "total": 0})
+	case strings.HasPrefix(r.URL.Path, "/api/consultants/CON-404"):
 		w.WriteHeader(http.StatusNotFound)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"error": "employees \"EMP-404\" not found"})
-	case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/api/dipendenti/"):
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"id_dipendente": "EMP-12345", "disponibilita": body})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"error": "consultants \"CON-404\" not found"})
+	case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/api/consultants/"):
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"consultant_id": "CON-10003", "availability": body})
 	default:
 		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{"error": "unexpected " + r.Method + " " + r.URL.Path})
 	}
 }
 
-func (f *fakeHRAPI) requests() []recordedReq {
+func (f *fakeStaffingAPI) requests() []recordedReq {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]recordedReq(nil), f.reqs...)
 }
 
-// newTestStack starts a fake hr-api and the tool server in front of it.
-func newTestStack(t *testing.T, cfg Config) (*httptest.Server, *HRServer, *fakeHRAPI) {
+// newTestStack starts a fake staffing-api and the tool server in front of it.
+func newTestStack(t *testing.T, cfg Config) (*httptest.Server, *ToolServer, *fakeStaffingAPI) {
 	t.Helper()
-	fake := &fakeHRAPI{}
-	hr := httptest.NewServer(fake)
-	t.Cleanup(hr.Close)
-	cfg.HRAPIURL = hr.URL
-	s := NewHRServer(cfg)
+	fake := &fakeStaffingAPI{}
+	api := httptest.NewServer(fake)
+	t.Cleanup(api.Close)
+	cfg.StaffingAPIURL = api.URL
+	s := NewToolServer(cfg)
 	srv := httptest.NewServer(s.routes())
 	t.Cleanup(srv.Close)
 	return srv, s, fake
@@ -137,17 +137,23 @@ func TestListToolsShape(t *testing.T) {
 	if len(body.Tools) != 15 {
 		t.Fatalf("got %d tools, want 15", len(body.Tools))
 	}
+	wantTools := []string{
+		"define_project_requirements", "search_consultants", "analyze_skill_gap", "get_course_recommendations",
+		"list_all_engagements", "list_understaffed_engagements", "get_consultant_by_name", "list_staffing_requests",
+		"get_staffing_request_details", "list_staffing_proposals", "create_staffing_request",
+		"enroll_consultants_in_course", "update_consultant_availability", "create_engagement", "submit_staffing_proposal",
+	}
 	wantMutating := map[string]bool{
-		"create_job_position": true, "enroll_employees_in_course": true, "update_employee_availability": true,
-		"create_tender": true, "submit_candidature": true,
+		"create_staffing_request": true, "enroll_consultants_in_course": true, "update_consultant_availability": true,
+		"create_engagement": true, "submit_staffing_proposal": true,
 	}
 	idFormats := map[string]*regexp.Regexp{
-		"TENDER-YYYY-NNN":  regexp.MustCompile(`^TENDER-2026-\d{3}$`),
-		"JP-YYYY-NNN":      regexp.MustCompile(`^JP-2026-\d{3}$`),
-		"EMP-NNNNN":        regexp.MustCompile(`^EMP-\d{5}$`),
-		"CORSO-<AREA>-NNN": regexp.MustCompile(`^CORSO-[A-Z0-9]+-\d{3}$`),
-		"YYYY-MM-DD":       regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`),
-		"email":            regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`),
+		"ENG-YYYY-NNN":       regexp.MustCompile(`^ENG-2026-\d{3}$`),
+		"SR-YYYY-NNN":        regexp.MustCompile(`^SR-2026-\d{3}$`),
+		"CON-NNNNN":          regexp.MustCompile(`^CON-\d{5}$`),
+		"COURSE-<TOPIC>-NNN": regexp.MustCompile(`^COURSE-[A-Z0-9]+-\d{3}$`),
+		"YYYY-MM-DD":         regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`),
+		"email":              regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`),
 	}
 	seen := map[string]bool{}
 	for _, tool := range body.Tools {
@@ -197,6 +203,11 @@ func TestListToolsShape(t *testing.T) {
 			t.Errorf("%s: no session_id parameter", tool.Name)
 		}
 	}
+	for _, name := range wantTools {
+		if !seen[name] {
+			t.Errorf("tool %s is not exposed", name)
+		}
+	}
 }
 
 func contains(list []string, s string) bool {
@@ -208,9 +219,9 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// The enums advertised to the model must cover every value in the hr-api seed.
+// The enums advertised to the model must cover every value in the staffing-api seed.
 func TestEnumsCoverSeedData(t *testing.T) {
-	seedDir := filepath.Join("..", "hr-api", "seed")
+	seedDir := filepath.Join("..", "staffing-api", "seed")
 	load := func(name string) []map[string]interface{} {
 		raw, err := os.ReadFile(filepath.Join(seedDir, name))
 		if err != nil {
@@ -229,10 +240,10 @@ func TestEnumsCoverSeedData(t *testing.T) {
 			}
 		}
 	}
-	jobs := load("job_positions.json")
-	check("job urgenza", enumUrgenza, jobs, "urgenza")
-	check("job stato", enumStatoJob, jobs, "stato")
-	check("tender priorita", enumPriorita, load("tenders.json"), "priorita")
+	requests := load("staffing_requests.json")
+	check("staffing request urgency", enumUrgency, requests, "urgency")
+	check("staffing request status", enumRequestStatus, requests, "status")
+	check("engagement priority", enumPriority, load("engagements.json"), "priority")
 }
 
 // ---- /execute_tool: auth, codes ---------------------------------------------
@@ -242,15 +253,15 @@ func TestExecuteToolRequiresToken(t *testing.T) {
 	params := map[string]interface{}{"session_id": "s1"}
 
 	for _, tok := range []string{"", "wrong"} {
-		status, resp := execTool(t, srv, tok, "list_all_tenders", params)
+		status, resp := execTool(t, srv, tok, "list_all_engagements", params)
 		if status != http.StatusUnauthorized || resp.Success || resp.Code != CodeUnauthorized {
 			t.Errorf("token %q: got %d %+v, want 401 unauthorized", tok, status, resp)
 		}
 	}
 	if n := len(fake.requests()); n != 0 {
-		t.Fatalf("unauthorized calls reached hr-api %d times", n)
+		t.Fatalf("unauthorized calls reached staffing-api %d times", n)
 	}
-	status, resp := execTool(t, srv, "s3cret", "list_all_tenders", params)
+	status, resp := execTool(t, srv, "s3cret", "list_all_engagements", params)
 	if status != http.StatusOK || !resp.Success {
 		t.Fatalf("valid token: %d %+v", status, resp)
 	}
@@ -263,7 +274,7 @@ func TestExecuteToolRequiresToken(t *testing.T) {
 
 func TestExecuteToolNoTokenConfigured(t *testing.T) {
 	srv, _, _ := newTestStack(t, Config{})
-	status, resp := execTool(t, srv, "", "list_all_tenders", map[string]interface{}{"session_id": "s1"})
+	status, resp := execTool(t, srv, "", "list_all_engagements", map[string]interface{}{"session_id": "s1"})
 	if status != http.StatusOK || !resp.Success {
 		t.Fatalf("dev mode without MCP_SHARED_TOKEN: %d %+v", status, resp)
 	}
@@ -279,8 +290,8 @@ func TestUnknownTool(t *testing.T) {
 
 func TestUpstreamNotFound(t *testing.T) {
 	srv, _, _ := newTestStack(t, Config{})
-	_, resp := execTool(t, srv, "", "update_employee_availability", map[string]interface{}{
-		"session_id": "s1", "id_dipendente": "EMP-404", "disponibile": true,
+	_, resp := execTool(t, srv, "", "update_consultant_availability", map[string]interface{}{
+		"session_id": "s1", "consultant_id": "CON-404", "available": true,
 	})
 	if resp.Success || resp.Code != CodeNotFound {
 		t.Fatalf("got %+v, want not_found", resp)
@@ -297,19 +308,19 @@ func TestWriteToolValidation(t *testing.T) {
 		params map[string]interface{}
 		field  string
 	}{
-		{"bad date", "create_tender", map[string]interface{}{"tender_name": "X", "data_prevista": "2026-13-01"}, "data_prevista"},
-		{"not a date", "update_employee_availability", map[string]interface{}{"id_dipendente": "EMP-12345", "disponibile": true, "data_disponibilita": "15/01/2027"}, "data_disponibilita"},
-		{"bad enum", "create_job_position", map[string]interface{}{"ruolo": "Dev", "urgenza": "urgentissima"}, "urgenza"},
-		{"bad priorita", "create_tender", map[string]interface{}{"tender_name": "X", "priorita": "critica"}, "priorita"},
-		{"ral_min > ral_max", "create_job_position", map[string]interface{}{"ruolo": "Dev", "ral_min": 60000, "ral_max": 40000}, "ral_min"},
-		{"match_score > 100", "submit_candidature", map[string]interface{}{"id_job_position": "JP-2026-003", "nome_completo": "A B", "match_score": 101}, "match_score"},
-		{"bad email", "submit_candidature", map[string]interface{}{"id_job_position": "JP-2026-003", "nome_completo": "A B", "email": "not-an-email"}, "email"},
-		{"missing required", "create_tender", map[string]interface{}{}, "tender_name"},
-		{"bool as string", "update_employee_availability", map[string]interface{}{"id_dipendente": "EMP-12345", "disponibile": "yes"}, "disponibile"},
-		{"path traversal id", "update_employee_availability", map[string]interface{}{"id_dipendente": "../gare", "disponibile": true}, "id_dipendente"},
-		{"empty dipendenti", "enroll_employees_in_course", map[string]interface{}{"id_corso": "CORSO-K8S-201", "dipendenti": []interface{}{}}, "dipendenti"},
-		{"too long", "create_tender", map[string]interface{}{"tender_name": strings.Repeat("x", 2001)}, "tender_name"},
-		{"too many items", "create_tender", map[string]interface{}{"tender_name": "X", "required_skills": make([]interface{}, 51)}, "required_skills"},
+		{"bad date", "create_engagement", map[string]interface{}{"engagement_name": "X", "expected_start": "2026-13-01"}, "expected_start"},
+		{"not a date", "update_consultant_availability", map[string]interface{}{"consultant_id": "CON-10003", "available": true, "available_from": "15/01/2027"}, "available_from"},
+		{"bad enum", "create_staffing_request", map[string]interface{}{"role": "Dev", "urgency": "immediate"}, "urgency"},
+		{"bad priority", "create_engagement", map[string]interface{}{"engagement_name": "X", "priority": "critical"}, "priority"},
+		{"daily_rate_min > daily_rate_max", "create_staffing_request", map[string]interface{}{"role": "Dev", "daily_rate_min": 900, "daily_rate_max": 600}, "daily_rate_min"},
+		{"match_score > 100", "submit_staffing_proposal", map[string]interface{}{"staffing_request_id": "SR-2026-003", "full_name": "A B", "match_score": 101}, "match_score"},
+		{"bad email", "submit_staffing_proposal", map[string]interface{}{"staffing_request_id": "SR-2026-003", "full_name": "A B", "email": "not-an-email"}, "email"},
+		{"missing required", "create_engagement", map[string]interface{}{}, "engagement_name"},
+		{"bool as string", "update_consultant_availability", map[string]interface{}{"consultant_id": "CON-10003", "available": "yes"}, "available"},
+		{"path traversal id", "update_consultant_availability", map[string]interface{}{"consultant_id": "../engagements", "available": true}, "consultant_id"},
+		{"empty consultants", "enroll_consultants_in_course", map[string]interface{}{"course_id": "COURSE-K8S-201", "consultants": []interface{}{}}, "consultants"},
+		{"too long", "create_engagement", map[string]interface{}{"engagement_name": strings.Repeat("x", 2001)}, "engagement_name"},
+		{"too many items", "create_engagement", map[string]interface{}{"engagement_name": "X", "required_skills": make([]interface{}, 51)}, "required_skills"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -324,30 +335,30 @@ func TestWriteToolValidation(t *testing.T) {
 		})
 	}
 	// Every write tool also requires session_id.
-	for _, tool := range []string{"create_job_position", "enroll_employees_in_course", "update_employee_availability", "create_tender", "submit_candidature"} {
+	for _, tool := range []string{"create_staffing_request", "enroll_consultants_in_course", "update_consultant_availability", "create_engagement", "submit_staffing_proposal"} {
 		_, resp := execTool(t, srv, "", tool, map[string]interface{}{})
 		if resp.Code != CodeValidation || !strings.Contains(resp.Error, "session_id") {
 			t.Errorf("%s without session_id: %+v", tool, resp)
 		}
 	}
 	if n := len(fake.requests()); n != 0 {
-		t.Fatalf("invalid calls reached hr-api %d times", n)
+		t.Fatalf("invalid calls reached staffing-api %d times", n)
 	}
 }
 
 func TestReadToolEnumValidation(t *testing.T) {
 	srv, _, fake := newTestStack(t, Config{})
-	_, resp := execTool(t, srv, "", "list_job_positions", map[string]interface{}{"session_id": "s1", "urgenza": "subito"})
+	_, resp := execTool(t, srv, "", "list_staffing_requests", map[string]interface{}{"session_id": "s1", "urgency": "asap"})
 	if resp.Code != CodeValidation {
-		t.Fatalf("bad urgenza: %+v", resp)
+		t.Fatalf("bad urgency: %+v", resp)
 	}
-	_, resp = execTool(t, srv, "", "list_job_positions", map[string]interface{}{"session_id": "s1", "urgenza": "ALTA"})
+	_, resp = execTool(t, srv, "", "list_staffing_requests", map[string]interface{}{"session_id": "s1", "urgency": "HIGH"})
 	if !resp.Success {
-		t.Fatalf("valid urgenza: %+v", resp)
+		t.Fatalf("valid urgency: %+v", resp)
 	}
 	reqs := fake.requests()
-	if len(reqs) != 1 || reqs[0].Path != "/api/job-positions?urgenza=alta" {
-		t.Fatalf("hr-api requests: %+v", reqs)
+	if len(reqs) != 1 || reqs[0].Path != "/api/staffing-requests?urgency=high" {
+		t.Fatalf("staffing-api requests: %+v", reqs)
 	}
 }
 
@@ -355,44 +366,48 @@ func TestReadToolEnumValidation(t *testing.T) {
 
 func TestIdempotencyKeyForwardedAndStripped(t *testing.T) {
 	srv, _, fake := newTestStack(t, Config{})
-	_, resp := execTool(t, srv, "", "create_tender", map[string]interface{}{
+	_, resp := execTool(t, srv, "", "create_engagement", map[string]interface{}{
 		"session_id":      "s1",
 		"idempotency_key": "tok-123",
-		"tender_name":     "Cloud Migration",
-		"priorita":        "Alta",
-		"data_prevista":   "2027-03-01",
+		"engagement_name": "Cloud Migration",
+		"priority":        "High",
+		"expected_start":  "2027-03-01",
 		"required_skills": []interface{}{"Azure", "Terraform"},
 	})
 	if !resp.Success {
-		t.Fatalf("create_tender: %+v", resp)
+		t.Fatalf("create_engagement: %+v", resp)
 	}
 	reqs := fake.requests()
 	if len(reqs) != 1 {
-		t.Fatalf("want 1 hr-api call, got %d", len(reqs))
+		t.Fatalf("want 1 staffing-api call, got %d", len(reqs))
 	}
 	r := reqs[0]
-	if r.Method != http.MethodPost || r.Path != "/api/gare" {
-		t.Errorf("hr-api call %s %s", r.Method, r.Path)
+	if r.Method != http.MethodPost || r.Path != "/api/engagements" {
+		t.Errorf("staffing-api call %s %s", r.Method, r.Path)
 	}
 	if got := r.Header.Get("Idempotency-Key"); got != "tok-123" {
 		t.Errorf("Idempotency-Key header = %q", got)
 	}
 	for _, k := range []string{"idempotency_key", "session_id"} {
 		if _, ok := r.Body[k]; ok {
-			t.Errorf("%s leaked into the hr-api body: %v", k, r.Body)
+			t.Errorf("%s leaked into the staffing-api body: %v", k, r.Body)
 		}
 	}
-	if r.Body["priorita"] != "alta" {
-		t.Errorf("priorita not normalised: %v", r.Body["priorita"])
+	if r.Body["priority"] != "high" {
+		t.Errorf("priority not normalised: %v", r.Body["priority"])
 	}
 
 	// Without a key no header is sent.
-	execTool(t, srv, "", "update_employee_availability", map[string]interface{}{
-		"session_id": "s1", "id_dipendente": "EMP-12345", "disponibile": false,
+	execTool(t, srv, "", "update_consultant_availability", map[string]interface{}{
+		"session_id": "s1", "consultant_id": "CON-10003", "available": false,
 	})
 	reqs = fake.requests()
-	if last := reqs[len(reqs)-1]; last.Header.Get("Idempotency-Key") != "" || last.Method != http.MethodPut {
+	last := reqs[len(reqs)-1]
+	if last.Header.Get("Idempotency-Key") != "" || last.Method != http.MethodPut {
 		t.Errorf("unexpected request without key: %s %v", last.Method, last.Header)
+	}
+	if last.Path != "/api/consultants/CON-10003/availability" || last.Body["available"] != false {
+		t.Errorf("unexpected availability call: %s %v", last.Path, last.Body)
 	}
 }
 
@@ -408,10 +423,15 @@ func TestContextUnknownSessionIs404(t *testing.T) {
 		t.Fatalf("GET /context created a session (count %d)", n)
 	}
 
-	execTool(t, srv, "", "list_all_tenders", map[string]interface{}{"session_id": "known"})
+	execTool(t, srv, "", "list_all_engagements", map[string]interface{}{"session_id": "known"})
 	status, body = getJSON(t, srv.URL+"/context?session_id=known")
 	if status != http.StatusOK || body["id"] != "known" {
 		t.Fatalf("known session: %d %v", status, body)
+	}
+	for _, k := range []string{"projects", "last_queried_engagements", "last_search_results"} {
+		if _, ok := body[k]; !ok {
+			t.Errorf("context key %q missing: %v", k, body)
+		}
 	}
 	if _, ok := body["conversation_history"]; ok {
 		t.Error("dead conversation_history field still exposed")
@@ -420,7 +440,7 @@ func TestContextUnknownSessionIs404(t *testing.T) {
 
 func TestHealth(t *testing.T) {
 	srv, _, _ := newTestStack(t, Config{})
-	execTool(t, srv, "", "list_all_tenders", map[string]interface{}{"session_id": "a"})
+	execTool(t, srv, "", "list_all_engagements", map[string]interface{}{"session_id": "a"})
 	status, body := getJSON(t, srv.URL+"/health")
 	if status != http.StatusOK || body["status"] != "ok" || body["tools_count"] != float64(15) || body["sessions"] != float64(1) {
 		t.Fatalf("got %d %v", status, body)
@@ -430,8 +450,8 @@ func TestHealth(t *testing.T) {
 func TestSessionCapEvictsLeastRecentlyActive(t *testing.T) {
 	srv, s, _ := newTestStack(t, Config{MaxSessions: 2})
 	list := func(id string) {
-		if _, resp := execTool(t, srv, "", "list_all_tenders", map[string]interface{}{"session_id": id}); !resp.Success {
-			t.Fatalf("list_all_tenders(%s): %+v", id, resp)
+		if _, resp := execTool(t, srv, "", "list_all_engagements", map[string]interface{}{"session_id": id}); !resp.Success {
+			t.Fatalf("list_all_engagements(%s): %+v", id, resp)
 		}
 	}
 	list("s1")
@@ -459,11 +479,11 @@ func TestSessionCapEvictsLeastRecentlyActive(t *testing.T) {
 
 func TestSessionResultsCapAndTTL(t *testing.T) {
 	srv, s, _ := newTestStack(t, Config{MaxSessionResults: 2, SessionTTL: time.Minute})
-	execTool(t, srv, "", "list_all_tenders", map[string]interface{}{"session_id": "s1"})
+	execTool(t, srv, "", "list_all_engagements", map[string]interface{}{"session_id": "s1"})
 	_, body := getJSON(t, srv.URL+"/context?session_id=s1")
-	tenders, ok := body["last_queried_tenders"].([]interface{})
-	if !ok || len(tenders) != 2 {
-		t.Fatalf("last_queried_tenders = %v, want 2 items (cap)", body["last_queried_tenders"])
+	engagements, ok := body["last_queried_engagements"].([]interface{})
+	if !ok || len(engagements) != 2 {
+		t.Fatalf("last_queried_engagements = %v, want 2 items (cap)", body["last_queried_engagements"])
 	}
 	if n := s.cleanupIdleSessions(time.Now()); n != 0 {
 		t.Fatalf("fresh session cleaned up")
@@ -478,15 +498,28 @@ func TestConfigFromEnv(t *testing.T) {
 	t.Setenv("SESSION_TTL_MIN", "3")
 	t.Setenv("MAX_SESSION_RESULTS", "not-a-number")
 	t.Setenv("MCP_SHARED_TOKEN", "tok")
+	t.Setenv("STAFFING_API_URL", "http://staffing-api:8080")
+	t.Setenv("STAFFING_API_TOKEN", "api-tok")
 	cfg := configFromEnv()
 	if cfg.MaxSessions != 7 || cfg.SessionTTL != 3*time.Minute || cfg.MaxSessionResults != 50 || cfg.SharedToken != "tok" {
 		t.Fatalf("unexpected config %+v", cfg)
 	}
+	if cfg.StaffingAPIURL != "http://staffing-api:8080" || cfg.StaffingAPIToken != "api-tok" {
+		t.Fatalf("staffing-api settings not read from env: %+v", cfg)
+	}
 }
 
 func TestRedactParams(t *testing.T) {
-	out := redactParams(map[string]interface{}{"nome_completo": "Laura Verdi", "email": "l@v.it", "id_job_position": "JP-2026-003"})
-	if strings.Contains(out, "Laura") || strings.Contains(out, "l@v.it") || !strings.Contains(out, "JP-2026-003") {
-		t.Fatalf("redaction failed: %s", out)
+	out := redactParams(map[string]interface{}{
+		"full_name": "Jane Doe", "first_name": "Amara", "last_name": "Okafor",
+		"email": "jane.doe@example.com", "staffing_request_id": "SR-2026-003",
+	})
+	for _, leaked := range []string{"Jane", "Amara", "Okafor", "jane.doe@example.com"} {
+		if strings.Contains(out, leaked) {
+			t.Fatalf("redaction failed (%q leaked): %s", leaked, out)
+		}
+	}
+	if !strings.Contains(out, "SR-2026-003") {
+		t.Fatalf("redaction removed a non-personal id: %s", out)
 	}
 }

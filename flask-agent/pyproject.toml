@@ -1,7 +1,7 @@
 [project]
 name = "crewline-agent"
 version = "2.0.0"
-description = "Crewline — Agentic HR Copilot: Flask orchestrator (LLM loop, HITL, SSE) for the Go tool server"
+description = "Crewline — Agentic Staffing Copilot: Flask orchestrator (LLM loop, HITL, SSE) for the Go tool server"
 requires-python = ">=3.10"
 dependencies = [
     "annotated-types==0.7.0",

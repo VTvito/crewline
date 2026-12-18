@@ -4,8 +4,8 @@
 
 ## Context
 
-Five of the fifteen tools change HR data: they open a job position, create a tender, enroll
-employees in a course, change availability, submit an application. A language model decides
+Five of the fifteen tools change staffing data: they open a staffing request, create an
+engagement, enroll consultants in a course, change availability, submit a proposal. A language model decides
 when to call them, from text a user typed, sometimes with data the model read from another
 tool's output. Executing those calls directly is not acceptable, and asking the model to
 ask for permission in prose is not a control: the same model that can be talked into a
@@ -31,12 +31,12 @@ When a turn produces a call to a tool flagged `Mutating: true`:
 4. `POST /chat/confirm` accepts only `{token, confirmed, lang?, model?}`. The executed
    arguments are read from the store, never from the request;
 5. the token is claimed atomically, then passed to the tool call as
-   `params.idempotency_key`, which the tool server forwards to hr-api as `Idempotency-Key`;
+   `params.idempotency_key`, which the tool server forwards to staffing-api as `Idempotency-Key`;
 6. the decision — `confirmed` or `cancelled` — and its outcome are written to `audit_log`,
    and a `confirm_result` trace event is recorded.
 
-A shared secret on each hop (`MCP_SHARED_TOKEN`, `HR_API_TOKEN`) plus a JSON content-type
-rule on hr-api writes keep callers without the secret from reaching the lower services
+A shared secret on each hop (`MCP_SHARED_TOKEN`, `STAFFING_API_TOKEN`) plus a JSON content-type
+rule on staffing-api writes keep callers without the secret from reaching the lower services
 directly. This holds only with a non-default secret: the tool server does not itself check
 that a write was confirmed, so whoever holds the token can call a mutating tool.
 
@@ -49,7 +49,7 @@ Good:
   runs.
 - **One token, one write.** `claim_pending_action` is atomic (a second submit gets 409) and
   the same token is the idempotency key downstream, so even a replay that somehow passed
-  the claim would replay hr-api's stored response instead of writing twice.
+  the claim would replay staffing-api's stored response instead of writing twice.
 - **Ownership and expiry are checked**: unknown or expired token 404, already decided 409,
   token belonging to another browser 403, read-only mode 403.
 - **Cancelling is a real outcome**: it writes a `cancelled` tool message so the transcript
@@ -64,7 +64,8 @@ Bad, and accepted:
   the main loop, and one of the recorded open findings is that the interrupted turn may not
   persist its assistant message.
 - **Pending actions hold user-supplied data at rest**, including whatever personal fields
-  the write needed. An hourly housekeeping thread purges expired rows.
+  the write needed. An hourly housekeeping thread deletes rows that expired more than a
+  day ago, so an unconfirmed action stays on disk for up to about 24 hours after its TTL.
 - **Only one pending action is shown at a time** in the UI, and a turn that wanted several
   writes halts on the first one; the remaining calls of that round receive a "skipped"
   result.

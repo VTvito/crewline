@@ -26,22 +26,22 @@ jobs:
         run: ./tools/scrub-check.ps1
 
   go:
-    name: Go (hr-api, mcp-server)
+    name: Go (staffing-api, mcp-server)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: hr-api/go.mod
-          cache-dependency-path: hr-api/go.sum
+          go-version-file: staffing-api/go.mod
+          cache-dependency-path: staffing-api/go.sum
       - name: gofmt
         run: |
-          unformatted="$(gofmt -l hr-api mcp-server)"
+          unformatted="$(gofmt -l staffing-api mcp-server)"
           if [ -n "$unformatted" ]; then
             echo "Run gofmt -w on:"; echo "$unformatted"; exit 1
           fi
-      - name: hr-api build, vet, test
-        working-directory: hr-api
+      - name: staffing-api build, vet, test
+        working-directory: staffing-api
         # No -race here: modernc.org/sqlite is transpiled C and -race implies
         # checkptr, which is slow and noisy on it.
         run: |
@@ -50,7 +50,7 @@ jobs:
           go test -count=1 ./...
       - name: mcp-server build, vet, test
         working-directory: mcp-server
-        # TestEnumsCoverSeedData reads ../hr-api/seed/*.json (present in the checkout).
+        # TestEnumsCoverSeedData reads ../staffing-api/seed/*.json (present in the checkout).
         run: |
           go build ./...
           go vet ./...

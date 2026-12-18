@@ -1,3 +1,3 @@
-module hr-mcp-server
+module crewline-tool-server
 
 go 1.25

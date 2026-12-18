@@ -1,0 +1,629 @@
+[
+  {
+    "course_id": "COURSE-AZ-101",
+    "name": "Azure Fundamentals",
+    "description": "Entry-level course on core Microsoft Azure services, the first step of the cloud path",
+    "missing_skill": "Azure",
+    "required_starting_level": "junior",
+    "target_level": "intermediate",
+    "duration_weeks": 2,
+    "total_hours": 40,
+    "delivery_mode": "online",
+    "cost_eur": 1200,
+    "final_certification": {
+      "available": true,
+      "name": "AZ-900",
+      "issuer": "Microsoft"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-15",
+        "end_date": "2026-11-29",
+        "seats_available": 12,
+        "instructor": "Dr. Helena Voss"
+      },
+      {
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-15",
+        "seats_available": 15,
+        "instructor": "Marcus Oyelaran"
+      }
+    ],
+    "prerequisites": [
+      "Basic networking knowledge"
+    ],
+    "syllabus": [
+      "Cloud computing concepts",
+      "Azure services overview",
+      "Security and compliance",
+      "Azure pricing and support"
+    ]
+  },
+  {
+    "course_id": "COURSE-K8S-201",
+    "name": "Kubernetes Administration",
+    "description": "Advanced course for Kubernetes administrators, with preparation for the CKA certification",
+    "missing_skill": "Kubernetes",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 4,
+    "total_hours": 80,
+    "delivery_mode": "online",
+    "cost_eur": 2500,
+    "final_certification": {
+      "available": true,
+      "name": "CKA - Certified Kubernetes Administrator",
+      "issuer": "CNCF"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-20",
+        "end_date": "2026-12-18",
+        "seats_available": 8,
+        "instructor": "Petra Lindahl"
+      }
+    ],
+    "prerequisites": [
+      "Docker basics",
+      "Linux fundamentals"
+    ],
+    "syllabus": [
+      "Kubernetes architecture",
+      "Cluster installation and configuration",
+      "Workload management",
+      "Networking and storage",
+      "Security best practices"
+    ]
+  },
+  {
+    "course_id": "COURSE-SAP-201",
+    "name": "SAP S/4HANA Implementation Essentials",
+    "description": "Hands-on path through an S/4HANA rollout: fit-to-standard workshops, configuration and data migration",
+    "missing_skill": "ERP Implementation",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 6,
+    "total_hours": 120,
+    "delivery_mode": "hybrid",
+    "cost_eur": 3500,
+    "final_certification": {
+      "available": false
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-25",
+        "end_date": "2027-01-06",
+        "seats_available": 10,
+        "instructor": "Dr. Samir Khoury"
+      }
+    ],
+    "prerequisites": [
+      "Finance or procurement process knowledge",
+      "ERP basics",
+      "Spreadsheet modeling"
+    ],
+    "syllabus": [
+      "S/4HANA architecture and Fiori",
+      "Fit-to-standard workshops",
+      "Finance and procurement configuration",
+      "Data migration cockpit",
+      "Cutover planning and hypercare"
+    ]
+  },
+  {
+    "course_id": "COURSE-SEC-401",
+    "name": "Cybersecurity Fundamentals",
+    "description": "Cybersecurity foundations for IT consultants",
+    "missing_skill": "Cybersecurity",
+    "required_starting_level": "junior",
+    "target_level": "intermediate",
+    "duration_weeks": 3,
+    "total_hours": 60,
+    "delivery_mode": "online",
+    "cost_eur": 1800,
+    "final_certification": {
+      "available": true,
+      "name": "CompTIA Security+",
+      "issuer": "CompTIA"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-10",
+        "end_date": "2026-12-01",
+        "seats_available": 20,
+        "instructor": "Naomi Achterberg"
+      }
+    ],
+    "prerequisites": [
+      "Basic networking knowledge"
+    ],
+    "syllabus": [
+      "Threats, attacks and vulnerabilities",
+      "Identity and access management",
+      "Network security architecture",
+      "Risk management and incident response"
+    ]
+  },
+  {
+    "course_id": "COURSE-AZ-305",
+    "name": "Azure Solutions Architect Expert",
+    "description": "Advanced course for Azure architects, with preparation for the AZ-305 certification",
+    "missing_skill": "Azure",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 5,
+    "total_hours": 100,
+    "delivery_mode": "hybrid",
+    "cost_eur": 3000,
+    "final_certification": {
+      "available": true,
+      "name": "AZ-305",
+      "issuer": "Microsoft"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-18",
+        "end_date": "2026-12-23",
+        "seats_available": 6,
+        "instructor": "Dr. Felix Brenner"
+      }
+    ],
+    "prerequisites": [
+      "AZ-900",
+      "Hands-on Azure experience"
+    ],
+    "syllabus": [
+      "Design identity, governance and monitoring solutions",
+      "Design data storage solutions",
+      "Design business continuity solutions",
+      "Design infrastructure solutions"
+    ]
+  },
+  {
+    "course_id": "COURSE-ML-201",
+    "name": "Machine Learning with Python and TensorFlow",
+    "description": "Practical machine learning course focused on TensorFlow and real client use cases",
+    "missing_skill": "Machine Learning",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 6,
+    "total_hours": 120,
+    "delivery_mode": "online",
+    "cost_eur": 2800,
+    "final_certification": {
+      "available": true,
+      "name": "TensorFlow Developer Certificate",
+      "issuer": "Google"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-12-02",
+        "end_date": "2027-01-13",
+        "seats_available": 15,
+        "instructor": "Dr. Ananya Krishnan"
+      }
+    ],
+    "prerequisites": [
+      "Python",
+      "Basic statistics"
+    ],
+    "syllabus": [
+      "Supervised and unsupervised learning",
+      "Neural networks with TensorFlow",
+      "Model evaluation and tuning",
+      "Deploying models to production"
+    ]
+  },
+  {
+    "course_id": "COURSE-REACT-301",
+    "name": "Advanced React and TypeScript",
+    "description": "Modern front-end development with React, TypeScript and delivery best practices",
+    "missing_skill": "React",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 4,
+    "total_hours": 80,
+    "delivery_mode": "online",
+    "cost_eur": 2200,
+    "final_certification": {
+      "available": false
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-22",
+        "end_date": "2026-12-20",
+        "seats_available": 20,
+        "instructor": "Tobias Engel"
+      }
+    ],
+    "prerequisites": [
+      "JavaScript ES6+",
+      "HTML/CSS"
+    ],
+    "syllabus": [
+      "Advanced hooks and state management",
+      "TypeScript for React",
+      "Performance optimization",
+      "Testing React applications"
+    ]
+  },
+  {
+    "course_id": "COURSE-DATA-ENG-401",
+    "name": "Data Engineering: Kafka, Spark and Databricks",
+    "description": "Modern data pipelines with Apache Kafka, Spark and Databricks for large-scale platforms",
+    "missing_skill": "Data Engineering",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 5,
+    "total_hours": 100,
+    "delivery_mode": "hybrid",
+    "cost_eur": 3200,
+    "final_certification": {
+      "available": true,
+      "name": "Databricks Certified Data Engineer",
+      "issuer": "Databricks"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-12-09",
+        "end_date": "2027-01-13",
+        "seats_available": 10,
+        "instructor": "Dr. Ricardo Mendes"
+      }
+    ],
+    "prerequisites": [
+      "Python",
+      "SQL",
+      "Linux"
+    ],
+    "syllabus": [
+      "Streaming with Apache Kafka",
+      "Batch and streaming with Apache Spark",
+      "Lakehouse design on Databricks",
+      "Pipeline orchestration and data quality"
+    ]
+  },
+  {
+    "course_id": "COURSE-K8S-301",
+    "name": "Kubernetes Platform Engineering",
+    "description": "Advanced course for platform engineers: CRDs, operators and GitOps",
+    "missing_skill": "Kubernetes",
+    "required_starting_level": "expert",
+    "target_level": "expert",
+    "duration_weeks": 4,
+    "total_hours": 80,
+    "delivery_mode": "online",
+    "cost_eur": 2900,
+    "final_certification": {
+      "available": true,
+      "name": "CKAD - Certified Kubernetes Application Developer",
+      "issuer": "CNCF"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2027-01-07",
+        "end_date": "2027-02-04",
+        "seats_available": 8,
+        "instructor": "Ilse Vandenberg"
+      }
+    ],
+    "prerequisites": [
+      "CKA",
+      "Kubernetes production experience"
+    ],
+    "syllabus": [
+      "Custom resources and operators",
+      "GitOps with Argo CD",
+      "Multi-tenant cluster design",
+      "Internal developer platforms"
+    ]
+  },
+  {
+    "course_id": "COURSE-JAVA-SPRING-201",
+    "name": "Java Spring Boot and Microservices",
+    "description": "Microservice architectures with Spring Boot, Spring Cloud and Docker",
+    "target_skill": "Java",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 5,
+    "total_hours": 100,
+    "delivery_mode": "hybrid",
+    "cost_eur": 2600,
+    "final_certification": {
+      "available": true,
+      "name": "Spring Professional Certification",
+      "issuer": "VMware"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-25",
+        "end_date": "2026-12-30",
+        "seats_available": 12,
+        "instructor": "Dr. Kazuo Ishikawa"
+      }
+    ],
+    "prerequisites": [
+      "Java SE 11+",
+      "Maven/Gradle"
+    ],
+    "syllabus": [
+      "Spring Boot fundamentals",
+      "REST APIs and data access",
+      "Spring Cloud and service discovery",
+      "Containerizing services with Docker"
+    ]
+  },
+  {
+    "course_id": "COURSE-PBI-201",
+    "name": "Power BI Advanced Analytics",
+    "description": "Advanced data analysis with Power BI: DAX, complex models and dashboards",
+    "missing_skill": "Power BI",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 3,
+    "total_hours": 60,
+    "delivery_mode": "online",
+    "cost_eur": 1800,
+    "final_certification": {
+      "available": true,
+      "name": "Microsoft Certified: Data Analyst Associate",
+      "issuer": "Microsoft"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-22",
+        "seats_available": 18,
+        "instructor": "Rebecca Thornhill"
+      }
+    ],
+    "prerequisites": [
+      "Power BI Desktop basics",
+      "Advanced Excel"
+    ],
+    "syllabus": [
+      "Advanced DAX",
+      "Data modeling patterns",
+      "Row-level security",
+      "Dashboard design and storytelling"
+    ]
+  },
+  {
+    "course_id": "COURSE-AGILE-CSM",
+    "name": "Certified ScrumMaster (CSM)",
+    "description": "Official Scrum Alliance certification course for Scrum Masters",
+    "missing_skill": "Scrum",
+    "required_starting_level": "junior",
+    "target_level": "intermediate",
+    "duration_weeks": 2,
+    "total_hours": 16,
+    "delivery_mode": "hybrid",
+    "cost_eur": 1500,
+    "final_certification": {
+      "available": true,
+      "name": "Certified ScrumMaster",
+      "issuer": "Scrum Alliance"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-28",
+        "end_date": "2026-11-29",
+        "seats_available": 20,
+        "instructor": "Mireille Aubert"
+      }
+    ],
+    "prerequisites": [],
+    "syllabus": [
+      "Scrum framework and values",
+      "Roles, events and artifacts",
+      "Facilitation techniques",
+      "Coaching the team and the organization"
+    ]
+  },
+  {
+    "course_id": "COURSE-DEVOPS-101",
+    "name": "DevOps Foundation & CI/CD",
+    "description": "DevOps foundations with CI/CD pipelines, containerization and automation",
+    "missing_skill": "DevOps",
+    "required_starting_level": "junior",
+    "target_level": "intermediate",
+    "duration_weeks": 3,
+    "total_hours": 48,
+    "delivery_mode": "hybrid",
+    "cost_eur": 1800,
+    "final_certification": {
+      "available": true,
+      "name": "DevOps Foundation Certificate",
+      "issuer": "DevOps Institute"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-25",
+        "end_date": "2026-12-13",
+        "seats_available": 18,
+        "instructor": "Goran Petrovic"
+      }
+    ],
+    "prerequisites": [
+      "Linux basics",
+      "Git"
+    ],
+    "syllabus": [
+      "DevOps culture and practices",
+      "CI/CD pipelines",
+      "Containers with Docker",
+      "Infrastructure automation basics"
+    ]
+  },
+  {
+    "course_id": "COURSE-TF-201",
+    "name": "Terraform Infrastructure as Code",
+    "description": "Infrastructure as code with Terraform: modules, state management and multi-environment delivery",
+    "missing_skill": "Terraform",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 5,
+    "total_hours": 100,
+    "delivery_mode": "online",
+    "cost_eur": 2800,
+    "final_certification": {
+      "available": true,
+      "name": "HashiCorp Certified: Terraform Associate",
+      "issuer": "HashiCorp"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-12-09",
+        "end_date": "2027-01-10",
+        "seats_available": 12,
+        "instructor": "Sunita Bhatt"
+      }
+    ],
+    "prerequisites": [
+      "Cloud fundamentals",
+      "Git"
+    ],
+    "syllabus": [
+      "Terraform language and workflow",
+      "Modules and remote state",
+      "Policy as code and testing",
+      "Pipelines for infrastructure delivery"
+    ]
+  },
+  {
+    "course_id": "COURSE-FINOPS-101",
+    "name": "Cloud FinOps Practitioner",
+    "description": "Cloud cost optimization and financial management across multi-cloud estates",
+    "missing_skill": "FinOps",
+    "required_starting_level": "junior",
+    "target_level": "intermediate",
+    "duration_weeks": 3,
+    "total_hours": 40,
+    "delivery_mode": "online",
+    "cost_eur": 1600,
+    "final_certification": {
+      "available": true,
+      "name": "FinOps Certified Practitioner",
+      "issuer": "FinOps Foundation"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-12-05",
+        "end_date": "2026-12-19",
+        "seats_available": 15,
+        "instructor": "Dr. Lars Mikkelsen"
+      }
+    ],
+    "prerequisites": [
+      "Cloud computing basics"
+    ],
+    "syllabus": [
+      "FinOps principles and lifecycle",
+      "Cost allocation and tagging",
+      "Rate and usage optimization",
+      "Forecasting and budgeting"
+    ]
+  },
+  {
+    "course_id": "COURSE-TEST-AUTO-201",
+    "name": "Test Automation with Selenium and CI/CD",
+    "description": "End-to-end test automation with Selenium and Cypress, integrated in CI/CD pipelines",
+    "missing_skill": "Test Automation",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 4,
+    "total_hours": 80,
+    "delivery_mode": "online",
+    "cost_eur": 2100,
+    "final_certification": {
+      "available": true,
+      "name": "ISTQB Test Automation Engineer",
+      "issuer": "ISTQB"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-12-10",
+        "end_date": "2027-01-07",
+        "seats_available": 12,
+        "instructor": "Olena Shevchenko"
+      }
+    ],
+    "prerequisites": [
+      "Manual testing experience",
+      "Basic programming"
+    ],
+    "syllabus": [
+      "Test automation strategy",
+      "Selenium WebDriver",
+      "Cypress end-to-end tests",
+      "Running tests in CI/CD"
+    ]
+  },
+  {
+    "course_id": "COURSE-NET-SD-WAN",
+    "name": "SD-WAN and Network Modernization",
+    "description": "SD-WAN technologies, network virtualization and modern network architectures",
+    "missing_skill": "Network Design",
+    "required_starting_level": "intermediate",
+    "target_level": "expert",
+    "duration_weeks": 4,
+    "total_hours": 80,
+    "delivery_mode": "hybrid",
+    "cost_eur": 2400,
+    "final_certification": {
+      "available": true,
+      "name": "Cisco SD-WAN Specialist",
+      "issuer": "Cisco"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2027-01-14",
+        "end_date": "2027-02-11",
+        "seats_available": 10,
+        "instructor": "Dr. Emmanuel Tetteh"
+      }
+    ],
+    "prerequisites": [
+      "CCNA",
+      "Routing protocols"
+    ],
+    "syllabus": [
+      "SD-WAN architecture and benefits",
+      "Cisco SD-WAN (Viptela)",
+      "Network security integration",
+      "Migration strategies"
+    ]
+  },
+  {
+    "course_id": "COURSE-ITIL-V4",
+    "name": "ITIL 4 Foundation",
+    "description": "IT service management with the ITIL 4 framework, official certification included",
+    "missing_skill": "ITIL",
+    "required_starting_level": "junior",
+    "target_level": "intermediate",
+    "duration_weeks": 2,
+    "total_hours": 24,
+    "delivery_mode": "online",
+    "cost_eur": 900,
+    "final_certification": {
+      "available": true,
+      "name": "ITIL 4 Foundation",
+      "issuer": "PeopleCert"
+    },
+    "upcoming_sessions": [
+      {
+        "start_date": "2026-11-20",
+        "end_date": "2026-11-29",
+        "seats_available": 25,
+        "instructor": "Fiona Abernathy"
+      }
+    ],
+    "prerequisites": [],
+    "syllabus": [
+      "ITIL 4 service value system",
+      "Four dimensions of service management",
+      "ITIL practices (34 practices overview)",
+      "Service value chain"
+    ]
+  }
+]

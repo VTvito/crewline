@@ -1,11 +1,11 @@
-﻿# Helper condivisi dagli smoke test live (dot-source: . "$PSScriptRoot\_common.ps1").
-# Compatibili con Windows PowerShell 5.1 e pwsh 7:
-#  - il body JSON viene inviato come byte UTF-8 (5.1 altrimenti ricodifica gli accenti);
-#  - una "conversazione" = stesso cookie hr_client_id (WebSession) + stesso conversation_id:
-#    la history vive in SQLite lato Flask, il cookie da solo NON basta a continuare un thread.
+﻿# Helpers shared by the live smoke tests (dot-source: . "$PSScriptRoot\_common.ps1").
+# They work on Windows PowerShell 5.1 and pwsh 7:
+#  - the JSON body is sent as UTF-8 bytes (5.1 would otherwise re-encode non-ASCII text);
+#  - a "conversation" = same crewline_client_id cookie (WebSession) + same conversation_id:
+#    the history lives in SQLite on the Flask side, the cookie alone is NOT enough to continue a thread.
 
 function New-CrewlineSession {
-    <# Un "browser": WebSession (cookie hr_client_id) + conversation_id corrente. #>
+    <# A "browser": WebSession (crewline_client_id cookie) + current conversation_id. #>
     [pscustomobject]@{
         Web            = New-Object Microsoft.PowerShell.Commands.WebRequestSession
         ConversationId = $null
@@ -27,12 +27,12 @@ function Invoke-CrewlineJson {
 }
 
 function Send-CrewlineChat {
-    <# POST /chat (non-streaming). Riusa e aggiorna $Session.ConversationId. #>
+    <# POST /chat (non-streaming). Reuses and updates $Session.ConversationId. #>
     param(
         [Parameter(Mandatory)] [string]$BaseUrl,
         [Parameter(Mandatory)] [string]$Message,
         [Parameter(Mandatory)] $Session,
-        [string]$Lang = "it",
+        [string]$Lang = "en",
         [string]$Model,
         [int]$TimeoutSec = 60
     )
@@ -45,14 +45,14 @@ function Send-CrewlineChat {
 }
 
 function Send-CrewlineConfirm {
-    <# POST /chat/confirm {token, confirmed, lang}: il server esegue gli argomenti
-       SALVATI con la pending action (quelli inviati dal client sono ignorati). #>
+    <# POST /chat/confirm {token, confirmed, lang}: the server executes the arguments
+       STORED with the pending action (anything sent by the client is ignored). #>
     param(
         [Parameter(Mandatory)] [string]$BaseUrl,
         [Parameter(Mandatory)] [string]$Token,
         [Parameter(Mandatory)] [bool]$Confirmed,
         [Parameter(Mandatory)] $Session,
-        [string]$Lang = "it",
+        [string]$Lang = "en",
         [int]$TimeoutSec = 60
     )
     Invoke-CrewlineJson -Url "$BaseUrl/chat/confirm" -Session $Session -TimeoutSec $TimeoutSec `
@@ -60,8 +60,8 @@ function Send-CrewlineConfirm {
 }
 
 function Get-HttpStatus {
-    <# Esegue una POST JSON e restituisce solo lo status HTTP (anche 4xx/5xx).
-       [int]$_.Exception.Response.StatusCode funziona sia in 5.1 sia in pwsh 7. #>
+    <# Runs a JSON POST and returns only the HTTP status (4xx/5xx included).
+       [int]$_.Exception.Response.StatusCode works on both 5.1 and pwsh 7. #>
     param(
         [Parameter(Mandatory)] [string]$Url,
         [Parameter(Mandatory)] [hashtable]$Body,
@@ -77,7 +77,7 @@ function Get-HttpStatus {
 }
 
 function Write-Check {
-    <# Stampa PASS/FAIL (solo ASCII: 5.1 legge gli script senza BOM come ANSI). #>
+    <# Prints PASS/FAIL (ASCII only: 5.1 reads scripts without a BOM as ANSI). #>
     param([bool]$Ok, [string]$Label)
     if ($Ok) { Write-Host "  [PASS] $Label" -ForegroundColor Green }
     else { Write-Host "  [FAIL] $Label" -ForegroundColor Red }
@@ -88,16 +88,16 @@ function Test-CrewlineHealth {
     param([Parameter(Mandatory)] [string]$BaseUrl)
     try {
         $h = Invoke-RestMethod -Uri "$BaseUrl/health" -TimeoutSec 5 -ErrorAction Stop
-        Write-Host "Flask: $($h.status), MCP healthy: $($h.mcp_healthy)" -ForegroundColor Gray
+        Write-Host "Flask: $($h.status), tool server healthy: $($h.mcp_healthy)" -ForegroundColor Gray
         return $true
     } catch {
-        Write-Host "Flask non risponde su $BaseUrl (docker compose up --build, oppure .\start-demo.ps1)" -ForegroundColor Red
+        Write-Host "Flask is not answering on $BaseUrl (docker compose up --build, or .\start-demo.ps1)" -ForegroundColor Red
         return $false
     }
 }
 
 function Get-ToolNames {
-    <# function_calls = [{function, arguments}, ...] -> ["list_tenders", ...] #>
+    <# function_calls = [{function, arguments}, ...] -> ["list_all_engagements", ...] #>
     param($Response)
     if (-not $Response -or -not $Response.function_calls) { return @() }
     return @($Response.function_calls | ForEach-Object { $_.function })

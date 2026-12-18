@@ -4,8 +4,8 @@
 
 ## Context
 
-The agent needs business tools (search employees, analyze a tender's skill gap, open a job
-position). The obvious protocol is the Model Context Protocol: JSON-RPC over stdio or
+The agent needs business tools (search consultants, analyze an engagement's skill gap, open
+a staffing request). The obvious protocol is the Model Context Protocol: JSON-RPC over stdio or
 streamable HTTP, with `tools/list` and `tools/call`, supported by a growing set of clients.
 
 Two things pulled the other way:
@@ -37,7 +37,7 @@ is just an id passed in the parameters.
 Good:
 
 - The contract fits on one page ([DEVELOPMENT.md](../DEVELOPMENT.md#4-the-tool-server-http-contract))
-  and is testable with `curl` and with Go tests that stand up a fake hr-api.
+  and is testable with `curl` and with Go tests that stand up a fake staffing-api.
 - Adding a tool is one Go change; the agent picks it up on the next `/list_tools` (cached
   for `TOOLS_CACHE_TTL`).
 - Authentication is an ordinary header (`X-Agent-Token`), and the same middleware protects

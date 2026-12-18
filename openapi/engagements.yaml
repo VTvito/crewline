@@ -1,0 +1,931 @@
+openapi: 3.0.3
+info:
+  title: Engagements API
+  description: |
+    Client engagements in the pipeline of the Crewline staffing example, with the
+    skills each one needs and how well the firm can staff it.
+
+    This API lets you:
+    - Create and update client engagements
+    - List the pipeline by status, priority, start date and staffing coverage
+    - Read the staffing coverage of an engagement (covered or not, number of gaps)
+
+    ## Examples
+
+    The `staffing-api` service exposes these routes under `/api` (port 8080):
+
+    ```bash
+    curl "http://localhost:8080/api/engagements?priority=high"
+    curl "http://localhost:8080/api/engagements/ENG-2026-001"
+    ```
+
+    ## Writes
+
+    `POST` and `PUT` need `Content-Type: application/json` (415 otherwise) and, when
+    `STAFFING_API_TOKEN` is set on the service, the `X-Agent-Token` header (401
+    otherwise). An optional `Idempotency-Key` header makes a retry replay the stored
+    response instead of writing twice. Errors are always `{"error": "<message>"}`.
+  version: "1.0.0"
+  contact:
+    name: Crewline maintainers
+    email: maintainers@crewline.example
+
+tags:
+  - name: Engagements
+    description: Client engagements and their staffing needs
+  - name: Gap Analysis
+    description: Skill-gap analysis of an engagement
+
+servers:
+  - url: http://localhost:8080/api
+    description: staffing-api (local dev server)
+
+paths:
+  /engagements:
+    post:
+      summary: Create an engagement
+      tags:
+        - Engagements
+      description: |
+        Stores a new client engagement. When the body carries no `engagement_id` the
+        service assigns the next free `ENG-YYYY-NNN` of the current year; an id that
+        already exists is refused with 409.
+
+        Defaults applied by the service: `status` is `planned`, and a body without
+        `staffing_coverage` gets one that counts every required skill as a gap
+        (`covered` is true only when no skill is required), so that a new engagement
+        shows up among the understaffed ones until somebody is assigned.
+      operationId: createEngagement
+      security:
+        - AgentToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EngagementRequest'
+            examples:
+              skills_only:
+                summary: Engagement described by its required skills
+                value:
+                  engagement_name: "Payments Platform Modernization"
+                  client_name: "Bramblewick Bank"
+                  expected_start: "2027-03-15"
+                  practice_area: "Cloud & Infrastructure"
+                  priority: "high"
+                  required_skills: ["Azure", "Terraform", "Kubernetes"]
+              with_requirements:
+                summary: Engagement with role-level requirements
+                value:
+                  engagement_name: "Payments Platform Modernization"
+                  client_name: "Bramblewick Bank"
+                  expected_start: "2027-03-15"
+                  practice_area: "Cloud & Infrastructure"
+                  priority: "high"
+                  required_skills: ["Cloud Architecture", "Azure"]
+                  requirements:
+                    - role: "Solution Architect"
+                      headcount: 3
+                      skills:
+                        - name: "Cloud Architecture"
+                          level: "expert"
+                        - name: "Azure"
+                          level: "intermediate"
+                      certifications: ["Azure Solutions Architect Expert"]
+                      min_degree: "Master's degree"
+                      min_years_experience: 5
+      responses:
+        '201':
+          description: Engagement created; the stored record is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engagement'
+              examples:
+                success:
+                  summary: New engagement, not staffed yet
+                  value:
+                    engagement_id: "ENG-2026-016"
+                    engagement_name: "Payments Platform Modernization"
+                    client_name: "Bramblewick Bank"
+                    expected_start: "2027-03-15"
+                    practice_area: "Cloud & Infrastructure"
+                    priority: "high"
+                    status: "planned"
+                    required_skills: ["Azure", "Terraform", "Kubernetes"]
+                    staffing_coverage:
+                      covered: false
+                      gap_count: 3
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    get:
+      summary: List engagements
+      tags:
+        - Engagements
+      description: |
+        Returns the engagements that satisfy every filter given. Without filters it
+        returns the whole pipeline.
+      operationId: listEngagements
+      parameters:
+        - name: status
+          in: query
+          description: Filter by engagement status
+          required: false
+          schema:
+            type: string
+            enum: [planned, in_progress, completed]
+        - name: priority
+          in: query
+          description: Filter by priority
+          required: false
+          schema:
+            type: string
+            enum: [low, medium, high]
+        - name: start_from
+          in: query
+          description: Only engagements whose `expected_start` is on or after this date (YYYY-MM-DD)
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: start_to
+          in: query
+          description: Only engagements whose `expected_start` is on or before this date (YYYY-MM-DD)
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: covered
+          in: query
+          description: |
+            Filter on `staffing_coverage.covered`: `false` returns the understaffed
+            engagements, `true` the fully staffed ones.
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Engagements found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngagementListResponse'
+              examples:
+                success:
+                  summary: The whole pipeline (staffing-api seed)
+                  value:
+                    engagements:
+                      - engagement_id: ENG-2026-001
+                        engagement_name: Cloud Migration Program
+                        client_name: Bramblewick Bank
+                        practice_area: Cloud & Infrastructure
+                        expected_start: '2026-11-16'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - Kubernetes
+                          - Terraform
+                          - Azure
+                          - Cloud Architecture
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 2
+                      - engagement_id: ENG-2026-002
+                        engagement_name: Security Posture Assessment
+                        client_name: Larkspur & Wren Insurance
+                        practice_area: Cybersecurity
+                        expected_start: '2026-11-30'
+                        priority: high
+                        status: in_progress
+                        required_skills:
+                          - Security Assessment
+                          - Penetration Testing
+                          - SIEM
+                        staffing_coverage:
+                          covered: true
+                          gap_count: 0
+                      - engagement_id: ENG-2026-003
+                        engagement_name: Customer Analytics Dashboards
+                        client_name: Quillhaven Retail Group
+                        practice_area: Data & AI
+                        expected_start: '2026-12-14'
+                        priority: medium
+                        status: planned
+                        required_skills:
+                          - Power BI
+                          - SQL
+                          - Python
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 1
+                      - engagement_id: ENG-2026-004
+                        engagement_name: Demand Forecasting ML Platform
+                        client_name: Hollowbrook Foods
+                        practice_area: Data & AI
+                        expected_start: '2027-01-18'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - TensorFlow
+                          - MLOps
+                          - Machine Learning
+                          - Python
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 2
+                      - engagement_id: ENG-2026-005
+                        engagement_name: Guest Mobile App Redesign
+                        client_name: Thistledown Hotels
+                        practice_area: Digital Delivery
+                        expected_start: '2027-02-08'
+                        priority: medium
+                        status: planned
+                        required_skills:
+                          - TypeScript
+                          - UI Design
+                          - React
+                          - UX Design
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 2
+                      - engagement_id: ENG-2026-006
+                        engagement_name: SD-WAN Network Modernization
+                        client_name: Dunmoor Telecom
+                        practice_area: Cloud & Infrastructure
+                        expected_start: '2027-02-22'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - SD-WAN
+                          - Network Security
+                          - Network Design
+                          - Cisco
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 2
+                      - engagement_id: ENG-2026-007
+                        engagement_name: Cloud Cost Optimization Review
+                        client_name: Astrolabe Media
+                        practice_area: Cloud & Infrastructure
+                        expected_start: '2027-03-15'
+                        priority: medium
+                        status: planned
+                        required_skills:
+                          - FinOps
+                          - Cloud Cost Optimization
+                          - Azure
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 1
+                      - engagement_id: ENG-2026-008
+                        engagement_name: Test Automation Framework
+                        client_name: Vantablue Motors
+                        practice_area: Digital Delivery
+                        expected_start: '2027-04-12'
+                        priority: medium
+                        status: planned
+                        required_skills:
+                          - Test Automation
+                          - Selenium
+                          - Quality Assurance
+                          - CI/CD
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 1
+                      - engagement_id: ENG-2026-009
+                        engagement_name: Internal Developer Platform
+                        client_name: Tallowmere Logistics
+                        practice_area: Cloud & Infrastructure
+                        expected_start: '2027-04-26'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - Platform Engineering
+                          - Kubernetes
+                          - DevOps
+                          - Monitoring
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 3
+                      - engagement_id: ENG-2026-010
+                        engagement_name: Real-Time Data Platform
+                        client_name: Fennimore Rail
+                        practice_area: Data & AI
+                        expected_start: '2027-05-17'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - Data Engineering
+                          - Databricks
+                          - Apache Kafka
+                          - Apache Spark
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 1
+                      - engagement_id: ENG-2026-011
+                        engagement_name: Agile Operating Model Transformation
+                        client_name: Wexcombe Utilities
+                        practice_area: Strategy & Operations
+                        expected_start: '2027-06-07'
+                        priority: medium
+                        status: planned
+                        required_skills:
+                          - Scrum
+                          - SAFe
+                          - Agile Coaching
+                          - Change Management
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 1
+                      - engagement_id: ENG-2026-012
+                        engagement_name: 'ERP Rollout: Finance and Procurement'
+                        client_name: Osterlind Energy
+                        practice_area: Enterprise Applications
+                        expected_start: '2027-06-28'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - SAP S/4HANA
+                          - ERP Implementation
+                          - Data Migration
+                          - Business Analysis
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 3
+                      - engagement_id: ENG-2026-013
+                        engagement_name: Core Systems Microservices Migration
+                        client_name: Cindervale Airlines
+                        practice_area: Enterprise Applications
+                        expected_start: '2027-07-19'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - Microservices
+                          - Java
+                          - Spring Boot
+                          - Docker
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 1
+                      - engagement_id: ENG-2026-014
+                        engagement_name: IT Service Management Improvement
+                        client_name: Pemberfield Health
+                        practice_area: Strategy & Operations
+                        expected_start: '2027-09-06'
+                        priority: medium
+                        status: planned
+                        required_skills:
+                          - ITIL
+                          - Service Management
+                          - Process Improvement
+                          - KPI Management
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 2
+                      - engagement_id: ENG-2026-015
+                        engagement_name: Enterprise Architecture Review
+                        client_name: Marrowgate Pharma
+                        practice_area: Strategy & Operations
+                        expected_start: '2027-09-27'
+                        priority: high
+                        status: planned
+                        required_skills:
+                          - Solution Architecture
+                          - Enterprise Architecture
+                          - Azure
+                          - Business Analysis
+                        staffing_coverage:
+                          covered: false
+                          gap_count: 1
+                    total: 15
+                fully_staffed:
+                  summary: "?covered=true"
+                  value:
+                    engagements:
+                      - engagement_id: ENG-2026-002
+                        engagement_name: Security Posture Assessment
+                        client_name: Larkspur & Wren Insurance
+                        practice_area: Cybersecurity
+                        expected_start: '2026-11-30'
+                        priority: high
+                        status: in_progress
+                        required_skills:
+                          - Security Assessment
+                          - Penetration Testing
+                          - SIEM
+                        staffing_coverage:
+                          covered: true
+                          gap_count: 0
+                    total: 1
+                empty:
+                  summary: No engagement matches
+                  value:
+                    engagements: []
+                    total: 0
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /engagements/{engagement_id}:
+    get:
+      summary: Get one engagement
+      tags:
+        - Engagements
+      description: |
+        Returns one engagement with its required skills and staffing coverage.
+      operationId: getEngagement
+      parameters:
+        - $ref: '#/components/parameters/EngagementId'
+      responses:
+        '200':
+          description: Engagement found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engagement'
+              examples:
+                success:
+                  summary: Understaffed engagement
+                  value:
+                    engagement_id: ENG-2026-001
+                    engagement_name: Cloud Migration Program
+                    client_name: Bramblewick Bank
+                    practice_area: Cloud & Infrastructure
+                    expected_start: '2026-11-16'
+                    priority: high
+                    status: planned
+                    required_skills:
+                      - Kubernetes
+                      - Terraform
+                      - Azure
+                      - Cloud Architecture
+                    staffing_coverage:
+                      covered: false
+                      gap_count: 2
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      summary: Update an engagement
+      tags:
+        - Engagements
+      description: |
+        Merges the fields of the body into the stored engagement: fields that are
+        present overwrite the stored ones, fields that are absent are kept. The
+        `engagement_id` cannot be changed.
+      operationId: updateEngagement
+      security:
+        - AgentToken: []
+      parameters:
+        - $ref: '#/components/parameters/EngagementId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EngagementUpdateRequest'
+            examples:
+              reschedule:
+                summary: Move the start date and record the new coverage
+                value:
+                  expected_start: "2026-12-07"
+                  staffing_coverage:
+                    covered: false
+                    gap_count: 1
+                  updated_by: "staffing.team"
+      responses:
+        '200':
+          description: Engagement updated; the full stored record is returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Engagement'
+              examples:
+                success:
+                  summary: Engagement after the update
+                  value:
+                    engagement_id: "ENG-2026-001"
+                    engagement_name: "Cloud Migration Program"
+                    client_name: "Bramblewick Bank"
+                    practice_area: "Cloud & Infrastructure"
+                    expected_start: "2026-12-07"
+                    priority: "high"
+                    status: "planned"
+                    required_skills: ["Kubernetes", "Terraform", "Azure", "Cloud Architecture"]
+                    staffing_coverage:
+                      covered: false
+                      gap_count: 1
+                    updated_by: "staffing.team"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /engagements/{engagement_id}/gap:
+    get:
+      summary: Detailed skill-gap analysis
+      tags:
+        - Gap Analysis
+      description: |
+        Detailed analysis of the gaps between the skills an engagement requires and
+        the ones the firm can field, with suggestions to close them.
+
+        **Not served by `staffing-api`.** The gap analysis is computed by the Go tool
+        server (`analyze_skill_gap`), which crosses engagements and consultants; this
+        operation documents the shape a dedicated endpoint would have.
+      operationId: analyzeEngagementGap
+      parameters:
+        - $ref: '#/components/parameters/EngagementId'
+      responses:
+        '200':
+          description: Gap analysis completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapAnalysisResponse'
+              examples:
+                success:
+                  summary: Analysis with gaps
+                  value:
+                    engagement_id: "ENG-2026-001"
+                    engagement_name: "Cloud Migration Program"
+                    gap_analysis:
+                      - requirement_id: "REQ-001"
+                        role: "Platform Engineer"
+                        consultants_required: 3
+                        consultants_found: 1
+                        gap: 2
+                        missing_skills:
+                          - skill: "Kubernetes"
+                            consultants_with_partial_skill: 4
+                            suggestion: "Upskilling possible with course COURSE-K8S-201"
+                          - skill: "Terraform"
+                            consultants_with_partial_skill: 3
+                            suggestion: "Course COURSE-TF-201 available"
+                      - requirement_id: "REQ-002"
+                        role: "Cloud Architect"
+                        consultants_required: 1
+                        consultants_found: 1
+                        gap: 0
+                        missing_skills: []
+                    recommendations:
+                      - type: "training"
+                        description: "Enroll 3 consultants with intermediate Kubernetes in the CKA course"
+                        estimated_cost: 7500
+                        duration_weeks: 4
+                      - type: "external_staffing"
+                        description: "Open a staffing request for 1 senior Terraform engineer"
+                        urgency: "high"
+                success_alt:
+                  summary: No gap
+                  value:
+                    engagement_id: "ENG-2026-002"
+                    engagement_name: "Security Posture Assessment"
+                    gap_analysis:
+                      - requirement_id: "REQ-001"
+                        role: "Security Consultant"
+                        consultants_required: 1
+                        consultants_found: 1
+                        gap: 0
+                        missing_skills: []
+                    recommendations: []
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    AgentToken:
+      type: apiKey
+      in: header
+      name: X-Agent-Token
+      description: Shared secret, enforced on writes when `STAFFING_API_TOKEN` is set
+
+  parameters:
+    EngagementId:
+      name: engagement_id
+      in: path
+      description: Unique id of the engagement (`ENG-YYYY-NNN`)
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: |
+        Optional, max 200 characters. A repeated key replays the stored response
+        (header `Idempotent-Replayed: true`) without writing again.
+      required: false
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: The body is not valid JSON
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            invalid_json:
+              summary: Malformed body
+              value:
+                error: "invalid JSON body"
+    Unauthorized:
+      description: Missing or invalid `X-Agent-Token`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unauthorized:
+              summary: Token missing or wrong
+              value:
+                error: "missing or invalid X-Agent-Token"
+    NotFound:
+      description: Engagement not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            notfound:
+              summary: Unknown id
+              value:
+                error: "engagements \"ENG-1999-999\" not found"
+    Conflict:
+      description: An engagement with this id already exists
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            conflict:
+              summary: Client-supplied id already stored
+              value:
+                error: "engagements \"ENG-2026-001\" already exists"
+    UnsupportedMediaType:
+      description: Writes must be sent as `application/json`
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            wrong_content_type:
+              summary: Form or plain-text body
+              value:
+                error: "Content-Type must be application/json"
+    ServerError:
+      description: Internal error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+    EngagementRequest:
+      type: object
+      required:
+        - engagement_name
+      properties:
+        engagement_id:
+          type: string
+          description: Optional; assigned by the service when absent
+        engagement_name:
+          type: string
+          description: Title of the engagement
+        client_name:
+          type: string
+          description: Client the engagement is delivered for
+        expected_start:
+          type: string
+          format: date
+          description: Expected start date
+        practice_area:
+          type: string
+          description: Practice that owns the engagement (e.g. Cloud & Infrastructure, Data & AI)
+        priority:
+          type: string
+          enum: [low, medium, high]
+          description: Business priority
+        required_skills:
+          type: array
+          items:
+            type: string
+          description: Skills the engagement needs
+        requirements:
+          type: array
+          description: Optional role-level breakdown of the staffing need
+          items:
+            $ref: '#/components/schemas/Requirement'
+
+    EngagementUpdateRequest:
+      type: object
+      description: Any subset of the engagement fields; `engagement_id` is ignored
+      additionalProperties: true
+      properties:
+        engagement_name:
+          type: string
+        client_name:
+          type: string
+        expected_start:
+          type: string
+          format: date
+        practice_area:
+          type: string
+        priority:
+          type: string
+          enum: [low, medium, high]
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+        required_skills:
+          type: array
+          items:
+            type: string
+        requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Requirement'
+        staffing_coverage:
+          $ref: '#/components/schemas/StaffingCoverage'
+        updated_by:
+          type: string
+
+    Engagement:
+      type: object
+      properties:
+        engagement_id:
+          type: string
+          description: "`ENG-YYYY-NNN`"
+        engagement_name:
+          type: string
+        client_name:
+          type: string
+        practice_area:
+          type: string
+        expected_start:
+          type: string
+          format: date
+        priority:
+          type: string
+          enum: [low, medium, high]
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+        required_skills:
+          type: array
+          items:
+            type: string
+        requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Requirement'
+        staffing_coverage:
+          $ref: '#/components/schemas/StaffingCoverage'
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+
+    Requirement:
+      type: object
+      required:
+        - role
+        - headcount
+        - skills
+      properties:
+        role:
+          type: string
+          description: Role to staff
+        headcount:
+          type: integer
+          description: Number of consultants needed in this role
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequiredSkill'
+        certifications:
+          type: array
+          items:
+            type: string
+          description: Certifications required
+        min_degree:
+          type: string
+          description: Minimum degree required
+        min_years_experience:
+          type: integer
+          description: Minimum years of experience required
+
+    RequiredSkill:
+      type: object
+      properties:
+        name:
+          type: string
+        level:
+          type: string
+          enum: [junior, intermediate, expert]
+
+    StaffingCoverage:
+      type: object
+      properties:
+        covered:
+          type: boolean
+          description: True when every required skill can be staffed
+        gap_count:
+          type: integer
+          description: Number of required skills that cannot be staffed yet
+        consultants_found:
+          type: integer
+          description: Number of consultants identified so far
+        consultants_required:
+          type: integer
+          description: Number of consultants the engagement needs
+
+    EngagementListResponse:
+      type: object
+      properties:
+        engagements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Engagement'
+        total:
+          type: integer
+
+    GapAnalysisResponse:
+      type: object
+      properties:
+        engagement_id:
+          type: string
+        engagement_name:
+          type: string
+        gap_analysis:
+          type: array
+          items:
+            type: object
+            properties:
+              requirement_id:
+                type: string
+              role:
+                type: string
+              consultants_required:
+                type: integer
+              consultants_found:
+                type: integer
+              gap:
+                type: integer
+              missing_skills:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    skill:
+                      type: string
+                    consultants_with_partial_skill:
+                      type: integer
+                    suggestion:
+                      type: string
+        recommendations:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [training, external_staffing]
+              description:
+                type: string
+              estimated_cost:
+                type: number
+              duration_weeks:
+                type: integer
+              urgency:
+                type: string
+                enum: [low, medium, high]

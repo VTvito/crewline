@@ -2,4 +2,4 @@
 /data/
 # Build artifacts
 *.exe
-hr-api
+staffing-api

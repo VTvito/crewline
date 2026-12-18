@@ -1,4 +1,4 @@
-﻿# Stop Demo - Crewline (Agentic HR Copilot): Flask agent, Go tool server, hr-api
+﻿# Stop Demo - Crewline (Agentic Staffing Copilot): Flask agent, Go tool server, staffing-api
 
 Write-Host "🛑 Stopping Crewline demo..." -ForegroundColor Red
 Write-Host "======================================" -ForegroundColor Red
@@ -38,20 +38,20 @@ if ($mcpProcesses) {
 }
 Write-Host ""
 
-# Stop hr-api (port 8080)
-Write-Host "3️⃣ Stopping hr-api..." -ForegroundColor Yellow
-$hrProcesses = Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
-if ($hrProcesses) {
-    foreach ($processId in $hrProcesses) {
+# Stop staffing-api (port 8080)
+Write-Host "3️⃣ Stopping staffing-api..." -ForegroundColor Yellow
+$staffingProcesses = Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
+if ($staffingProcesses) {
+    foreach ($processId in $staffingProcesses) {
         try {
             Stop-Process -Id $processId -Force
-            Write-Host "   ✅ Stopped hr-api (PID: $processId)" -ForegroundColor Green
+            Write-Host "   ✅ Stopped staffing-api (PID: $processId)" -ForegroundColor Green
         } catch {
             Write-Host "   ⚠️  Could not stop PID $processId" -ForegroundColor Yellow
         }
     }
 } else {
-    Write-Host "   ℹ️  hr-api not running" -ForegroundColor Gray
+    Write-Host "   ℹ️  staffing-api not running" -ForegroundColor Gray
 }
 Write-Host ""
 

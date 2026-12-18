@@ -4,11 +4,12 @@
 //   import { startMockServer } from './mock-server.mjs'   # from eval.mjs
 //
 // Serves flask-agent/static/ and fakes every endpoint of the Crewline
-// integration contract v1 with realistic sample data (Italian names on
-// @example.com, TENDER-2026-*, JP-2026-*):
+// integration contract v1 with realistic sample data (consultants on
+// @example.com, CON-*, ENG-2026-*, SR-2026-*):
 //   POST /chat/stream   SSE: meta, tools, tool_call, status, tool_result, delta
 //                       (Markdown incl. a table), usage, done. A message that
-//                       mentions "posizione"/"position" ends with a confirmation.
+//                       mentions "staffing request"/"richiesta di staffing"
+//                       ends with a confirmation.
 //   POST /chat          the same turn, non-streaming (done / confirmation JSON)
 //   POST /chat/confirm  {token, confirmed, lang, model} -> done-shaped + audit_id
 //                       (404 unknown token, 409 already decided)
@@ -40,30 +41,31 @@ const MODELS = [
     { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Meta: Llama 3.3 70B (free)', prompt_price: '0', completion_price: '0', context_length: 131072 },
 ];
 
-const TENDERS = [
-    { tender_id: 'TENDER-2026-001', tender_name: 'Digital Transformation 2026', data_prevista: '2026-11-16', priorita: 'alta', stato: 'pianificata', gap: 2 },
-    { tender_id: 'TENDER-2026-003', tender_name: 'Data Analytics 2026', data_prevista: '2026-12-14', priorita: 'media', stato: 'pianificata', gap: 1 },
-    { tender_id: 'TENDER-2026-004', tender_name: 'Machine Learning Platform 2027', data_prevista: '2027-01-18', priorita: 'alta', stato: 'pianificata', gap: 3 },
+const ENGAGEMENTS = [
+    { engagement_id: 'ENG-2026-001', engagement_name: 'Cloud Migration Program', client_name: 'Bramblewick Bank', practice_area: 'Cloud & Infrastructure', expected_start: '2026-11-16', priority: 'high', status: 'planned', staffing_coverage: { covered: false, gap_count: 2 } },
+    { engagement_id: 'ENG-2026-003', engagement_name: 'Customer Analytics Dashboards', client_name: 'Quillhaven Retail Group', practice_area: 'Data & AI', expected_start: '2026-12-14', priority: 'medium', status: 'planned', staffing_coverage: { covered: false, gap_count: 1 } },
+    { engagement_id: 'ENG-2026-004', engagement_name: 'Demand Forecasting ML Platform', client_name: 'Hollowbrook Foods', practice_area: 'Data & AI', expected_start: '2027-01-18', priority: 'high', status: 'planned', staffing_coverage: { covered: false, gap_count: 2 } },
 ];
 
-const EMPLOYEES = [
-    { id_dipendente: 'EMP-23456', nome: 'Giulia Bianchi', ruolo: 'Cloud Architect', email: 'giulia.bianchi@example.com', skills: 'Azure, Kubernetes, Terraform', disponibile: '1 dic', availableEn: 'Dec 1' },
-    { id_dipendente: 'EMP-34567', nome: 'Francesco Esposito', ruolo: 'DevOps Engineer', email: 'francesco.esposito@example.com', skills: 'Docker, Kubernetes, Python', disponibile: '3 ott', availableEn: 'Oct 3' },
-    { id_dipendente: 'EMP-12345', nome: 'Mario Rossi', ruolo: 'Senior Developer', email: 'mario.rossi@example.com', skills: 'Java, Azure, Spring Boot', disponibile: '1 ott', availableEn: 'Oct 1' },
+const CONSULTANTS = [
+    { consultant_id: 'CON-10001', first_name: 'Amara', last_name: 'Okafor', role: 'Cloud Architect', email: 'amara.okafor@example.com', skills: 'Azure, Cloud Architecture, Kubernetes', availableIt: '1 ott', availableEn: 'Oct 1' },
+    { consultant_id: 'CON-10002', first_name: 'Lukas', last_name: 'Brandt', role: 'Platform Engineer', email: 'lukas.brandt@example.com', skills: 'Kubernetes, Docker, Terraform', availableIt: '1 dic', availableEn: 'Dec 1' },
+    { consultant_id: 'CON-10003', first_name: 'Sofia', last_name: 'Lindqvist', role: 'DevOps Engineer', email: 'sofia.lindqvist@example.com', skills: 'Docker, CI/CD, Kubernetes', availableIt: '3 ott', availableEn: 'Oct 3' },
 ];
+const fullName = (c) => `${c.first_name} ${c.last_name}`;
 
 function answerFor(lang) {
     const it = lang === 'it';
-    const rows = EMPLOYEES.map((e) => `| ${e.nome} | ${e.ruolo} | ${e.skills} | ${it ? e.disponibile : e.availableEn} |`).join('\n');
+    const rows = CONSULTANTS.map((c) => `| ${fullName(c)} | ${c.role} | ${c.skills} | ${it ? c.availableIt : c.availableEn} |`).join('\n');
     return it
-        ? `Ho trovato **3 dipendenti** con competenze **Azure** e **Kubernetes**:\n\n` +
+        ? `Ho trovato **3 consulenti** con competenze **Azure** o **Kubernetes**:\n\n` +
           `| Nome | Ruolo | Competenze | Disponibile dal |\n|---|---|---|---|\n${rows}\n\n` +
-          `**Consiglio:** Giulia Bianchi è la più forte su Kubernetes ma è impegnata fino a dicembre; ` +
-          `per una partenza immediata proporrei *Francesco Esposito*.\n\n- Vuoi che analizzi il gap per la gara \`TENDER-2026-001\`?`
-        : `I found **3 employees** with **Azure** and **Kubernetes** skills:\n\n` +
+          `**Consiglio:** Lukas Brandt è il più forte su Kubernetes ma è impegnato fino a dicembre; ` +
+          `per una partenza immediata proporrei *Sofia Lindqvist*.\n\n- Vuoi che analizzi il gap per l'ingaggio \`ENG-2026-001\`?`
+        : `I found **3 consultants** with **Azure** or **Kubernetes** skills:\n\n` +
           `| Name | Role | Skills | Available from |\n|---|---|---|---|\n${rows}\n\n` +
-          `**Suggestion:** Giulia Bianchi is the strongest on Kubernetes but is busy until December; ` +
-          `for an immediate start I would propose *Francesco Esposito*.\n\n- Shall I analyze the gap for tender \`TENDER-2026-001\`?`;
+          `**Suggestion:** Lukas Brandt is the strongest on Kubernetes but is staffed until December; ` +
+          `for an immediate start I would propose *Sofia Lindqvist*.\n\n- Shall I analyze the gap for engagement \`ENG-2026-001\`?`;
 }
 
 // ── In-memory state ──────────────────────────────────────────────────────────
@@ -78,11 +80,11 @@ let seedLang = 'en';
 
 const SEED = {
     en: {
-        titles: ['Staffing the Cybersecurity 2026 tender', 'Kubernetes courses for the DevOps team'],
+        titles: ['Staffing the Security Posture Assessment', 'Kubernetes courses for the platform team'],
         reply: 'Here is a summary of the request.',
     },
     it: {
-        titles: ['Staffing gara Cybersecurity 2026', 'Corsi Kubernetes per il team DevOps'],
+        titles: ['Staffing del Security Posture Assessment', 'Corsi Kubernetes per il team di piattaforma'],
         reply: 'Ecco un riepilogo della richiesta.',
     },
 };
@@ -172,46 +174,46 @@ function buildTurn(body) {
     const add = (kind, payload, delay = 0) => steps.push([kind, payload, delay]);
     add('meta', { request_id: requestId, turn_id: turnId, conversation_id: conv.id, model, provider: 'openrouter' });
 
-    const wantsWrite = /posizione|position/i.test(message);
+    const wantsWrite = /staffing request|richiesta di staffing/i.test(message);
     if (wantsWrite) {
         const listId = 'call_' + randomUUID().slice(0, 8);
-        add('tools', { tools: ['list_incomplete_tenders'] }, 120);
-        add('tool_call', { id: listId, name: 'list_incomplete_tenders', args: {} });
-        add('status', { tool: 'list_incomplete_tenders' });
-        add('tool_result', { id: listId, name: 'list_incomplete_tenders', ok: true, duration_ms: 212, summary: lang === 'en' ? '3 tenders with uncovered roles (TENDER-2026-001, TENDER-2026-003, TENDER-2026-004)' : '3 gare con posizioni scoperte (TENDER-2026-001, TENDER-2026-003, TENDER-2026-004)', count: 3 }, 400);
+        add('tools', { tools: ['list_understaffed_engagements'] }, 120);
+        add('tool_call', { id: listId, name: 'list_understaffed_engagements', args: {} });
+        add('status', { tool: 'list_understaffed_engagements' });
+        add('tool_result', { id: listId, name: 'list_understaffed_engagements', ok: true, duration_ms: 212, summary: lang === 'en' ? '3 understaffed engagements (ENG-2026-001, ENG-2026-003, ENG-2026-004)' : '3 ingaggi con ruoli scoperti (ENG-2026-001, ENG-2026-003, ENG-2026-004)', count: 3 }, 400);
         const token = randomUUID();
         const args = {
-            ruolo: 'Senior Go Developer', required_skills: ['Go', 'Kubernetes', 'AWS'], sede: 'Roma',
-            urgenza: 'alta', contratto: 'tempo_indeterminato', ral_min: 45000, ral_max: 60000,
-            tender_reference: 'TENDER-2026-001',
+            role: 'Kubernetes Engineer', required_skills: ['Kubernetes', 'Terraform'], office: 'London',
+            urgency: 'high', contract_type: 'internal', daily_rate_min: 750, daily_rate_max: 950,
+            engagement_reference: 'ENG-2026-001',
         };
         const summary = lang === 'en'
-            ? 'Open a "Senior Go Developer" position in Roma for tender TENDER-2026-001 (urgency high)'
-            : 'Aprire la posizione "Senior Go Developer" a Roma per la gara TENDER-2026-001 (urgenza alta)';
+            ? 'Open a "Kubernetes Engineer" staffing request in London for engagement ENG-2026-001 (urgency high)'
+            : 'Aprire la richiesta di staffing "Kubernetes Engineer" a Londra per l\'ingaggio ENG-2026-001 (urgenza alta)';
         const expires = new Date(Date.now() + 10 * 60000).toISOString();
-        const pa = { token, tool: 'create_job_position', arguments: args, summary, expires_at: expires };
+        const pa = { token, tool: 'create_staffing_request', arguments: args, summary, expires_at: expires };
         pending.set(token, { conversationId: conv.id, turnId, tool: pa.tool, arguments: args, summary, used: false, lang, model });
         const response = lang === 'en'
-            ? `I prepared the action below. **Review it in the Agent panel** and confirm to open the position.\n\n> ${summary}`
-            : `Ho preparato l'azione qui sotto. **Rivedila nel pannello Agente** e conferma per aprire la posizione.\n\n> ${summary}`;
-        traceEvent(conv, turnId, 'tool_call', { id: listId, name: 'list_incomplete_tenders', args: {} });
-        traceEvent(conv, turnId, 'tool_result', { id: listId, name: 'list_incomplete_tenders', ok: true, duration_ms: 212, summary: lang === 'en' ? '3 tenders' : '3 gare', count: 3 }, 212);
+            ? `I prepared the action below. **Review it in the Agent panel** and confirm to open the staffing request.\n\n> ${summary}`
+            : `Ho preparato l'azione qui sotto. **Rivedila nel pannello Agente** e conferma per aprire la richiesta di staffing.\n\n> ${summary}`;
+        traceEvent(conv, turnId, 'tool_call', { id: listId, name: 'list_understaffed_engagements', args: {} });
+        traceEvent(conv, turnId, 'tool_result', { id: listId, name: 'list_understaffed_engagements', ok: true, duration_ms: 212, summary: lang === 'en' ? '3 engagements' : '3 ingaggi', count: 3 }, 212);
         traceEvent(conv, turnId, 'confirmation', pa);
-        conv.context = { projects: {}, last_queried_tenders: TENDERS, last_search_results: [] };
+        conv.context = { projects: {}, last_queried_engagements: ENGAGEMENTS, last_search_results: [] };
         pushMessage(conv, 'assistant', response, { turn_id: turnId, model });
         add('confirmation', {
             response, requires_confirmation: true, pending_action: pa, conversation_id: conv.id, model,
-            function_calls: [{ function: 'list_incomplete_tenders', arguments: {} }], mcp_enabled: true, turn_id: turnId,
+            function_calls: [{ function: 'list_understaffed_engagements', arguments: {} }], mcp_enabled: true, turn_id: turnId,
         }, 200);
         return { steps, conv };
     }
 
     const callId = 'call_' + randomUUID().slice(0, 8);
-    const args = { skills: ['Azure', 'Kubernetes'], match_all: false };
-    add('tools', { tools: ['search_employees'] }, 150);
-    add('tool_call', { id: callId, name: 'search_employees', args });
-    add('status', { tool: 'search_employees' });
-    add('tool_result', { id: callId, name: 'search_employees', ok: true, duration_ms: 348, summary: (lang === 'en' ? '3 employees found' : '3 dipendenti trovati') + ': Giulia Bianchi, Francesco Esposito, Mario Rossi', count: 3 }, 700);
+    const args = { skills: ['Azure', 'Kubernetes'] };
+    add('tools', { tools: ['search_consultants'] }, 150);
+    add('tool_call', { id: callId, name: 'search_consultants', args });
+    add('status', { tool: 'search_consultants' });
+    add('tool_result', { id: callId, name: 'search_consultants', ok: true, duration_ms: 348, summary: (lang === 'en' ? '3 consultants found' : '3 consulenti trovati') + ': ' + CONSULTANTS.map(fullName).join(', '), count: 3 }, 700);
     const answer = answerFor(lang);
     // Stream the answer in small chunks so the Stop button is observable.
     const chunks = answer.match(/[\s\S]{1,24}/g) || [];
@@ -219,19 +221,19 @@ function buildTurn(body) {
     const usage = { prompt_tokens: 3184, completion_tokens: 212, total_tokens: 3396, cost_usd: 0.000605, duration_ms: 2140, model, llm_calls: 2 };
     add('usage', usage, 60);
     add('done', {
-        response: answer, function_calls: [{ function: 'search_employees', arguments: args }], mcp_enabled: true,
+        response: answer, function_calls: [{ function: 'search_consultants', arguments: args }], mcp_enabled: true,
         session_id: conv.id, conversation_id: conv.id, model, provider: 'openrouter', turn_id: turnId, usage,
     });
-    traceEvent(conv, turnId, 'tool_call', { id: callId, name: 'search_employees', args });
-    traceEvent(conv, turnId, 'tool_result', { id: callId, name: 'search_employees', ok: true, duration_ms: 348, summary: lang === 'en' ? '3 employees found' : '3 dipendenti trovati', count: 3 }, 348);
+    traceEvent(conv, turnId, 'tool_call', { id: callId, name: 'search_consultants', args });
+    traceEvent(conv, turnId, 'tool_result', { id: callId, name: 'search_consultants', ok: true, duration_ms: 348, summary: lang === 'en' ? '3 consultants found' : '3 consulenti trovati', count: 3 }, 348);
     traceEvent(conv, turnId, 'usage', usage, usage.duration_ms);
     conv.context = {
         projects: { apollo: { name: lang === 'en' ? 'Project Apollo' : 'Progetto Apollo', roles: [{ title: 'Cloud Architect' }, { title: 'DevOps Engineer' }] } },
-        last_queried_tenders: TENDERS,
-        last_search_results: EMPLOYEES.map((e) => ({ id: e.id_dipendente, name: e.nome, role: e.ruolo })),
+        last_queried_engagements: ENGAGEMENTS,
+        last_search_results: CONSULTANTS.map((c) => ({ consultant_id: c.consultant_id, first_name: c.first_name, last_name: c.last_name, role: c.role })),
     };
-    pushMessage(conv, 'assistant', '', { turn_id: turnId, tool_calls: [{ id: callId, type: 'function', function: { name: 'search_employees', arguments: JSON.stringify(args) } }] });
-    pushMessage(conv, 'tool', '{"count":3}', { turn_id: turnId, tool_call_id: callId, name: 'search_employees' });
+    pushMessage(conv, 'assistant', '', { turn_id: turnId, tool_calls: [{ id: callId, type: 'function', function: { name: 'search_consultants', arguments: JSON.stringify(args) } }] });
+    pushMessage(conv, 'tool', '{"count":3}', { turn_id: turnId, tool_call_id: callId, name: 'search_consultants' });
     pushMessage(conv, 'assistant', answer, { turn_id: turnId, model });
     return { steps, conv };
 }
@@ -272,20 +274,20 @@ function handleConfirm(res, body) {
     });
     const response = confirmed
         ? (lang === 'en'
-            ? 'Done: position **JP-2026-016** "Senior Go Developer" (Roma) is now open and linked to tender `TENDER-2026-001`.'
-            : 'Fatto: la posizione **JP-2026-016** "Senior Go Developer" (Roma) è aperta e collegata alla gara `TENDER-2026-001`.')
-        : (lang === 'en' ? 'Action cancelled: no position was opened.' : 'Azione annullata: nessuna posizione è stata aperta.');
+            ? 'Done: staffing request **SR-2026-016** "Kubernetes Engineer" (London) is now open and linked to engagement `ENG-2026-001`.'
+            : 'Fatto: la richiesta di staffing **SR-2026-016** "Kubernetes Engineer" (Londra) è aperta e collegata all\'ingaggio `ENG-2026-001`.')
+        : (lang === 'en' ? 'Action cancelled: no staffing request was opened.' : 'Azione annullata: nessuna richiesta di staffing è stata aperta.');
     const usage = confirmed
         ? { prompt_tokens: 2210, completion_tokens: 48, total_tokens: 2258, cost_usd: 0.000360, duration_ms: 910, model: p.model, llm_calls: 1 }
         : null;
     if (conv) {
         traceEvent(conv, p.turnId, 'confirm_result', {
             token: body.token, tool: p.tool, decision: confirmed ? 'confirmed' : 'cancelled', ok: confirmed,
-            duration_ms: confirmed ? 184 : null, audit_id: auditId, summary: confirmed ? (lang === 'en' ? 'JP-2026-016 created' : 'JP-2026-016 creata') : '',
+            duration_ms: confirmed ? 184 : null, audit_id: auditId, summary: confirmed ? (lang === 'en' ? 'SR-2026-016 created' : 'SR-2026-016 creata') : '',
         }, confirmed ? 184 : null);
         pushMessage(conv, 'assistant', response, { turn_id: p.turnId, model: p.model });
     }
-    const fc = confirmed ? [{ function: p.tool, arguments: p.arguments, result: { id_job_position: 'JP-2026-016' } }] : [];
+    const fc = confirmed ? [{ function: p.tool, arguments: p.arguments, result: { staffing_request_id: 'SR-2026-016' } }] : [];
     sendJSON(res, 200, {
         response, function_calls: fc, mcp_enabled: true, session_id: p.conversationId, conversation_id: p.conversationId,
         model: p.model, provider: 'openrouter', turn_id: p.turnId, usage, audit_id: auditId,
@@ -315,7 +317,7 @@ async function route(req, res) {
     if (m === 'GET' && p === '/mcp/context') {
         const c = conversations.get(url.searchParams.get('conversation_id') || '');
         if (!c) return sendJSON(res, 200, { error: 'No such conversation', conversation_id: null });
-        return sendJSON(res, 200, { session_id: c.id, ...(c.context || { projects: {}, last_queried_tenders: [], last_search_results: [] }) });
+        return sendJSON(res, 200, { session_id: c.id, ...(c.context || { projects: {}, last_queried_engagements: [], last_search_results: [] }) });
     }
     if (m === 'GET' && p === '/audit') {
         const limit = Math.max(1, Math.min(200, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
