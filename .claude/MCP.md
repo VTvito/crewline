@@ -49,9 +49,15 @@ Until then, exercise the tool server over HTTP with the endpoints above.
 
 ## Hooks
 
-`.claude/settings.json` registers one `PostToolUse` hook,
-`.claude/hooks/go_check.py`: after an edit to a `.go` file it runs
+`.claude/settings.json` registers two hooks.
+
+`.claude/hooks/commit_gate.py` (`PreToolUse`) runs `tools/scrub-check.ps1` before
+a `git commit` and blocks it when the residue gate finds something. If the gate
+cannot run (no PowerShell, for instance) the commit goes through with a warning;
+CI runs the same gate.
+
+`.claude/hooks/go_check.py` (`PostToolUse`): after an edit to a `.go` file it runs
 `go build ./...` and `go vet ./...` in the Go module that owns the file
-(`staffing-api/` or `mcp-server/`), and fails the tool call with the compiler
-output if either breaks. It needs Python 3 (`python` or `python3`) and Go on the PATH;
+(`staffing-api/` or `mcp-server/`) and checks that the file is gofmt-formatted,
+and returns the errors to the model if any of them fails. It needs Python 3 (`python` or `python3`) and Go on the PATH;
 without Go it does nothing.

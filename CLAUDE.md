@@ -218,7 +218,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-full-flow.ps1
 
 - **The Go tool server is the single source of tool truth.** To add or change a
   tool, edit its `Tool{...}` definition and its handler in `tool_server.go`,
-  and add it to `dispatch()`. Flask needs no change. Do not rename an existing
+  and add it to `dispatch()`. Flask discovers it without changes; a write tool
+  also needs a confirmation sentence in `_summarize_action()` (`app.py`) and an
+  entry in both system prompts (see the `add-tool` skill). Do not rename an existing
   tool or parameter: the prompts and the UI refer to them.
 - Every parameter needs a `Description`; add `Enum`, `Format`, `Example` where
   they help the model. For array-of-objects params set `Items` on the `Param`,
@@ -268,9 +270,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\test-full-flow.ps1
 ## Claude Code helpers in this repo
 
 - Skills (`.claude/skills/`): `start-demo`, `stop-demo`, `rebuild-mcp`,
-  `run-e2e`. Invoke with `/start-demo` and so on.
+  `run-e2e`, `add-tool`. Invoke with `/start-demo` and so on.
+- `.claude/agents/hitl-reviewer.md` — read-only subagent that reviews a change
+  against the confirmation-gate, token, idempotency and redaction rules.
 - `.claude/MCP.md` — why the repo ships no project `.mcp.json`, and how the Go
   tool server would be exposed as a real MCP server.
 - `.claude/hooks/go_check.py` — `PostToolUse` hook: after an edit to a `.go`
   file it runs `go build`/`go vet` in the module that owns it (`staffing-api/`
-  or `mcp-server/`) and fails the edit on error.
+  or `mcp-server/`), checks gofmt, and reports any error back.
+- `.claude/hooks/commit_gate.py` — `PreToolUse` hook: runs the residue gate
+  before a `git commit` and blocks the commit if it finds something.
+- `.claude/settings.json` also denies Claude access to `flask-agent/.env`.
